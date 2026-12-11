@@ -18,35 +18,54 @@ const SIDE_SEG = [['s', 'e', 1], ['e', 'w', 1], ['s', 'hp', 0], ['hp', 'k', 1], 
 const FRONT_SEG = [['sL', 'sR', 0], ['sL', 'eL', 1], ['eL', 'wL', 1], ['sR', 'eR', 1], ['eR', 'wR', 1], ['sL', 'hL', 0], ['sR', 'hR', 0], ['hL', 'hR', 0], ['hL', 'kL', 1], ['kL', 'aL', 1], ['hR', 'kR', 1], ['kR', 'aR', 1]];
 function figPoses(id) { const f = FIGURES[id]; return typeof f === 'string' ? { poses: FRONT[f], seg: FRONT_SEG } : { poses: f, seg: f[0].k2 ? [...SIDE_SEG, ['hp', 'k2', 1], ['k2', 'a2', 1]] : SIDE_SEG }; }
 function figSVG(id) {
-  const { seg } = figPoses(id);
-  return `<svg viewBox="0 0 100 100" data-fig="${id}" aria-hidden="true"><line x1="4" y1="92" x2="96" y2="92" stroke="#34303f" stroke-width="1"/>${seg.map(([a, b, l], i) => `<line data-i="${i}" stroke="${l ? '#c8f051' : '#ff4f8b'}" stroke-width="2.6" stroke-linecap="round"/>`).join('')}<circle r="5.5" fill="none" stroke="#f1eff6" stroke-width="2"/></svg>`;
+  const { seg, poses: [a, b] } = figPoses(id);
+  const joints = [...new Set(seg.flat().filter(x => typeof x === 'string'))];
+  const ln = (P, cls) => seg.map(([p, q], i) => `<line ${cls ? '' : `data-i="${i}"`} x1="${P[p][0]}" y1="${P[p][1]}" x2="${P[q][0]}" y2="${P[q][1]}"/>`).join('');
+  return `<svg class="fig" viewBox="-4 0 108 100" data-fig="${id}" aria-hidden="true">
+    <line x1="0" y1="93" x2="100" y2="93" stroke="#242a33" stroke-width="1"/>
+    <g stroke="#2c333d" stroke-width="2" stroke-linecap="round">${ln(b, 1)}<circle cx="${b.h[0]}" cy="${b.h[1]}" r="4.5" fill="none"/></g>
+    <g stroke="#e9ecef" stroke-width="2.2" stroke-linecap="round">${ln(a)}</g>
+    <circle data-h r="4.5" cx="${a.h[0]}" cy="${a.h[1]}" fill="none" stroke="#e9ecef" stroke-width="2"/>
+    <g fill="#34d399">${joints.map(j => `<circle data-j="${j}" r="2.6" cx="${a[j][0]}" cy="${a[j][1]}"/>`).join('')}</g></svg>`;
 }
 function animateFigures(t) {
-  const k = (1 - Math.cos(t / 900)) / 2;
+  const k = (1 - Math.cos(t / 1300)) / 2;
   for (const svg of document.querySelectorAll('svg[data-fig]')) {
     const { poses: [a, b], seg } = figPoses(svg.dataset.fig);
     const P = n => [a[n][0] + (b[n][0] - a[n][0]) * k, a[n][1] + (b[n][1] - a[n][1]) * k];
     svg.querySelectorAll('line[data-i]').forEach(l => { const [p, q] = seg[l.dataset.i]; const A = P(p), B = P(q); l.setAttribute('x1', A[0]); l.setAttribute('y1', A[1]); l.setAttribute('x2', B[0]); l.setAttribute('y2', B[1]); });
-    const h = P('h'); const c = svg.querySelector('circle'); c.setAttribute('cx', h[0]); c.setAttribute('cy', h[1]);
+    svg.querySelectorAll('circle[data-j]').forEach(c => { const p = P(c.dataset.j); c.setAttribute('cx', p[0]); c.setAttribute('cy', p[1]); });
+    const h = P('h'), c = svg.querySelector('circle[data-h]'); c.setAttribute('cx', h[0]); c.setAttribute('cy', h[1]);
   }
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !$('library').hidden) requestAnimationFrame(animateFigures);
 }
 let filter = 'Todos';
 function renderLibrary() {
   const groups = ['Todos', ...new Set(EXERCISES.map(e => e.group))];
-  $('filters').innerHTML = groups.map(g => `<button class="chip" aria-pressed="${g === filter}" data-g="${esc(g)}">${esc(g)}</button>`).join('');
+  $('filters').innerHTML = groups.map(g => `<button aria-pressed="${g === filter}" data-g="${esc(g)}">${esc(g)}</button>`).join('');
   const hist = store.get('hist', []);
-  $('grid').innerHTML = EXERCISES.filter(e => filter === 'Todos' || e.group === filter).map(e => {
+  const recent = hist.slice(-10), avg = recent.length ? Math.round(recent.reduce((s, h) => s + h.avg, 0) / recent.length) : null;
+  const lastH = hist.at(-1), lastEx = lastH && EXERCISES.find(e => e.id === lastH.ex);
+  $('kpis').innerHTML = `<div><small>Series registradas</small><span class="num">${hist.length}</span><span class="sub">${hist.length ? 'en este dispositivo' : 'aún sin datos'}</span></div>
+    <div><small>Nota media de técnica</small><span class="num">${avg ?? '–'}</span><span class="sub">${avg != null ? 'últimas ' + recent.length + ' series' : 'sobre 100'}</span></div>
+    <div><small>Último entrenamiento</small><span class="num">${lastH ? esc(lastH.date.replace(/\/\d{4}$/, '')) : '–'}</span><span class="sub">${lastEx ? esc(lastEx.name) : 'haz tu primera serie'}</span></div>`;
+  const list = EXERCISES.filter(e => filter === 'Todos' || e.group === filter);
+  $('count').textContent = list.length + ' ejercicios';
+  const col = s => s >= 80 ? 'var(--acc)' : s >= 60 ? 'var(--warn)' : 'var(--bad)';
+  $('grid').innerHTML = list.map(e => {
     const last = hist.filter(h => h.ex === e.id).at(-1);
-    return `<button class="card" data-id="${e.id}">${figSVG(e.id)}<h3>${esc(e.name)}</h3>
-      <div><span class="tag">${esc(e.group)}</span><span class="tag">Vista ${esc(e.view)}</span></div>
-      <div class="meta">${esc(e.muscles)}</div>
-      ${last ? `<div class="last">Última: ${last.weight ? last.weight + ' kg × ' : ''}${last.reps} reps · nota ${last.avg}</div>` : ''}</button>`;
+    const lastTxt = last ? `${last.weight ? last.weight + ' kg × ' : ''}${last.reps} reps` : 'Sin registros';
+    return `<button class="row" data-id="${e.id}">${figSVG(e.id)}
+      <span><b>${esc(e.name)}</b><span class="m">${esc(e.group)} · ${esc(e.muscles)}</span><span class="m2">Vista ${esc(e.view)} · ${esc(lastTxt)}</span></span>
+      <span class="c3 m">Vista ${esc(e.view)}</span>
+      <span class="c4 m">${esc(lastTxt)}${last ? `<br><span style="color:var(--dim)">${esc(last.date)}</span>` : ''}</span>
+      <span class="sc">${last ? `<span class="dot" style="background:${col(last.avg)}"></span>${last.avg}` : '<span style="color:var(--dim)">–</span>'}</span>
+      <svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>`;
   }).join('');
   requestAnimationFrame(animateFigures);
 }
 $('filters').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { filter = b.dataset.g; renderLibrary(); } });
-$('grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openExercise(c.dataset.id); });
+$('grid').addEventListener('click', e => { const c = e.target.closest('.row'); if (c) openExercise(c.dataset.id); });
 
 /* ---------- Modelo de postura ---------- */
 let landmarker = null, lastTs = 0;
@@ -76,6 +95,7 @@ function openExercise(id) {
   const ex = EXERCISES.find(e => e.id === id); S.ex = ex;
   $('library').hidden = true; $('session').hidden = false;
   $('exName').textContent = ex.name;
+  $('exMeta').textContent = ex.group + ' · vista ' + ex.view;
   $('camHint').textContent = ex.camera;
   $('tips').innerHTML = ex.tips.map(t => `<li>${esc(t)}</li>`).join('');
   const w = store.get('w.' + id, null);
@@ -132,7 +152,7 @@ $('camBtn').onclick = startCamera;
 $('flipBtn').onclick = () => { S.facing = S.facing === 'user' ? 'environment' : 'user'; startCamera(); };
 $('file').onchange = e => { const f = e.target.files[0]; if (f) startFile(f); e.target.value = ''; };
 $('fileLbl').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
-const setVoice = () => { $('voiceBtn').textContent = 'Voz: ' + (S.voice ? 'sí' : 'no'); $('voiceBtn').setAttribute('aria-pressed', S.voice); };
+const setVoice = () => { $('voiceBtn').textContent = S.voice ? 'Voz activada' : 'Voz desactivada'; $('voiceBtn').setAttribute('aria-pressed', S.voice); };
 $('voiceBtn').onclick = () => { S.voice = !S.voice; store.set('voice', S.voice); setVoice(); }; setVoice();
 $('endBtn').onclick = () => endSet();
 $('weight').onchange = () => store.set('w.' + S.ex.id, +$('weight').value || null);
@@ -184,23 +204,23 @@ function drawSkeleton(P) {
   ctx.lineCap = 'round';
   for (const [a, b, limb] of CONN) {
     if (P[a].v < 0.35 || P[b].v < 0.35) continue;
-    ctx.strokeStyle = limb ? '#c8f051' : '#ff4f8b'; ctx.lineWidth = s * 1.6;
+    ctx.strokeStyle = limb ? 'rgba(233,236,239,.92)' : 'rgba(233,236,239,.55)'; ctx.lineWidth = s * 1.3;
     ctx.beginPath(); ctx.moveTo(P[a].x, P[a].y); ctx.lineTo(P[b].x, P[b].y); ctx.stroke();
   }
-  ctx.fillStyle = '#fff';
-  for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) if (P[i].v > 0.35) { ctx.beginPath(); ctx.arc(P[i].x, P[i].y, s * 2, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#34d399';
+  for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) if (P[i].v > 0.35) { ctx.beginPath(); ctx.arc(P[i].x, P[i].y, s * 1.8, 0, 7); ctx.fill(); }
 }
 function drawAngle(P, m, sig, mirror) {
   const parts = m.s || m.b, s = Math.max(2, out.width / 260);
   for (const k of JOINT[S.ex.id]) {
     const j = parts[k]; if (!j || j.v < 0.35) continue;
     const val = sig;
-    ctx.strokeStyle = '#4fd8e8'; ctx.lineWidth = s; ctx.beginPath(); ctx.arc(j.x, j.y, s * 8, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#34d399'; ctx.lineWidth = s; ctx.beginPath(); ctx.arc(j.x, j.y, s * 8, 0, 7); ctx.stroke();
     ctx.save(); ctx.translate(j.x, j.y); if (mirror) ctx.scale(-1, 1);
-    ctx.font = `700 ${Math.round(s * 11)}px "Barlow Condensed", sans-serif`;
+    ctx.font = `600 ${Math.round(s * 9)}px "Inter Tight", sans-serif`;
     const txt = Math.round(val) + '°', w = ctx.measureText(txt).width;
-    ctx.fillStyle = 'rgba(12,11,16,.8)'; ctx.fillRect(s * 10, -s * 12, w + s * 6, s * 14);
-    ctx.fillStyle = '#4fd8e8'; ctx.fillText(txt, s * 13, -s * 1.5);
+    ctx.fillStyle = 'rgba(11,13,16,.82)'; ctx.fillRect(s * 10, -s * 11, w + s * 6, s * 13);
+    ctx.fillStyle = '#e9ecef'; ctx.fillText(txt, s * 13, -s * 1.5);
     ctx.restore();
   }
 }
@@ -283,8 +303,8 @@ function onRep(rep) {
   else { showCue(`Rep ${n}: ¡muy bien! ${rep.score}/100`, true); speak(String(n)); }
   $('checksTitle').textContent = `Comprobaciones rep ${n}`;
   $('checks').innerHTML = rep.checks.map(c => `<li class="${cls(c.s)}"><i></i><span>${esc(c.label)}</span><span>${Math.round(c.s * 100)}</span></li>`).join('') +
-    `<li><i style="background:#4fd8e8"></i><span>Subida / bajada</span><span>${rep.con.toFixed(1)} s / ${rep.ecc.toFixed(1)} s</span></li>`;
-  $('reps').innerHTML = S.reps.map((r, i) => `<div class="rep ${i === n - 1 ? 'cur' : ''}"><small>rep ${i + 1}</small><div class="num" style="color:var(--${r.score >= 80 ? 'ok' : r.score >= 60 ? 'mid' : 'bad'})">${r.score}</div><div class="bars">${r.checks.map(c => `<i style="background:var(--${c.s >= 0.8 ? 'ok' : c.s >= 0.5 ? 'mid' : 'bad'})"></i>`).join('')}</div></div>`).join('');
+    `<li><i style="background:var(--mute)"></i><span>Subida / bajada</span><span>${rep.con.toFixed(1)} s / ${rep.ecc.toFixed(1)} s</span></li>`;
+  $('reps').innerHTML = S.reps.map((r, i) => `<div class="rep ${i === n - 1 ? 'cur' : ''}"><small>rep ${i + 1}</small><div class="num" style="color:var(--${r.score >= 80 ? 'ink' : r.score >= 60 ? 'warn' : 'bad'})">${r.score}</div><div class="bars">${r.checks.map(c => `<i style="background:var(--${c.s >= 0.8 ? 'acc' : c.s >= 0.5 ? 'warn' : 'bad'})"></i>`).join('')}</div></div>`).join('');
   $('reps').lastElementChild.scrollIntoView({ block: 'nearest', inline: 'end' });
 }
 
@@ -292,14 +312,14 @@ function drawGraph() {
   const c = $('graph'), W = c.clientWidth, H = c.clientHeight; if (!W) return;
   const dpr = devicePixelRatio || 1; if (c.width !== W * dpr) { c.width = W * dpr; c.height = H * dpr; }
   const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-  g.strokeStyle = '#34303f'; g.setLineDash([3, 4]); g.lineWidth = 1;
+  g.strokeStyle = '#242a33'; g.setLineDash([2, 4]); g.lineWidth = 1;
   for (const y of [0, 1]) { const yy = H - 10 - y * (H - 24); g.beginPath(); g.moveTo(0, yy); g.lineTo(W, yy); g.stroke(); }
-  g.setLineDash([]); g.fillStyle = '#a19cb0'; g.font = '13px Barlow, sans-serif'; g.fillText('final', 4, 12); g.fillText('inicio', 4, H - 14);
+  g.setLineDash([]); g.fillStyle = '#5d6571'; g.font = '12px Inter, sans-serif'; g.fillText('final', 4, 12); g.fillText('inicio', 4, H - 14);
   const h = S.hist; if (h.length < 2) return; const tN = h.at(-1).t;
   const X = t => W - (tN - t) / 12 * W, Y = p => H - 10 - Math.max(0, Math.min(1.1, p)) * (H - 24);
   g.beginPath(); h.forEach((f, i) => i ? g.lineTo(X(f.t), Y(f.p)) : g.moveTo(X(f.t), Y(f.p)));
-  g.strokeStyle = '#c8f051'; g.lineWidth = 2.5; g.stroke();
-  g.lineTo(X(tN), H - 10); g.lineTo(X(h[0].t), H - 10); g.closePath(); g.fillStyle = 'rgba(200,240,81,.12)'; g.fill();
+  g.strokeStyle = '#e9ecef'; g.lineWidth = 1.8; g.stroke();
+  g.lineTo(X(tN), H - 10); g.lineTo(X(h[0].t), H - 10); g.closePath(); g.fillStyle = 'rgba(52,211,153,.10)'; g.fill();
 }
 new ResizeObserver(drawGraph).observe($('graph'));
 
@@ -330,7 +350,7 @@ function endSet() {
   if (S.stream) { S.stream.getTracks().forEach(t => t.stop()); S.stream = null; }
   const ex = S.ex, reps = S.reps, n = reps.length;
   const w = +$('weight').value || 0, rmin = +$('rmin').value || 8, rmax = Math.max(rmin, +$('rmax').value || 12);
-  if (!n) { $('repBody').innerHTML = '<p>No se ha detectado ninguna repetición completa. Revisa que la cámara vea todo el cuerpo y haz el recorrido entero.</p><p class="note">' + esc(ex.camera) + '</p>'; $('report').showModal(); return; }
+  if (!n) { $('repMeta').textContent = ex.name; $('repBody').innerHTML = '<p>No se ha detectado ninguna repetición completa. Revisa que la cámara vea todo el cuerpo y haz el recorrido entero.</p><p class="note">' + esc(ex.camera) + '</p>'; $('report').showModal(); return; }
   const avg = Math.round(reps.reduce((a, r) => a + r.score, 0) / n);
   const sp = reps.map(r => 1 / Math.max(0.2, r.con));
   const first = Math.max(...sp.slice(0, 2)), lastS = sp.slice(-2).reduce((a, b) => a + b, 0) / Math.min(2, n);
@@ -343,19 +363,20 @@ function endSet() {
   const hist = store.get('hist', []); hist.push({ ex: ex.id, date: new Date().toLocaleDateString('es-ES'), weight: w, reps: n, avg, rec: rec?.t }); store.set('hist', hist.slice(-200));
   if (rec?.w) store.set('w.' + ex.id, rec.w);
   const past = hist.filter(h => h.ex === ex.id).slice(-6, -1).reverse();
+  $('repMeta').textContent = `${ex.name}${w ? ' · ' + w + ' kg' : ''} · objetivo ${rmin}–${rmax} reps · ${new Date().toLocaleDateString('es-ES')}`;
+  const icon = { up: '↑', down: '↓', keep: '=' };
   $('repBody').innerHTML = `
-    <p class="note">${esc(ex.name)}${w ? ' · ' + w + ' kg' : ''} · objetivo ${rmin}–${rmax} reps</p>
-    <div class="kpis"><div><small>Reps</small><span class="num">${n}</span></div><div><small>Nota media</small><span class="num">${avg}</span></div>
+    <div class="rk"><div><small>Repeticiones</small><span class="num">${n}</span></div><div><small>Nota media</small><span class="num">${avg}</span></div>
       <div><small>Caída de velocidad</small><span class="num">${n >= 3 ? Math.round(loss * 100) + '%' : '–'}</span></div><div><small>Reps en reserva (est.)</small><span class="num">${rir}</span></div></div>
-    ${rec ? `<div class="rec ${rec.k}"><span class="num">${esc(rec.t)}</span>${esc(rec.d)}</div>` : ''}
+    ${rec ? `<div class="rec ${rec.k}"><span class="ic">${icon[rec.k]}</span><span class="num">${esc(rec.t)}</span><p>${esc(rec.d)}</p></div>` : ''}
     <h3>Qué corregir</h3>
-    ${fl.length ? `<ul class="faults">${fl.map(f => `<li><b>${f.n} de ${n} reps</b> · ${esc(f.label)}: ${esc(f.cue)}</li>`).join('')}</ul>` : '<p>Sin fallos importantes. Técnica sólida en toda la serie.</p>'}
-    <h3 style="margin-top:12px">Repetición a repetición</h3>
+    ${fl.length ? `<ul class="faults">${fl.map(f => `<li><span class="cnt">${f.n}/${n}</span><span><b>${esc(f.label)}</b>${esc(f.cue)}</span></li>`).join('')}</ul>` : '<p>Sin fallos relevantes: técnica consistente en toda la serie.</p>'}
+    <h3>Detalle por repetición</h3>
     <div class="scroll"><table><thead><tr><th>Rep</th><th class="n">Nota</th><th class="n">Subida</th><th class="n">Bajada</th><th>Fallo principal</th></tr></thead><tbody>
     ${reps.map((r, i) => { const wst = r.checks.filter(c => c.s < 0.7).sort((a, b) => a.s - b.s)[0]; return `<tr><td>${i + 1}</td><td class="n">${r.score}</td><td class="n">${r.con.toFixed(1)} s</td><td class="n">${r.ecc.toFixed(1)} s</td><td>${wst ? esc(wst.label) : '—'}</td></tr>`; }).join('')}
     </tbody></table></div>
-    ${past.length ? `<h3 style="margin-top:12px">Series anteriores</h3><table><tbody>${past.map(h => `<tr><td>${esc(h.date)}</td><td class="n">${h.weight ? h.weight + ' kg' : '—'}</td><td class="n">${h.reps} reps</td><td class="n">nota ${h.avg}</td></tr>`).join('')}</tbody></table>` : ''}
-    <p class="note">La caída de velocidad compara la subida de las últimas reps con las primeras; las reps en reserva son una estimación a partir de ella.</p>`;
+    ${past.length ? `<h3>Series anteriores</h3><table><tbody>${past.map(h => `<tr><td>${esc(h.date)}</td><td class="n">${h.weight ? h.weight + ' kg' : '—'}</td><td class="n">${h.reps} reps</td><td class="n">nota ${h.avg}</td></tr>`).join('')}</tbody></table>` : ''}
+    <p class="note" style="margin-top:14px">La caída de velocidad compara la subida de las últimas repeticiones con las primeras; las reps en reserva se estiman a partir de ella.</p>`;
   $('report').showModal();
 }
 $('nextSet').onclick = () => { $('report').close(); const r = store.get('w.' + S.ex.id, null); if (r != null) $('weight').value = r; resetSet(); if (S.mode === 'live') startCamera(); };
@@ -363,4 +384,4 @@ $('closeRep').onclick = () => { $('report').close(); $('back').click(); };
 
 out.style.display = 'none';
 renderLibrary();
-window.__pt = { RepEngine, EXERCISES, recommend }; // para pruebas
+window.__pt = { RepEngine, EXERCISES, recommend, S, onRep, endSet }; // para pruebas
