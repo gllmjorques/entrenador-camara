@@ -55,7 +55,11 @@ async function loadModel() {
   $('loader').hidden = false; $('loadMsg').textContent = 'Cargando modelo de postura…';
   const { FilesetResolver, PoseLandmarker } = await import('./mp/vision_bundle.mjs');
   const files = await FilesetResolver.forVisionTasks(new URL('./mp/wasm', location.href).href);
-  const opts = d => ({ baseOptions: { modelAssetPath: new URL('./models/pose_landmarker_full.task', location.href).href, delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+  // El modelo se lee como .task; donde no se puede servir ese tipo (páginas de Claude) se carga embebido en un .js
+  let buf;
+  try { const r = await fetch('./models/pose_landmarker_full.task'); if (!r.ok) throw 0; buf = new Uint8Array(await r.arrayBuffer()); }
+  catch { const { MODEL_B64 } = await import('./models/pose_model.js'); const s = atob(MODEL_B64); buf = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) buf[i] = s.charCodeAt(i); }
+  const opts = d => ({ baseOptions: { modelAssetBuffer: buf, delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
   try { landmarker = await PoseLandmarker.createFromOptions(files, opts('GPU')); }
   catch { landmarker = await PoseLandmarker.createFromOptions(files, opts('CPU')); }
   $('loader').hidden = true;
@@ -103,7 +107,7 @@ async function startCamera() {
     S.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
   } catch (e) {
     $('loader').hidden = true;
-    showCue(e.name === 'NotAllowedError' ? 'Sin permiso para la cámara. Actívalo en el navegador o analiza un vídeo grabado.' : 'No se pudo abrir la cámara: ' + (e.message || e.name) + '. Prueba a analizar un vídeo grabado.', false, 8000);
+    showCue(e.name === 'NotAllowedError' || e.name === 'SecurityError' || !navigator.mediaDevices ? 'Aquí no hay acceso a la cámara. Usa «Analizar un vídeo» o abre la app desde su enlace de GitHub Pages.' : 'No se pudo abrir la cámara: ' + (e.message || e.name) + '. Prueba a analizar un vídeo grabado.', false, 8000);
     return;
   }
   vid.srcObject = S.stream; S.mode = 'live';
