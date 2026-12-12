@@ -372,6 +372,28 @@ svg.fig{background:var(--grid),#060912;border-radius:8px;border:1px solid var(--
 .prs li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .prs .num{font-size:24px;color:var(--amb)}
 dialog.sm{width:min(720px,96vw)}
+/* modo entreno a pantalla completa en móvil y tablet */
+.hud{display:none}
+@media(max-width:960px){
+  body.live{overflow:hidden}
+  body.live .stage{position:fixed;inset:0;z-index:60;border:0;border-radius:0;min-height:0;background:#000}
+  body.live .stage canvas{width:100%;height:100%;max-height:none;object-fit:contain}
+  body.live .hud{display:flex;flex-direction:column;justify-content:space-between;position:absolute;inset:0;pointer-events:none;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}
+  .hud>*{pointer-events:auto}
+  .hudtop{display:flex;align-items:center;gap:8px;background:linear-gradient(rgba(7,10,18,.85),rgba(7,10,18,.55));border:1px solid rgba(34,227,255,.25);border-radius:14px;padding:8px 10px;backdrop-filter:blur(6px)}
+  .hudtop .hn{flex:1;min-width:0}.hudtop .hn small{display:block;color:var(--cy);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+  .hudtop .hn b{display:block;font-family:"Barlow Condensed";font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hk{text-align:center;min-width:52px}.hk .num{font-size:36px;display:block}.hk small{color:var(--mute);font-size:11px}
+  .hudbot{display:flex;gap:8px;align-items:center;justify-content:flex-end}
+  .hudbot .btn{min-height:50px;flex:1;justify-content:center;font-size:16px}
+  .hbtn{width:50px;height:50px;flex:none;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(7,10,18,.7);color:var(--ink);display:grid;place-items:center;cursor:pointer;font-size:18px;backdrop-filter:blur(6px)}
+  .hbtn svg{width:22px;height:22px}.hbtn[aria-pressed=true]{border-color:var(--cy);color:var(--cy)}
+  .hudtop .hbtn{width:40px;height:40px;border-radius:10px}
+  body.live .cue{bottom:calc(76px + env(safe-area-inset-bottom));font-size:17px}
+  body.live .setupbox{top:calc(80px + env(safe-area-inset-top))}
+  body.live.info .con{position:fixed;left:8px;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:70;max-height:50vh;overflow:auto;border-radius:16px;box-shadow:0 -10px 40px rgba(0,0,0,.6)}
+  body.live.info .cue{bottom:calc(50vh + 84px + env(safe-area-inset-bottom))}
+}
 /* guía de colocación */
 .empty.guide{max-width:none;width:100%;text-align:left;padding:clamp(16px,3vw,26px)}
 .guide .gh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px}
@@ -494,6 +516,20 @@ dialog.sm{width:min(720px,96vw)}
           <div class="loader" id="loader" hidden><div><div class="spin"></div><h3 id="loadMsg">Cargando modelo de postura…</h3><p class="note">Solo la primera vez tarda unos segundos.</p></div></div>
           <div class="empty guide" id="emptyStage"><div id="camHint"></div></div>
           <div class="setupbox" id="setupBox" hidden aria-live="polite"></div>
+          <div class="hud" id="hud">
+            <div class="hudtop">
+              <button class="hbtn" id="hudExit" aria-label="Salir">✕</button>
+              <div class="hn"><small id="hudPhase">Preparado</small><b id="hudName"></b></div>
+              <div class="hk"><span class="num" id="hudReps">0</span><small id="hudRepsL">reps</small></div>
+              <div class="hk"><span class="num" id="hudScore">–</span><small>nota</small></div>
+            </div>
+            <div class="hudbot">
+              <button class="hbtn" id="hudFlip" aria-label="Cambiar cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9a8 8 0 0114-3l2 2M20 15a8 8 0 01-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg></button>
+              <button class="hbtn" id="hudVoice" aria-label="Voz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/></svg></button>
+              <button class="hbtn" id="hudInfo" aria-label="Ver datos" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+              <button class="btn pri" id="hudEnd">Terminar serie</button>
+            </div>
+          </div>
         </div>
         <div class="setup" id="setup">
           <label>Peso (kg)<input id="weight" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0"></label>

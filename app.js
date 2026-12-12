@@ -546,9 +546,18 @@ function renderNums(r) {
   ];
   $('nums').innerHTML = cells.map(([l, v]) => `<div><small>${l}</small><span class="num">${v}</span></div>`).join('');
 }
-function setPhase(i) { [...$('tabs').children].forEach((t, j) => t.classList.toggle('on', j === i)); }
+function setPhase(i) { [...$('tabs').children].forEach((t, j) => t.classList.toggle('on', j === i)); if (S.ready !== false) $('hudPhase').textContent = S.ex.phases[i] || ''; }
+function liveUI(on) {
+  document.body.classList.toggle('live', on); if (!on) { document.body.classList.remove('info'); $('hudInfo').setAttribute('aria-pressed', 'false'); }
+  if (on) { $('hudName').textContent = S.ex.name; $('hudReps').textContent = '0'; $('hudScore').textContent = '–'; $('hudScore').style.color = ''; $('hudRepsL').textContent = S.ex.mode === 'hold' ? 'intentos' : 'reps'; $('hudPhase').textContent = S.mode === 'live' ? 'Colocación' : 'Analizando'; $('hudFlip').hidden = S.mode !== 'live'; }
+}
+$('hudExit').onclick = () => { stopMedia(); liveUI(false); $('emptyStage').hidden = false; out.style.display = 'none'; };
+$('hudEnd').onclick = () => endSet();
+$('hudFlip').onclick = () => $('flipBtn').click();
+$('hudVoice').onclick = () => $('voiceBtn').click();
+$('hudInfo').onclick = () => { const on = !document.body.classList.contains('info'); document.body.classList.toggle('info', on); $('hudInfo').setAttribute('aria-pressed', on); if (on) drawGraph(); };
 function stopMedia() {
-  S.running = false;
+  S.running = false; liveUI(false);
   if (S.stream) { S.stream.getTracks().forEach(t => t.stop()); S.stream = null; }
   vid.pause(); vid.removeAttribute('src'); vid.srcObject = null;
 }
@@ -579,7 +588,7 @@ function begin() {
   out.width = vid.videoWidth || 640; out.height = vid.videoHeight || 480;
   out.style.display = 'block'; $('emptyStage').hidden = true;
   $('flipBtn').hidden = S.mode !== 'live';
-  S.running = true; resetSet(); S.smooth = null; S.lastVT = -1; $('endBtn').disabled = false;
+  S.running = true; resetSet(); S.smooth = null; S.lastVT = -1; $('endBtn').disabled = false; liveUI(true);
   if (S.mode === 'live') showSetup(null); else showCue('Analizando vídeo…', true, 3000);
   requestAnimationFrame(loop);
 }
@@ -590,7 +599,7 @@ $('flipBtn').onclick = () => { setFacing(S.facing === 'user' ? 'environment' : '
 $('camPick').addEventListener('click', e => { const b = e.target.closest('[data-face]'); if (!b) return; setFacing(b.dataset.face); if (S.mode === 'live' && S.running) startCamera(); });
 $('file').onchange = e => { const f = e.target.files[0]; if (f) startFile(f); e.target.value = ''; };
 $('fileLbl').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
-const setVoice = () => { $('voiceBtn').textContent = S.voice ? 'Voz activada' : 'Voz desactivada'; $('voiceBtn').setAttribute('aria-pressed', S.voice); };
+const setVoice = () => { $('voiceBtn').textContent = S.voice ? 'Voz activada' : 'Voz desactivada'; $('voiceBtn').setAttribute('aria-pressed', S.voice); $('hudVoice').setAttribute('aria-pressed', S.voice); $('hudVoice').setAttribute('aria-label', S.voice ? 'Voz activada' : 'Voz desactivada'); };
 $('voiceBtn').onclick = () => { S.voice = !S.voice; store.set('voice', S.voice); setVoice(); }; setVoice();
 $('endBtn').onclick = () => endSet();
 $('weight').onchange = () => store.set('w.' + S.ex.id, +$('weight').value || null);
@@ -631,7 +640,7 @@ function frame(raw, t) {
   const q = setupCheck(P, W, H, ex, vis);
   if (!S.ready) {
     S.okRun = q.ok ? S.okRun + 1 : 0;
-    if (S.okRun >= 15) { S.ready = true; $('setupBox').hidden = true; showCue('Listo: empieza cuando quieras', true, 2500); speak('Listo'); }
+    if (S.okRun >= 15) { S.ready = true; $('hudPhase').textContent = S.ex.phases[0]; $('setupBox').hidden = true; showCue('Listo: empieza cuando quieras', true, 2500); speak('Listo'); }
     else { if (S.uiTick++ % 4 === 0) showSetup(q); return; }
   }
   trackQuality(q);
@@ -780,6 +789,7 @@ function speak(text) {
 function onRep(rep) {
   if (rep.partial) { showCue('Rep incompleta, no cuenta: haz el recorrido entero', false); speak('Recorrido incompleto'); return; }
   S.reps.push(rep); const n = S.reps.length, ex = S.ex, unit = ex.mode === 'hold' ? 'intento' : 'rep';
+  $('hudReps').textContent = n; $('hudScore').textContent = rep.score; $('hudScore').style.color = scoreCol(rep.score);
   $('lastScore').textContent = rep.score; $('lastScore').style.color = scoreCol(rep.score);
   $('exMeta').textContent = `vista ${ex.view} · ${unit} ${n}`;
   const worst = rep.checks.filter(c => c.s < 0.7).sort((a, b) => a.s * a.w - b.s * b.w)[0];
@@ -850,7 +860,7 @@ function ring(r, i, ex) {
     <text x="50" y="52" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="28" fill="#eef3ff">${r.score}</text><text x="50" y="66" text-anchor="middle" font-family="Inter" font-size="9" fill="#8e9bbd">rep ${i + 1}</text></svg>`;
 }
 function endSet() {
-  S.running = false;
+  S.running = false; liveUI(false);
   if (S.stream) { S.stream.getTracks().forEach(t => t.stop()); S.stream = null; }
   if (S.ex.mode === 'hold') { const r = S.eng.close(); if (r) onRep(r); }
   const ex = S.ex, reps = S.reps, n = reps.length, hold = ex.mode === 'hold';
