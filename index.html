@@ -372,6 +372,42 @@ svg.fig{background:var(--grid),#060912;border-radius:8px;border:1px solid var(--
 .prs li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .prs .num{font-size:24px;color:var(--amb)}
 dialog.sm{width:min(720px,96vw)}
+/* entreno guiado: ahora y siguientes */
+.wosec{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:18px 0 8px}
+.exc.now{border-color:color-mix(in srgb,var(--dc) 60%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--dc) 30%,transparent),0 10px 30px rgba(0,0,0,.35)}
+.exh .cnt{font-family:"Barlow Condensed";font-weight:700;font-size:30px;color:var(--lime)}
+.exmini{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);background:var(--s1);border-radius:12px;margin-bottom:8px;cursor:pointer}
+.exmini svg.fig{width:52px;height:42px}.exmini b{display:block;font-weight:600}.exmini span{color:var(--mute);font-size:13px}
+.exmini .btn{min-height:40px;font-size:14px;padding:6px 12px}
+.exmini.ok{opacity:.7}.exmini .okc{width:34px;height:34px;border-radius:50%;background:var(--lime);color:#0b1200;display:grid;place-items:center}.exmini .okc svg{width:18px;height:18px}
+.addex{width:100%;justify-content:center;border-style:dashed;margin-top:8px}
+.quickstart{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+/* mis entrenos y constructor */
+.mine{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.mcard{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--s1)}
+.mmain{background:none;border:0;color:inherit;text-align:left;cursor:pointer;padding:0}.mmain b{display:block;font-family:"Barlow Condensed";font-size:24px;line-height:1.05}.mmain span{color:var(--mute);font-size:13px}
+.mnew{display:grid;grid-template-columns:44px 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;padding:14px;border:1px dashed var(--cy);border-radius:14px;background:rgba(34,227,255,.05);color:inherit;cursor:pointer}
+.mnew span{grid-row:span 2;width:44px;height:44px;border-radius:12px;background:var(--cy);color:#04121a;display:grid;place-items:center;font:700 28px "Barlow Condensed"}.mnew b{font-weight:600}.mnew small{color:var(--mute)}
+.bname{width:100%;background:none;border:0;border-bottom:2px solid var(--line);font:700 clamp(34px,5vw,48px) "Barlow Condensed";color:var(--ink);padding:6px 0;margin:6px 0 4px;text-transform:uppercase}
+.bname:focus{outline:none;border-color:var(--cy)}
+.bitem{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);background:var(--s1);border-radius:12px;margin-bottom:8px}
+.bitem svg.fig{width:56px;height:46px}.bmain b{font-weight:600}
+.bfields{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}.bfields label{display:flex;flex-direction:column;font-size:11px;color:var(--mute);gap:2px}
+.bfields input,.bfields select{width:72px;min-height:38px;border-radius:8px;border:1px solid var(--line);background:var(--s2);color:var(--ink);text-align:center;font:600 17px "Barlow Condensed"}
+.bfields select{width:84px}
+.bact{display:flex;flex-direction:column;gap:4px}
+.hbtn.sm{width:36px;height:36px;border-radius:9px;font-size:15px;border:1px solid var(--line);background:var(--s2);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.hbtn.sm:disabled{opacity:.3}
+@media(max-width:520px){.bact{flex-direction:row;grid-column:1/-1;justify-content:flex-end}}
+/* selector */
+.pk{padding:clamp(16px,3vw,24px)}
+.pkhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.pkhead h2{font-size:30px}
+.pklist{margin-top:12px;display:grid;gap:6px}
+.pkrow{display:grid;grid-template-columns:52px 1fr 30px;gap:12px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--s1);cursor:pointer}
+.pkrow input{position:absolute;opacity:0}.pkrow svg.fig{width:52px;height:42px}.pkrow b{display:block;font-weight:600}.pkrow small{color:var(--mute);font-size:12px}
+.pkck{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;color:transparent}.pkck svg{width:16px;height:16px}
+.pkrow:has(input:checked){border-color:var(--cy);background:rgba(34,227,255,.07)}.pkrow:has(input:checked) .pkck{background:var(--cy);border-color:var(--cy);color:#04121a}
+.pkrow:has(input:focus-visible){outline:2px solid var(--cy)}
 /* cuerpo, rangos y medallas */
 .body3d{perspective:900px;max-width:420px;margin:0 auto}
 .bodyrot{display:grid;grid-template-columns:1fr 1fr;gap:6px;transform-style:preserve-3d;transition:transform .25s ease-out;animation:float 6s ease-in-out infinite}
@@ -469,7 +505,7 @@ dialog.sm{width:min(720px,96vw)}
     </div>
     <div class="shead"><h2>Disciplinas</h2></div>
     <div class="tiles" id="tiles"></div>
-    <div class="shead"><h2>Analiza tu técnica</h2><button data-go="library">Ver los 49</button></div>
+    <div class="shead"><h2>Analiza tu técnica</h2><button data-go="library">Ver los 102</button></div>
     <div class="hscroll" id="quick"></div>
     <div class="shead"><h2>Últimos entrenos</h2><button data-go="progress">Progreso</button></div>
     <div class="card"><ul class="recent" id="recent"></ul></div>
@@ -480,6 +516,7 @@ dialog.sm{width:min(720px,96vw)}
   <section id="v-programs" data-view hidden>
     <div class="hello"><div><span class="eyebrow">Programas</span><h1>Entrena con un plan</h1><p>Programas por fases con sesiones, series y descansos. La app te dice qué toca hoy y te sube el peso cuando lo has ganado.</p></div></div>
     <div class="filtrow"><div class="seg" id="pFilters" role="group" aria-label="Filtrar por disciplina"></div></div>
+    <div id="pMine"></div>
     <div id="pRec"></div>
     <div class="pgrid" id="pGrid"></div>
   </section>
@@ -488,6 +525,17 @@ dialog.sm{width:min(720px,96vw)}
   <section id="v-program" data-view hidden>
     <div class="crumb"><button class="btn ghost" data-go="programs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>Programas</button></div>
     <div id="pDetail"></div>
+  </section>
+
+  <!-- Crear entreno -->
+  <section id="v-builder" data-view hidden>
+    <div class="crumb"><button class="btn ghost" data-go="programs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>Programas</button></div>
+    <span class="eyebrow">Crear entreno</span>
+    <input id="bName" class="bname" placeholder="Nombre del entreno" aria-label="Nombre del entreno" maxlength="40">
+    <p class="note" id="bMeta"></p>
+    <div id="bList"></div>
+    <button class="btn addex" id="bAdd">+ Añadir ejercicios</button>
+    <div class="wofoot"><button class="btn pri big" id="bStart">Empezar ahora</button><button class="btn big" id="bSave">Guardar</button><button class="btn ghost" id="bDelete" hidden>Borrar</button></div>
   </section>
 
   <!-- Ejercicios -->
@@ -641,6 +689,17 @@ dialog.sm{width:min(720px,96vw)}
     </div></fieldset>
     <div class="cta"><button class="btn pri big" value="ok">Ver mi plan</button><button class="btn ghost" value="skip" formnovalidate>Ahora no</button></div>
   </form>
+</dialog>
+
+<dialog id="picker" class="sm" aria-labelledby="pkTitle">
+  <div class="pk">
+    <div class="pkhead"><h2 id="pkTitle">Añadir ejercicios</h2><button class="hbtn sm" id="pkClose" aria-label="Cerrar">✕</button></div>
+    <label class="search" style="max-width:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="pkQ" type="search" placeholder="Buscar ejercicio o músculo" aria-label="Buscar ejercicio o músculo"></label>
+    <div class="seg" id="pkDisc" role="group" aria-label="Disciplina" style="margin-top:10px"></div>
+    <div class="hscroll" id="pkEq" role="group" aria-label="Material" style="margin-top:8px"></div>
+    <div class="pklist" id="pkList"></div>
+  </div>
+  <div class="ractions" style="position:sticky;bottom:0;background:var(--bg);padding-top:12px"><button class="btn pri big" id="pkAdd" disabled>Elige ejercicios</button></div>
 </dialog>
 
 <dialog id="finish" class="sm" aria-labelledby="finTitle">

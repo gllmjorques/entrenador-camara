@@ -47,6 +47,20 @@ export const EX_MUSCLES = {
   'muscle-up': M('espalda triceps', 'biceps pecho abdomen'), 'pistol': M('cuadriceps gluteo', 'abdomen gemelos'),
   'plancha': M('abdomen', 'hombros gluteo'), 'l-sit': M('abdomen', 'triceps cuadriceps'), 'pino': M('hombros triceps', 'trapecio abdomen'),
   'front-lever': M('espalda abdomen', 'biceps lumbar'), 'planche': M('hombros pecho', 'abdomen triceps biceps'),
+  'arrancada-colgante': M('gluteo hombros trapecio', 'isquios lumbar triceps'), 'cargada-colgante': M('gluteo trapecio isquios', 'cuadriceps lumbar antebrazo'),
+  'push-jerk': M('hombros triceps', 'cuadriceps gluteo abdomen'), 'tiron-cargada': M('isquios gluteo trapecio', 'lumbar antebrazo cuadriceps'), 'snatch-balance': M('cuadriceps hombros', 'gluteo abdomen trapecio'),
+  'sentadilla-hack': M('cuadriceps', 'gluteo'), 'sentadilla-smith': M('cuadriceps gluteo', 'aductores'), 'sentadilla-sumo': M('aductores gluteo', 'cuadriceps'), 'sentadilla-pausa': M('cuadriceps gluteo', 'aductores lumbar abdomen'),
+  'sentadilla-aire': M('cuadriceps gluteo'), 'zancada-inversa': M('gluteo cuadriceps', 'isquios aductores'), 'step-up': M('cuadriceps gluteo'), 'curl-femoral-sentado': M('isquios'),
+  'buenos-dias': M('isquios lumbar', 'gluteo'), 'peso-muerto-sumo': M('gluteo aductores isquios', 'cuadriceps lumbar trapecio'), 'peso-muerto-hexagonal': M('cuadriceps gluteo isquios', 'trapecio lumbar antebrazo'),
+  'kettlebell-swing': M('gluteo isquios', 'lumbar abdomen hombros'), 'hiperextension': M('lumbar gluteo', 'isquios'), 'puente-gluteo': M('gluteo', 'isquios'), 'hip-thrust-maquina': M('gluteo', 'isquios'),
+  'gemelos-pie': M('gemelos'), 'gemelos-sentado': M('gemelos'),
+  'press-banca-mancuernas': M('pecho', 'triceps hombros'), 'press-declinado': M('pecho triceps'), 'press-cerrado': M('triceps pecho', 'hombros'), 'press-inclinado-maquina': M('pecho hombros', 'triceps'),
+  'press-arnold': M('hombros', 'triceps'), 'press-hombro-maquina': M('hombros triceps'), 'elevaciones-polea': M('hombros'), 'face-pull': M('hombros trapecio', 'espalda'),
+  'jalon-estrecho': M('espalda', 'biceps'), 'dominadas-lastradas': M('espalda biceps', 'antebrazo abdomen'), 'dominadas-asistidas': M('espalda', 'biceps'), 'remo-pendlay': M('espalda trapecio', 'biceps lumbar'),
+  'remo-t': M('espalda trapecio', 'biceps'), 'remo-maquina': M('espalda', 'biceps trapecio'),
+  'curl-predicador': M('biceps'), 'curl-concentrado': M('biceps'), 'curl-polea': M('biceps', 'antebrazo'), 'curl-inclinado': M('biceps'), 'triceps-cuerda': M('triceps'), 'triceps-overhead': M('triceps'), 'patada-triceps': M('triceps'),
+  'flexiones-diamante': M('triceps pecho', 'hombros'), 'flexiones-inclinadas': M('pecho', 'triceps'), 'flexiones-declinadas': M('pecho hombros', 'triceps'), 'fondos-banco': M('triceps', 'pecho hombros'),
+  'flexiones-pino': M('hombros triceps', 'trapecio'), 'elevacion-piernas': M('abdomen'), 'rodillas-pecho': M('abdomen'), 'colgado': M('antebrazo', 'espalda'), 'hollow': M('abdomen'), 'sentadilla-isometrica': M('cuadriceps', 'gluteo'),
 };
 
 // Estándares para los rangos. kind 'bw': 1RM estimado / peso corporal; 'reps': reps en una serie; 'hold': segundos aguantados.
@@ -64,6 +78,10 @@ export const STANDARDS = {
   'extension-cuadriceps': ['bw', 0.4, 0.7, 1, 1.3, 1.6], 'curl-femoral': ['bw', 0.3, 0.5, 0.7, 0.9, 1.1], 'goblet': ['bw', 0.2, 0.35, 0.5, 0.65, 0.8], 'bulgara': ['bw', 0.2, 0.35, 0.5, 0.7, 0.9],
   'dominadas': ['reps', 1, 5, 10, 15, 22], 'chin-up': ['reps', 1, 6, 12, 17, 24], 'fondos': ['reps', 3, 10, 20, 30, 40], 'flexiones': ['reps', 5, 15, 30, 45, 60],
   'remo-australiano': ['reps', 5, 12, 20, 28, 35], 'pike-pushup': ['reps', 3, 8, 15, 22, 30], 'muscle-up': ['reps', 1, 3, 6, 10, 15], 'pistol': ['reps', 1, 4, 8, 12, 18],
+  'peso-muerto-sumo': ['bw', 1, 1.5, 2, 2.5, 3], 'peso-muerto-hexagonal': ['bw', 1.1, 1.6, 2.1, 2.6, 3.1], 'press-banca-mancuernas': ['bw', 0.2, 0.3, 0.4, 0.55, 0.7], 'press-cerrado': ['bw', 0.4, 0.65, 0.9, 1.25, 1.6],
+  'remo-pendlay': ['bw', 0.5, 0.75, 1, 1.25, 1.5], 'sentadilla-pausa': ['bw', 0.65, 1.1, 1.35, 1.8, 2.2], 'dominadas-lastradas': ['bw', 0.05, 0.2, 0.35, 0.55, 0.8], 'gemelos-pie': ['bw', 0.5, 1, 1.5, 2, 2.5],
+  'flexiones-diamante': ['reps', 3, 10, 20, 30, 45], 'flexiones-pino': ['reps', 1, 3, 6, 10, 15], 'elevacion-piernas': ['reps', 3, 8, 12, 18, 25], 'sentadilla-aire': ['reps', 10, 25, 40, 60, 80],
+  'colgado': ['hold', 15, 30, 60, 90, 120], 'hollow': ['hold', 15, 30, 60, 90, 120], 'sentadilla-isometrica': ['hold', 30, 60, 90, 120, 180],
   'plancha': ['hold', 30, 60, 90, 150, 240], 'l-sit': ['hold', 5, 10, 20, 30, 45], 'pino': ['hold', 5, 15, 30, 45, 60], 'front-lever': ['hold', 2, 5, 10, 15, 20], 'planche': ['hold', 2, 5, 10, 15, 20],
 };
 // Puntuación continua de rango (0 = novato, 5 = élite) para un valor y un estándar

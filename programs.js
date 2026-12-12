@@ -192,6 +192,126 @@ export const PROGRAMS = [
       ]),
     ],
   },
+  // ---------- Ampliación ----------
+  {
+    id: 'colgantes', name: 'Halterofilia colgante', disc: 'halterofilia', level: 'Principiante', days: 2, equip: ['barra'],
+    desc: 'Dos días con arrancada y cargada desde colgado, la forma más sencilla de aprender el segundo tirón y la recepción.',
+    phases: [P('Segundo tirón', 4, 'Extensión explosiva y recepción rápida', [
+      S('Arrancada colgante', [E('arrancada-colgante', 6, 2, 120, 'Graba cada serie'), E('sentadilla-overhead', 4, 3, 120), E('buenos-dias', 3, 8, 90)]),
+      S('Cargada colgante', [E('cargada-colgante', 6, 2, 120), E('push-jerk', 4, 3, 120), E('sentadilla-frontal', 4, 5, 150)]),
+    ])],
+  },
+  {
+    id: 'fuerza-halterofilia', name: 'Fuerza para halterofilia', disc: 'halterofilia', level: 'Intermedio', days: 4, equip: ['barra'],
+    desc: 'Bloque de fuerza específica: sentadillas, tirones y empujes para que la arrancada y el dos tiempos suban de peso.',
+    phases: [P('Fuerza específica', 6, 'Tirones pesados y sentadilla frontal', [
+      S('Sentadilla y tirón', [E('sentadilla', 5, 4, 180), E('tiron-arrancada', 4, 3, 150), E('buenos-dias', 3, 6, 120)]),
+      S('Empuje', [E('push-press', 5, 3, 150), E('push-jerk', 4, 2, 150), E('dominadas', 4, '6-8', 120)]),
+      S('Frontal y cargada', [E('sentadilla-frontal', 5, 3, 180), E('tiron-cargada', 4, 3, 150), E('peso-muerto', 3, 3, 180)]),
+      S('Técnica ligera', [E('snatch-balance', 5, 2, 120), E('arrancada-colgante', 5, 2, 120), E('cargada-colgante', 5, 2, 120)]),
+    ])],
+  },
+  {
+    id: 'core-acero', name: 'Core de acero', disc: 'calistenia', level: 'Principiante', days: 3, equip: ['peso corporal', 'barra de dominadas'],
+    desc: 'Abdomen y zona media con posiciones aguantadas y elevaciones de piernas. Base para el L-sit y el front lever.',
+    phases: [
+      P('Estabilidad', 2, 'Posiciones aguantadas', [S('Isométricos', [E('plancha', 3, '45s', 60), E('hollow', 3, '20s', 60), E('colgado', 3, '30s', 60), E('rodillas-pecho', 3, '8-12', 60)])]),
+      P('Fuerza', 3, 'Elevaciones y L-sit', [S('Core fuerte', [E('elevacion-piernas', 4, '6-10', 90), E('l-sit', 4, '10s', 90), E('hollow', 3, '30s', 60), E('plancha', 2, '60s', 60)])]),
+    ],
+  },
+  {
+    id: 'pistol-squat', name: 'Pistol squat', disc: 'calistenia', level: 'Intermedio', days: 3, equip: ['peso corporal'],
+    desc: 'Fuerza y movilidad de pierna para llegar a la sentadilla a una pierna sin apoyo.',
+    phases: [
+      P('Base', 2, 'Sentadilla profunda y unilateral', [S('Pierna', [E('sentadilla-aire', 4, '15-20', 60), E('zancada-inversa', 3, '10', 60), E('step-up', 3, '10', 60), E('sentadilla-isometrica', 2, '45s', 60)])]),
+      P('Pistol', 4, 'Pistol asistida y completa', [S('Pistol', [E('pistol', 5, '3-5', 90, 'Con apoyo al principio'), E('zancada-inversa', 3, 12, 60), E('gemelos-pie', 3, 15, 45)])]),
+    ],
+  },
+  {
+    id: 'hspu', name: 'Flexiones en pino', disc: 'calistenia', level: 'Avanzado', days: 3, equip: ['peso corporal'],
+    desc: 'De flexiones pike a flexiones en pino contra la pared con recorrido completo.',
+    phases: [
+      P('Pike', 3, 'Empuje vertical con pies elevados', [S('Pike', [E('pike-pushup', 5, '6-10', 90), E('pino', 4, '30s', 90, 'Contra la pared'), E('flexiones-declinadas', 3, '10', 90)])]),
+      P('HSPU', 3, 'Negativas y reps completas', [S('HSPU', [E('flexiones-pino', 5, '2-5', 150), E('pino', 3, '40s', 90), E('fondos', 3, '8-12', 120)])]),
+    ],
+  },
+  {
+    id: 'calistenia-intermedia', name: 'Calistenia intermedia', disc: 'calistenia', level: 'Intermedio', days: 4, equip: ['peso corporal', 'barra de dominadas', 'paralelas'],
+    desc: 'Empuje y tirón con más volumen y variantes difíciles: dominadas, fondos, diamante y core.',
+    phases: [P('Volumen', 6, 'Más reps y variantes duras', [
+      S('Tirón', [E('dominadas', 5, '6-10', 120), E('remo-australiano', 4, '12-15', 90), E('chin-up', 3, '8-10', 90), E('elevacion-piernas', 3, '8-12', 60)]),
+      S('Empuje', [E('fondos', 5, '8-12', 120), E('flexiones-diamante', 4, '10-15', 90), E('pike-pushup', 3, '8-12', 90), E('l-sit', 3, '15s', 60)]),
+      S('Pierna y core', [E('pistol', 4, '4-6', 90), E('zancada-inversa', 3, 12, 60), E('hollow', 3, '30s', 60), E('plancha', 3, '60s', 60)]),
+    ])],
+  },
+  {
+    id: 'gluteo-pierna', name: 'Glúteo y pierna', disc: 'hipertrofia', level: 'Principiante', days: 3, equip: ['máquina', 'barra', 'mancuernas'],
+    desc: 'Tres días centrados en glúteo y pierna con hip thrust, bisagras y trabajo unilateral.',
+    phases: [P('Glúteo', 6, 'Tensión y rango completo', [
+      S('Glúteo A', [E('hip-thrust', 4, '8-12', 120), E('pm-rumano', 3, '8-10', 120), E('bulgara', 3, 10, 90), E('hiperextension', 3, 15, 60)]),
+      S('Pierna', [E('sentadilla-hack', 4, '8-12', 120), E('prensa', 3, 12, 90), E('curl-femoral-sentado', 3, 12, 60), E('gemelos-pie', 4, 15, 45)]),
+      S('Glúteo B', [E('hip-thrust-maquina', 4, '10-12', 90), E('sentadilla-sumo', 3, 12, 90), E('zancada-inversa', 3, 10, 90), E('kettlebell-swing', 3, 15, 60)]),
+    ])],
+  },
+  {
+    id: 'brazos', name: 'Brazos XL', disc: 'hipertrofia', level: 'Intermedio', days: 2, equip: ['mancuernas', 'polea', 'barra'],
+    desc: 'Dos sesiones extra de bíceps y tríceps para añadir a tu rutina.',
+    phases: [P('Brazos', 6, 'Bombeo y rango completo', [
+      S('Bíceps y tríceps A', [E('curl-barra', 4, '8-10', 90), E('press-cerrado', 4, '6-10', 120), E('curl-inclinado', 3, 12, 60), E('triceps-cuerda', 3, 12, 60), E('curl-martillo', 3, 12, 60)]),
+      S('Bíceps y tríceps B', [E('curl-predicador', 4, 10, 90), E('triceps-overhead', 4, 10, 90), E('curl-concentrado', 3, 12, 60), E('patada-triceps', 3, 12, 60), E('curl-polea', 3, 15, 60)]),
+    ])],
+  },
+  {
+    id: 'maquinas', name: 'Cuerpo completo en máquinas', disc: 'hipertrofia', level: 'Principiante', days: 3, equip: ['máquina', 'polea'],
+    desc: 'Ideal para empezar en el gimnasio: máquinas guiadas y poleas, fáciles de aprender y seguras.',
+    phases: [P('Inicio', 6, 'Aprender el recorrido y progresar', [
+      S('Día A', [E('prensa', 3, '10-12', 90), E('press-pecho-maquina', 3, '10-12', 90), E('jalon', 3, '10-12', 90), E('press-hombro-maquina', 3, 12, 60), E('curl-femoral', 3, 12, 60)]),
+      S('Día B', [E('sentadilla-hack', 3, '10-12', 90), E('press-inclinado-maquina', 3, '10-12', 90), E('remo-maquina', 3, 12, 90), E('elevaciones-polea', 3, 15, 60), E('extension-cuadriceps', 3, 15, 60)]),
+    ])],
+  },
+  {
+    id: 'arnold-split', name: 'Arnold split', disc: 'hipertrofia', level: 'Avanzado', days: 6, equip: ['barra', 'mancuernas', 'máquina', 'polea'],
+    desc: 'Pecho y espalda, hombros y brazos, y pierna, dos veces por semana. Volumen alto para avanzados.',
+    phases: [P('Volumen alto', 6, 'Mucho volumen por grupo', [
+      S('Pecho y espalda', [E('press-banca', 4, '6-10', 150), E('dominadas', 4, '8-10', 120), E('press-inclinado', 3, 10, 90), E('remo-t', 3, 10, 90), E('flexiones-declinadas', 2, 15, 60)]),
+      S('Hombros y brazos', [E('press-militar', 4, '6-10', 150), E('elevaciones', 4, 15, 60), E('face-pull', 3, 15, 60), E('curl-barra', 3, 10, 60), E('press-frances', 3, 10, 60)]),
+      S('Pierna', [E('sentadilla', 4, '6-10', 180), E('pm-rumano', 3, '8-10', 120), E('prensa', 3, 12, 90), E('curl-femoral', 3, 12, 60), E('gemelos-pie', 4, 15, 45)]),
+    ])],
+  },
+  {
+    id: 'fuerza-inicio', name: 'Iniciación a la fuerza 3×5', disc: 'fuerza', level: 'Principiante', days: 3, equip: ['barra'],
+    desc: 'Tres series de cinco en los básicos, alternando dos sesiones. Para tus primeros meses con barra.',
+    phases: [P('Lineal', 8, 'Sumar peso cada sesión con técnica limpia', [
+      S('Día A', [E('sentadilla', 3, 5, 180), E('press-banca', 3, 5, 180), E('peso-muerto', 1, 5, 240)]),
+      S('Día B', [E('sentadilla', 3, 5, 180), E('press-militar', 3, 5, 180), E('power-clean', 5, 3, 120)]),
+    ])],
+  },
+  {
+    id: '531', name: 'Fuerza 5/3/1', disc: 'fuerza', level: 'Intermedio', days: 4, equip: ['barra', 'barra de dominadas'],
+    desc: 'Un básico por día con series de 5, 3 y 1 en ondas mensuales, más accesorios. Progreso lento y constante.',
+    phases: [
+      P('Semana 5s', 1, 'Series de 5 al 65–85%', [S('Press militar', [E('press-militar', 3, 5, 180), E('dominadas', 5, '5-10', 90), E('fondos', 5, 10, 90)]), S('Peso muerto', [E('peso-muerto', 3, 5, 240), E('buenos-dias', 3, 8, 90), E('elevacion-piernas', 3, 10, 60)]), S('Banca', [E('press-banca', 3, 5, 180), E('remo-pendlay', 5, 8, 90), E('flexiones-diamante', 3, 12, 60)]), S('Sentadilla', [E('sentadilla', 3, 5, 240), E('zancada-inversa', 3, 10, 90), E('hollow', 3, '30s', 60)])]),
+      P('Semana 3s', 1, 'Series de 3 al 70–90%', [S('Press militar', [E('press-militar', 3, 3, 180), E('dominadas', 5, '5-10', 90), E('fondos', 5, 10, 90)]), S('Peso muerto', [E('peso-muerto', 3, 3, 240), E('buenos-dias', 3, 8, 90), E('elevacion-piernas', 3, 10, 60)]), S('Banca', [E('press-banca', 3, 3, 180), E('remo-pendlay', 5, 8, 90), E('flexiones-diamante', 3, 12, 60)]), S('Sentadilla', [E('sentadilla', 3, 3, 240), E('zancada-inversa', 3, 10, 90), E('hollow', 3, '30s', 60)])]),
+      P('Semana 5/3/1', 1, 'Series de 5, 3 y 1 al 75–95%', [S('Press militar', [E('press-militar', 3, '1-5', 180), E('dominadas', 5, '5-10', 90)]), S('Peso muerto', [E('peso-muerto', 3, '1-5', 240), E('buenos-dias', 3, 8, 90)]), S('Banca', [E('press-banca', 3, '1-5', 180), E('remo-pendlay', 5, 8, 90)]), S('Sentadilla', [E('sentadilla', 3, '1-5', 240), E('zancada-inversa', 3, 10, 90)])]),
+      P('Descarga', 1, 'Series ligeras al 40–60%', [S('Superior', [E('press-militar', 3, 5, 120), E('press-banca', 3, 5, 120)]), S('Inferior', [E('sentadilla', 3, 5, 120), E('peso-muerto', 3, 5, 120)])]),
+    ],
+  },
+  {
+    id: 'powerlifting-pico', name: 'Pico de powerlifting', disc: 'fuerza', level: 'Avanzado', days: 4, equip: ['barra'],
+    desc: 'Preparación de 6 semanas para competir o probar tus máximos en sentadilla, banca y peso muerto.',
+    phases: [
+      P('Intensificación', 4, 'Series de 2–4 al 80–90%', [S('Sentadilla', [E('sentadilla', 5, '2-4', 240), E('sentadilla-pausa', 3, 3, 180)]), S('Banca', [E('press-banca', 5, '2-4', 240), E('press-cerrado', 3, 5, 150)]), S('Peso muerto', [E('peso-muerto', 4, '2-3', 300), E('remo-pendlay', 3, 6, 120)]), S('Banca ligera', [E('press-banca', 4, 5, 150), E('press-militar', 3, 5, 150), E('dominadas-lastradas', 3, 5, 120)])]),
+      P('Pico', 2, 'Singles pesados y descarga', [S('Sentadilla', [E('sentadilla', 3, 1, 300)]), S('Banca', [E('press-banca', 3, 1, 300)]), S('Peso muerto', [E('peso-muerto', 2, 1, 300)])]),
+    ],
+  },
+  {
+    id: 'fuerza-casa', name: 'Fuerza en casa con mancuernas', disc: 'fuerza', level: 'Principiante', days: 3, equip: ['mancuernas'],
+    desc: 'Fuerza básica sin gimnasio: mancuernas pesadas, unilateral y tempo lento.',
+    phases: [P('Fuerza', 6, '5–8 reps con control', [
+      S('Día A', [E('goblet', 4, '6-8', 120), E('press-banca-mancuernas', 4, '6-8', 120), E('remo', 4, '6-8', 90), E('plancha', 3, '45s', 60)]),
+      S('Día B', [E('pm-rumano-mancuernas', 4, '6-8', 120), E('press-mancuernas', 4, '6-8', 120), E('bulgara', 3, 8, 90), E('kettlebell-swing', 3, 12, 60)]),
+    ])],
+  },
 ];
 
 export const progWeeks = p => p.phases.reduce((a, f) => a + f.weeks, 0);
