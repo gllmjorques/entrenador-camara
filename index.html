@@ -656,6 +656,16 @@ dialog.sm{width:min(720px,96vw)}
   #printRep ol{padding-left:18px}#printRep li{margin-bottom:6px}
   #printRep footer{margin-top:12px;border-top:1px solid #dde2ea;padding-top:6px;font-size:10px;color:#9aa3b2}
 }
+.musel{margin-top:8px}
+.musbar{display:flex;align-items:center;gap:8px}
+.musbtn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--s1);color:var(--txt,#e8eefc);border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;cursor:pointer}
+.musbtn svg{width:16px;height:16px}.musbtn b{color:var(--cy)}
+.musbtn[aria-expanded=true]{border-color:var(--cy)}
+.musclr{border:0;background:none;color:var(--mute);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.muspanel{margin-top:10px;border:1px solid var(--line);border-radius:16px;background:var(--s1);padding:10px 10px 4px}
+.muspanel .body3d{max-width:210px;margin:0 auto}
+.muspanel .mus{cursor:pointer}.muspanel .mus:hover{stroke:#fff;stroke-width:1.6px}
+.muspanel p{margin:0 0 6px;text-align:center;color:var(--mute);font-size:13px}
 </style>
 </head>
 <body>
@@ -722,7 +732,7 @@ dialog.sm{width:min(720px,96vw)}
       <div class="seg" id="filters" role="group" aria-label="Filtrar por disciplina"></div>
     </div>
     <div class="hscroll" id="eqFilters" role="group" aria-label="Filtrar por material"></div>
-    <div class="hscroll" id="musFilters" role="group" aria-label="Filtrar por grupo muscular" style="margin-top:8px"></div>
+    <div class="musel" id="musFilters"></div>
     <div class="toolbar" style="margin-top:12px"><span class="note" id="count"></span></div>
     <div class="list">
       <div class="lhead"><span></span><span>Ejercicio</span><span>Material · nivel</span><span>Última serie</span><span style="text-align:right">Nota</span><span></span></div>
@@ -883,7 +893,7 @@ dialog.sm{width:min(720px,96vw)}
     <label class="search" style="max-width:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="pkQ" type="search" placeholder="Buscar ejercicio o músculo" aria-label="Buscar ejercicio o músculo"></label>
     <div class="seg" id="pkDisc" role="group" aria-label="Disciplina" style="margin-top:10px"></div>
     <div class="hscroll" id="pkEq" role="group" aria-label="Material" style="margin-top:8px"></div>
-    <div class="hscroll" id="pkMus" role="group" aria-label="Grupo muscular" style="margin-top:8px"></div>
+    <div class="musel" id="pkMus"></div>
     <div class="pklist" id="pkList"></div>
   </div>
   <div class="ractions" style="position:sticky;bottom:0;background:var(--bg);padding-top:12px"><button class="btn pri big" id="pkAdd" disabled>Elige ejercicios</button></div>

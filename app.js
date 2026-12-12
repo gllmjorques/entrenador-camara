@@ -281,12 +281,30 @@ const EQ = [['all', 'Todo el material'], ['barra', 'Barra'], ['mancuernas', 'Man
 const eqMatch = (e, f) => f === 'all' || (f === 'maq' ? ['máquina', 'polea'].includes(e.equip) : f === 'pc' ? ['peso corporal', 'barra de dominadas', 'barra baja', 'paralelas'].includes(e.equip) : e.equip === f);
 const MUSG = [['all', 'Todos los músculos'], ['pecho', 'Pecho', ['pecho']], ['espalda', 'Espalda', ['espalda', 'trapecio', 'lumbar']], ['hombros', 'Hombros', ['hombros']], ['biceps', 'Bíceps', ['biceps']], ['triceps', 'Tríceps', ['triceps']], ['antebrazo', 'Antebrazo', ['antebrazo']], ['abdomen', 'Abdomen y core', ['abdomen']], ['gluteo', 'Glúteo', ['gluteo']], ['cuadriceps', 'Cuádriceps', ['cuadriceps']], ['isquios', 'Isquios', ['isquios']], ['aductores', 'Aductores', ['aductores']], ['gemelos', 'Gemelos', ['gemelos']]];
 const musMatch = (e, f) => { if (f === 'all') return true; const g = MUSG.find(x => x[0] === f), m = EX_MUSCLES[e.id]; return !!(g && m && m.p.some(k => g[2].includes(k))); };
-const musBtns = (cur, attr) => MUSG.map(([id, n]) => `<button type="button" class="fbtn" aria-pressed="${cur === id}" ${attr}="${id}">${esc(n)}</button>`).join('');
+const musGroupOf = m => (MUSG.find(g => g[2]?.includes(m)) || [])[0];
+const musOpen = {};
+function musSel(box, cur) {
+  const g = MUSG.find(x => x[0] === cur), lv = Object.fromEntries(MUSCLES.map(m => [m.id, g?.[2]?.includes(m.id) ? 1 : 0]));
+  return `<div class="musbar"><button type="button" class="musbtn" data-mtoggle aria-expanded="${!!musOpen[box]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="4.5" r="2.5"/><path d="M12 7v7m-5-5 5 2 5-2M9 22l3-8 3 8"/></svg>Músculo: <b>${esc(cur === 'all' ? 'Todos' : g[1])}</b></button>${cur !== 'all' ? '<button type="button" class="musclr" data-mclear>Quitar</button>' : ''}</div>`
+    + (musOpen[box] ? `<div class="muspanel"><p>Toca un músculo para filtrar</p>${bodyOf(lv, k => lv[k] ? '#c6ff3d' : null)}</div>` : '');
+}
+function musWire(boxId, get, set) {
+  const box = $(boxId); let down = null;
+  box.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+  box.addEventListener('click', e => {
+    if (e.target.closest('[data-mtoggle]')) { musOpen[boxId] = !musOpen[boxId]; set(get()); return; }
+    if (e.target.closest('[data-mclear]')) { set('all'); return; }
+    const p = e.target.closest('.mus[data-m]'); if (!p || (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8)) return;
+    const g = musGroupOf(p.dataset.m); if (!g) return;
+    const ang = p.closest('.body3d')?.dataset.ang || '0'; set(get() === g ? 'all' : g);
+    const nb = box.querySelector('.body3d'); if (nb && ang !== '0') { nb.dataset.ang = ang; nb.querySelector('.bodyrot').style.transition = 'none'; nb.querySelector('.bodyrot').style.transform = `rotateY(${ang}deg)`; const t = nb.querySelector('.flipbtn span'); if (t) t.textContent = 'Ver frente'; requestAnimationFrame(() => nb.querySelector('.bodyrot').style.transition = ''); }
+  });
+}
 const fold = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function renderLibrary() {
   $('filters').innerHTML = [['all', 'Todas'], ...DISCIPLINES.map(d => [d.id, d.name])].map(([id, n]) => `<button aria-pressed="${filter === id}" data-g="${id}">${esc(n)}</button>`).join('');
   $('eqFilters').innerHTML = EQ.map(([id, n]) => `<button class="fbtn" aria-pressed="${eqF === id}" data-eq="${id}">${esc(n)}</button>`).join('');
-  $('musFilters').innerHTML = musBtns(musF, 'data-mus');
+  $('musFilters').innerHTML = musSel('musFilters', musF);
   renderList();
 }
 function renderList() {
@@ -305,7 +323,7 @@ function renderList() {
   }).join('') : '<div class="emptyc">Nada coincide. Prueba con otro nombre o quita algún filtro.</div>';
 }
 $('filters').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { filter = b.dataset.g; renderLibrary(); } });
-$('musFilters').addEventListener('click', e => { const b = e.target.closest('[data-mus]'); if (b) { musF = b.dataset.mus; renderLibrary(); } });
+musWire('musFilters', () => musF, v => { musF = v; renderLibrary(); });
 $('eqFilters').addEventListener('click', e => { const b = e.target.closest('[data-eq]'); if (b) { eqF = b.dataset.eq; renderLibrary(); } });
 $('q').addEventListener('input', e => { query = e.target.value; renderList(); });
 $('grid').addEventListener('click', e => { const c = e.target.closest('.row'); if (c) openExercise(c.dataset.id); });
@@ -554,7 +572,7 @@ function openPicker(mode) {
 function renderPicker() {
   $('pkDisc').innerHTML = [['all', 'Todas'], ...DISCIPLINES.map(d => [d.id, d.name])].map(([id, n]) => `<button type="button" aria-pressed="${pickDisc === id}" data-d="${id}">${esc(n)}</button>`).join('');
   $('pkEq').innerHTML = EQ.map(([id, n]) => `<button type="button" class="fbtn" aria-pressed="${pickEq === id}" data-e="${id}">${esc(n)}</button>`).join('');
-  $('pkMus').innerHTML = musBtns(pickMus, 'data-m');
+  $('pkMus').innerHTML = musSel('pkMus', pickMus);
   const q = fold($('pkQ').value.trim());
   const list = EXERCISES.filter(e => (pickDisc === 'all' || e.disc.includes(pickDisc)) && eqMatch(e, pickEq) && musMatch(e, pickMus) && (!q || fold(e.name + ' ' + e.muscles + ' ' + e.group).includes(q)));
   $('pkList').innerHTML = list.length ? list.map(e => `<label class="pkrow"><input type="checkbox" value="${e.id}" ${pickSel.has(e.id) ? 'checked' : ''}>${exFig(e, DISC(e.disc[0]).color)}<span><b>${esc(e.name)}</b><small>${esc(e.group)} · ${esc(e.equip)} · ${esc(e.level)}</small></span><i class="pkck">${ICON.check}</i></label>`).join('') : '<p class="emptyc">Nada coincide con la búsqueda.</p>';
@@ -563,7 +581,7 @@ function renderPicker() {
 }
 $('pkQ').addEventListener('input', renderPicker);
 $('pkDisc').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { pickDisc = b.dataset.d; renderPicker(); } });
-$('pkMus').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { pickMus = b.dataset.m; renderPicker(); } });
+musWire('pkMus', () => pickMus, v => { pickMus = v; renderPicker(); });
 $('pkEq').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (b) { pickEq = b.dataset.e; renderPicker(); } });
 $('pkList').addEventListener('change', e => { const c = e.target.closest('input[type=checkbox]'); if (!c) return; c.checked ? pickSel.add(c.value) : pickSel.delete(c.value); $('pkAdd').textContent = pickSel.size ? `Añadir ${pickSel.size} ${pickSel.size === 1 ? 'ejercicio' : 'ejercicios'}` : 'Elige ejercicios'; $('pkAdd').disabled = !pickSel.size; });
 $('pkClose').onclick = () => $('picker').close();
