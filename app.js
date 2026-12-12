@@ -428,13 +428,80 @@ const CONN = [[11, 12, 0], [11, 23, 0], [12, 24, 0], [23, 24, 0], [11, 13, 1], [
 const S = { ctx: null, ex: null, stream: null, facing: store.get('facing', 'user'), mode: null, running: false, smooth: null, eng: null, reps: [], hist: [], trail: [], lastVT: -1, voice: store.get('voice', true), lostSince: 0, frames: 0, posed: 0, prevPt: null, v: 0, lastCue: null };
 const vid = $('vid'), out = $('out'), ctx = out.getContext('2d');
 
+/* ---------- Colocación de la cámara: guía paso a paso y comprobación en directo ---------- */
+const LYING = new Set(['bench', 'frenchpress', 'pushup', 'plank', 'invrow', 'bridge', 'legcurl', 'planche', 'legpress', 'frontlever', 'pike']);
+function camPlan(ex) {
+  const full = ex.mode === 'hold' || ex.need.some(k => /^(an|kn)/.test(k)) || ['halterofilia'].some(d => ex.disc.includes(d));
+  const lat = ex.view === 'lateral', lying = LYING.has(ex.fig);
+  const dist = ex.disc.includes('halterofilia') && lat ? '3–4 m' : !full ? '1,5–2 m' : lat ? '2,5–3 m' : '2–3 m';
+  return { full, lat, lying, dist, horiz: lat || lying };
+}
+function planSVG(pl) {
+  // vista desde arriba: móvil a la izquierda, persona a la derecha
+  const person = pl.lat
+    ? '<line x1="138" y1="60" x2="172" y2="60" stroke="#ff3d7f" stroke-width="5" stroke-linecap="round"/><circle cx="155" cy="60" r="8" fill="#22e3ff"/><path d="M155 52l0-10" stroke="#c6f432" stroke-width="2.5" stroke-linecap="round"/><text x="155" y="96" fill="#8e9bbd" font-size="10" text-anchor="middle" font-family="Inter">de perfil</text>'
+    : '<line x1="155" y1="43" x2="155" y2="77" stroke="#ff3d7f" stroke-width="5" stroke-linecap="round"/><circle cx="155" cy="60" r="8" fill="#22e3ff"/><path d="M147 60h-10" stroke="#c6f432" stroke-width="2.5" stroke-linecap="round"/><text x="155" y="96" fill="#8e9bbd" font-size="10" text-anchor="middle" font-family="Inter">de frente</text>';
+  return `<svg class="plan" viewBox="0 0 200 120" role="img" aria-label="Esquema visto desde arriba: móvil a ${pl.dist}, persona ${pl.lat ? 'de perfil' : 'de frente'}">
+    <path d="M30 60L190 18V102Z" fill="rgba(34,227,255,.08)" stroke="rgba(34,227,255,.35)" stroke-dasharray="3 3"/>
+    <rect x="${pl.horiz ? 18 : 22}" y="${pl.horiz ? 52 : 48}" width="${pl.horiz ? 14 : 8}" height="${pl.horiz ? 16 : 24}" rx="2" fill="#111829" stroke="#22e3ff" stroke-width="1.5"/>
+    <path d="M40 30H140" stroke="#58668c" stroke-width="1"/><path d="M40 26v8M140 26v8" stroke="#58668c"/>
+    <text x="90" y="24" fill="#eef3ff" font-size="13" font-weight="700" text-anchor="middle" font-family="Barlow Condensed">${pl.dist}</text>
+    ${person}<text x="25" y="${pl.horiz ? 84 : 86}" fill="#8e9bbd" font-size="10" text-anchor="middle" font-family="Inter">móvil</text></svg>`;
+}
+function setupGuide(ex) {
+  const pl = camPlan(ex);
+  const steps = [
+    `<b>Apoya el móvil en algo fijo</b> (trípode, banco, una botella). Si se mueve, los ángulos y la velocidad salen mal.`,
+    `<b>Ponlo en ${pl.horiz ? 'horizontal' : 'vertical'}</b> y a <b>${pl.dist}</b> de ti. ${ex.camera}`,
+    pl.lat ? `<b>Colócate de perfil, a 90° de la cámara</b>, con el lado que trabaja hacia ella. Si te giras, la app mide ángulos falsos.` : `<b>Colócate de frente y centrado</b>, mirando al móvil, con los dos brazos a la vista.`,
+    pl.full ? `<b>Que se vea el cuerpo entero</b> durante todo el recorrido: deja margen por encima de la cabeza y por debajo de los pies${ex.disc.includes('halterofilia') ? ', y la barra con los discos' : ''}.` : `<b>Que se vean cabeza, brazos y cadera</b> en todo el recorrido, con margen arriba.`,
+    `<b>Luz de frente o de lado</b>, nunca una ventana detrás. Ropa ajustada y nadie más en el plano.`,
+    `Pulsa <b>Abrir cámara</b> y espera al <b>«Listo»</b>: la app comprueba encuadre, distancia y orientación antes de empezar a contar.`,
+  ];
+  return `<div class="gh"><h3>Coloca la cámara</h3><span>Vista ${esc(ex.view)}</span></div><div class="gw">${planSVG(pl)}<ol class="steps">${steps.map(t => `<li><span>${t}</span></li>`).join('')}</ol></div>`;
+}
+function setupCheck(P, W, H, ex, keyVis) {
+  const pl = camPlan(ex), idx = pl.full ? [0, 11, 12, 23, 24, 25, 26, 27, 28] : [0, 11, 12, 13, 14, 15, 16, 23, 24];
+  const vis = idx.filter(i => P[i].v > 0.5), xs = vis.map(i => P[i].x), ys = vis.map(i => P[i].y);
+  const mx = W * 0.02, my = H * 0.02;
+  const inFrame = vis.length >= (pl.lat ? 5 : 7) && Math.min(...xs) > mx && Math.max(...xs) < W - mx && Math.min(...ys) > my && Math.max(...ys) < H - my;
+  const size = vis.length ? Math.max((Math.max(...ys) - Math.min(...ys)) / H, (Math.max(...xs) - Math.min(...xs)) / W) : 0;
+  const mid2 = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const torso = Math.hypot(...Object.values(mid2(P[11], P[12])).map((v, i) => v - Object.values(mid2(P[23], P[24]))[i])) || 1;
+  const shr = Math.hypot(P[11].x - P[12].x, P[11].y - P[12].y) / torso;
+  const res = [
+    ['frame', 'Cuerpo dentro del plano', inFrame, pl.full ? 'Aleja o baja el móvil: deben verse la cabeza y los pies' : 'Deben verse la cabeza, los brazos y la cadera'],
+    ['dist', 'Distancia', size >= (pl.full ? 0.4 : 0.3) && size <= 0.96, size < (pl.full ? 0.4 : 0.3) ? 'Acércate: estás demasiado lejos' : 'Aléjate un poco de la cámara'],
+    ['orient', pl.lat ? 'De perfil a la cámara' : 'De frente a la cámara', pl.lat ? shr < 0.5 : shr > 0.55, pl.lat ? 'Gírate de perfil: el lado que trabaja hacia la cámara' : 'Ponte de frente a la cámara'],
+    ['vis', 'Articulaciones visibles', keyVis >= 0.5, 'No veo bien algunas articulaciones: mejora la luz o aparta lo que tape'],
+  ];
+  return { res, ok: res.every(r => r[2]) };
+}
+function showSetup(q) {
+  const box = $('setupBox'); box.hidden = false; box.classList.toggle('ready', !!q?.ok);
+  if (!q) { box.innerHTML = '<b>Comprobando colocación</b><div class="tip">No te veo: ponte delante de la cámara</div>'; return; }
+  const fail = q.res.find(r => !r[2]);
+  const late = S.setupT0 && performance.now() - S.setupT0 > 8000;
+  box.innerHTML = `<b>${q.ok ? 'Listo: mantente así' : 'Comprobando colocación'}</b><ul>${q.res.map(r => `<li class="${r[2] ? 'ok' : ''}"><i></i>${r[1]}</li>`).join('')}</ul>${fail ? `<div class="tip">${fail[3]}</div>` : ''}${late && !q.ok ? '<button class="btn" data-force style="margin-top:10px;min-height:38px">Empezar igualmente</button>' : ''}`;
+}
+$('setupBox').addEventListener('click', e => { if (e.target.closest('[data-force]')) { S.ready = true; $('setupBox').hidden = true; showCue('Empezamos. Si la colocación falla, las cifras pueden no ser exactas', false, 3000); } });
+function qualityWarn() {
+  const q = S.q; if (!q || q.n < 10) return '';
+  const pct = Math.round(q.ok / q.n * 100); if (pct >= 80) return '';
+  const top = Object.entries(q.fails).sort((a, b) => b[1] - a[1])[0];
+  return `<div class="warnbox"><b>Captura poco fiable:</b> la colocación fue correcta solo en el ${pct}% de los fotogramas. ${top ? esc(q.tips[top[0]]) + '.' : ''} Las cifras de esta serie pueden no ser exactas.</div>`;
+}
+const qualityLine = () => S.q && S.q.n >= 10 ? ` La colocación fue correcta en el <b>${Math.round(S.q.ok / S.q.n * 100)}%</b> de ellos.` : '';
+function trackQuality(q) {
+  S.q.n++; if (q.ok) S.q.ok++; else { const f = q.res.find(r => !r[2]); S.q.fails[f[0]] = (S.q.fails[f[0]] || 0) + 1; S.q.tips[f[0]] = f[3]; }
+}
 function openExercise(id, ctx = null) {
   const ex = EX(id); S.ex = ex; S.ctx = ctx; S.from = view === 'session' ? S.from : view;
   stopRest(); go('session');
   $('backLbl').textContent = ctx ? 'Volver al entreno' : { home: 'Inicio', program: 'Programa', library: 'Ejercicios' }[S.from] || 'Atrás';
   $('ctxNote').textContent = ctx ? `Serie ${ctx.j + 1} · objetivo ${ctx.reps}${/s$/.test(ctx.reps) ? '' : ' reps'}` : '';
   $('exName').textContent = ex.name;
-  $('camHint').textContent = ex.camera + ' Con la cámara frontal ves la pantalla mientras entrenas, como en un espejo.';
+  $('camHint').innerHTML = setupGuide(ex);
   $('tips').innerHTML = ex.tips.map(t => `<li>${esc(t)}</li>`).join('');
   const w = ctx?.kg ?? store.get('w.' + id, null);
   $('weight').value = w ?? ''; $('weight').closest('label').hidden = !ex.loaded || ex.mode === 'hold';
@@ -448,7 +515,8 @@ function openExercise(id, ctx = null) {
 }
 function resetSet() {
   const ex = S.ex;
-  S.eng = ex.mode === 'hold' ? new HoldEngine(ex) : new RepEngine(ex); S.reps = []; S.hist = []; S.trail = []; S.frames = 0; S.posed = 0; S.prevPt = null; S.v = 0; S.lastCue = null;
+  S.eng = ex.mode === 'hold' ? new HoldEngine(ex) : new RepEngine(ex);
+  S.ready = S.mode !== 'live'; S.setupT0 = performance.now(); S.okRun = 0; S.badSince = 0; S.q = { n: 0, ok: 0, fails: {}, tips: {} }; S.uiTick = 0; $('setupBox').hidden = true; S.reps = []; S.hist = []; S.trail = []; S.frames = 0; S.posed = 0; S.prevPt = null; S.v = 0; S.lastCue = null;
   $('exMeta').textContent = `vista ${ex.view} · ${ex.group.toLowerCase()} · sin reps aún`;
   $('lastScore').textContent = '–'; $('lastScore').style.color = '';
   $('tabs').innerHTML = ex.phases.map(p => `<span>${esc(p)}</span>`).join('');
@@ -512,7 +580,7 @@ function begin() {
   out.style.display = 'block'; $('emptyStage').hidden = true;
   $('flipBtn').hidden = S.mode !== 'live';
   S.running = true; resetSet(); S.smooth = null; S.lastVT = -1; $('endBtn').disabled = false;
-  showCue(S.mode === 'live' ? 'Colócate: ' + S.ex.camera : 'Analizando vídeo…', true, 3500);
+  if (S.mode === 'live') showSetup(null); else showCue('Analizando vídeo…', true, 3000);
   requestAnimationFrame(loop);
 }
 $('camBtn').onclick = startCamera;
@@ -545,7 +613,7 @@ function frame(raw, t) {
   S.frames++;
   ctx.save(); if (mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
   ctx.drawImage(vid, 0, 0, W, H);
-  if (!raw) { ctx.restore(); lost(t); return; }
+  if (!raw) { ctx.restore(); if (!S.ready) { if (S.uiTick++ % 6 === 0) showSetup(null); S.okRun = 0; return; } lost(t); return; }
   S.posed++;
   const P = raw.map(p => ({ x: p.x * W, y: p.y * H, v: p.visibility ?? 1 }));
   if (S.smooth) P.forEach((p, i) => { const o = S.smooth[i]; p.x = o.x + (p.x - o.x) * 0.55; p.y = o.y + (p.y - o.y) * 0.55; });
@@ -560,6 +628,14 @@ function frame(raw, t) {
   S.trail.push({ x: pt.x, y: pt.y }); if (S.trail.length > 90) S.trail.shift();
   drawTrail(); drawSkeleton(P); drawMarkers(m, mirror);
   ctx.restore();
+  const q = setupCheck(P, W, H, ex, vis);
+  if (!S.ready) {
+    S.okRun = q.ok ? S.okRun + 1 : 0;
+    if (S.okRun >= 15) { S.ready = true; $('setupBox').hidden = true; showCue('Listo: empieza cuando quieras', true, 2500); speak('Listo'); }
+    else { if (S.uiTick++ % 4 === 0) showSetup(q); return; }
+  }
+  trackQuality(q);
+  if (!q.ok) { if (!S.badSince) S.badSince = t; else if (t - S.badSince > 1.5) { showCue(q.res.find(r => !r[2])[3], false, 2600); S.badSince = t + 2; } } else S.badSince = 0;
   if (vis < 0.45) { lost(t); return; }
   S.lostSince = 0;
   const ev = S.eng.push(t, m, sig, Math.abs(S.v));
@@ -832,7 +908,7 @@ function endSet() {
         <div><span class="num"><span style="color:var(--pink)">${fixes.length}</span> + <span style="color:var(--amb)">${borders.length}</span></span><small>a corregir: ${fixes.length} ${fixes.length === 1 ? 'error' : 'errores'}, ${borders.length} en el límite</small></div>
         <div><span class="num">${vavg.toFixed(2)} m/s</span><small>velocidad media de subida${n >= 3 ? `; el pico cae ${Math.round(loss * 100)}%` : ''}</small></div>
       </div>
-      <p class="verdict">${verdict}</p>
+      ${qualityWarn()}<p class="verdict">${verdict}</p>
       ${rec ? `<div class="recbox ${rec.k}"><span class="ic">${{ up: '↑', down: '↓', keep: '=' }[rec.k]}</span><span class="num">${esc(rec.t)}</span><p>${esc(rec.d)} Reps en reserva estimadas: ${rir}.</p></div>` : ''}
       ${next.length ? `<h3 class="o">Próxima sesión: ${next.length} ${next.length === 1 ? 'cosa' : 'cosas'}</h3><ol class="next">${next.map((x, i) => `<li><span class="num">${i + 1}</span><p><b>${esc(x.cue)}.</b> <span>Ahora ${x.range}; objetivo ${norm(x.c)}.</span></p></li>`).join('')}</ol>` : ''}
       <h3>Qué mostró cada rep</h3>
@@ -844,7 +920,7 @@ function endSet() {
       </tbody></table></div>
       ${good.length ? `<h3>Lo que funciona</h3><div class="scroll"><table><thead><tr><th>Elemento</th><th>Resultado</th><th>Norma</th><th></th></tr></thead><tbody>${good.map(g => `<tr><td>${esc(g.c.label)}</td><td class="n">${g.range}</td><td>${norm(g.c)}</td><td><span class="dot" style="background:var(--lime)"></span></td></tr>`).join('')}</tbody></table></div>` : ''}
       <div class="cols" style="margin-top:24px">
-        <div><h3>Cómo se ha medido</h3><p>MediaPipe Pose Landmarker (modelo completo) encontró el cuerpo en <b>${S.posed} de ${S.frames}</b> fotogramas. Cada comprobación tiene una regla con objetivo y límite de fallo.</p><p>Los centímetros se escalan con la longitud de tu tronco (≈ 52 cm) y la velocidad sale del movimiento del punto de referencia y los tiempos reales de cada fotograma.</p></div>
+        <div><h3>Cómo se ha medido</h3><p>MediaPipe Pose Landmarker (modelo completo) encontró el cuerpo en <b>${S.posed} de ${S.frames}</b> fotogramas.${qualityLine()} Cada comprobación tiene una regla con objetivo y límite de fallo.</p><p>Los centímetros se escalan con la longitud de tu tronco (≈ 52 cm) y la velocidad sale del movimiento del punto de referencia y los tiempos reales de cada fotograma.</p></div>
         <div class="v"><h3>Series anteriores</h3>${past.length ? `<table><tbody>${past.map(h => `<tr><td>${esc(h.date)}</td><td class="n">${h.weight ? h.weight + ' kg' : '—'}</td><td class="n">${h.reps} reps</td><td class="n" style="color:${scoreCol(h.avg)}">${h.avg}</td></tr>`).join('')}</tbody></table>` : '<p>Es tu primera serie registrada de este ejercicio.</p>'}</div>
       </div>
     </div>`;
@@ -884,7 +960,7 @@ function endHold(ex, reps, date) {
       <div><span class="num">${tot.toFixed(0)} s</span><small>tiempo total en posición</small></div>
       <div><span class="num" style="color:${scoreCol(avg)}">${avg}</span><small>nota media de técnica</small></div>
       <div class="rec"><span class="num" style="color:var(--vio)">${esc(rec.t)}</span><small>recomendación</small></div></div>
-      <div class="recbox ${rec.k}"><span class="ic">${{ up: '↑', down: '↓', keep: '=' }[rec.k]}</span><span class="num">${esc(rec.t)}</span><p>${esc(rec.d)}</p></div>
+      ${qualityWarn()}<div class="recbox ${rec.k}"><span class="ic">${{ up: '↑', down: '↓', keep: '=' }[rec.k]}</span><span class="num">${esc(rec.t)}</span><p>${esc(rec.d)}</p></div>
       ${next.length ? `<h3 class="o">Próxima sesión: ${next.length} ${next.length === 1 ? 'cosa' : 'cosas'}</h3><ol class="next">${next.map((x, i) => `<li><span class="num">${i + 1}</span><p><b>${esc(x.cue)}.</b> <span>Objetivo ${norm(x.c)}.</span></p></li>`).join('')}</ol>` : ''}
       <h3>Qué mostró cada intento</h3><div class="scroll"><table><thead><tr><th>Comprobación</th>${reps.map((_, i) => `<th>${i + 1}</th>`).join('')}<th>Objetivo</th></tr></thead><tbody>
       ${sum.map(x => `<tr><td>${esc(x.c.label)}</td>${x.vs.map((v, i) => `<td class="n" style="color:${COL[st(x.ss[i])]}">${fmt(v, x.c.u)}</td>`).join('')}<td class="c"><span class="dot" style="background:${COL[x.status]}"></span>${norm(x.c)}</td></tr>`).join('')}</tbody></table></div>
@@ -895,4 +971,4 @@ function endHold(ex, reps, date) {
 out.style.display = 'none';
 go(store.get('wo', null) ? 'home' : 'home');
 if (!store.get('obSeen', false) && !store.get('profile', null)) setTimeout(openOnboarding, 400);
-window.__pt = { RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store }; // para pruebas
+window.__pt = { showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store }; // para pruebas
