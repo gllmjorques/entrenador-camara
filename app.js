@@ -161,7 +161,7 @@ function profileDisc() { return store.get('profile', null)?.goal; }
 function recommendPrograms(prof) {
   if (!prof) return [];
   const eqOk = p => prof.equip === 'gym' || (prof.equip === 'mancuernas' ? p.equip.every(e => ['mancuernas', 'kettlebell', 'peso corporal'].includes(e)) : p.equip.every(e => ['peso corporal', 'barra de dominadas'].includes(e)));
-  return PROGRAMS.map(p => ({ p, s: (p.disc === prof.goal ? 4 : 0) + (p.level === prof.level ? 2 : LEVELS.indexOf(p.level) < LEVELS.indexOf(prof.level) ? 1 : -2) + (eqOk(p) ? 2 : -3) - Math.abs(p.days - prof.days) * 0.4 }))
+  return PROGRAMS.map(p => ({ p, s: (p.disc === prof.goal ? 6 : 0) + (p.level === prof.level ? 2 : LEVELS.indexOf(p.level) < LEVELS.indexOf(prof.level) ? 1 : -1) + (eqOk(p) ? 2 : -3) + (p.days === prof.days ? 3 : -Math.abs(p.days - prof.days) * 1.2) }))
     .sort((a, b) => b.s - a.s).filter(x => x.s > 2).map(x => x.p);
 }
 

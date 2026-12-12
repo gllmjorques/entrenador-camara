@@ -314,6 +314,37 @@ export const PROGRAMS = [
   },
   // ---------- 5 días ----------
   {
+    id: 'hipertrofia-inicio-5', name: 'Gimnasio 5 días para empezar', disc: 'hipertrofia', level: 'Principiante', days: 5, equip: ['máquina', 'mancuernas', 'polea'],
+    desc: 'Cinco sesiones cortas con máquinas y mancuernas: torso, pierna, empuje, tirón y cuerpo completo. Ideal para coger el hábito sin pasarte de volumen.',
+    phases: [
+      P('Adaptación', 3, 'Técnica y peso cómodo, lejos del fallo', [
+        S('Torso', [E('press-banca-mancuernas', 3, '10-12', 90), E('jalon', 3, '10-12', 90), E('elevaciones', 3, 15, 60), E('remo-maquina', 3, 12, 75)]),
+        S('Pierna', [E('prensa', 3, '10-12', 120), E('curl-femoral', 3, 12, 60), E('extension-cuadriceps', 3, 15, 60), E('plancha', 3, '30s', 45)]),
+        S('Empuje', [E('press-hombro-maquina', 3, '10-12', 90), E('press-inclinado', 3, '10-12', 90), E('triceps-polea', 3, 12, 60)]),
+        S('Tirón', [E('remo-polea', 3, 12, 90), E('jalon', 3, '10-12', 90), E('face-pull', 3, 15, 60), E('curl-martillo', 3, 12, 60)]),
+        S('Cuerpo completo', [E('prensa', 3, 12, 90), E('press-banca-mancuernas', 3, 12, 90), E('remo-maquina', 3, 12, 75), E('hip-thrust', 3, 12, 75)]),
+      ]),
+      P('Progresión', 5, 'Sube peso cuando completes todas las reps', [
+        S('Torso', [E('press-banca-mancuernas', 4, '8-10', 90), E('jalon', 4, '8-10', 90), E('elevaciones', 3, 15, 60), E('remo-maquina', 3, 10, 75)]),
+        S('Pierna', [E('prensa', 4, '8-10', 120), E('hip-thrust', 3, 10, 90), E('curl-femoral', 3, 12, 60), E('extension-cuadriceps', 3, 12, 60)]),
+        S('Empuje', [E('press-hombro-maquina', 4, '8-10', 90), E('press-inclinado', 3, '8-10', 90), E('triceps-polea', 3, 12, 60)]),
+        S('Tirón', [E('remo-polea', 4, 10, 90), E('jalon', 3, '8-10', 90), E('face-pull', 3, 15, 60), E('curl-barra', 3, 10, 60)]),
+        S('Cuerpo completo', [E('prensa', 3, 10, 90), E('press-banca-mancuernas', 3, 10, 90), E('remo-maquina', 3, 10, 75), E('plancha', 3, '45s', 45)]),
+      ]),
+    ],
+  },
+  {
+    id: 'calistenia-5', name: 'Calistenia 5 días', disc: 'calistenia', level: 'Intermedio', days: 5, equip: ['peso corporal', 'barra de dominadas', 'paralelas'],
+    desc: 'Tirón, empuje, pierna, skills y core repartidos en cinco días para progresar rápido en calistenia.',
+    phases: [P('Volumen', 6, 'Más reps y variantes duras', [
+      S('Tirón', [E('dominadas', 5, '6-10', 120), E('remo-australiano', 4, '12-15', 90), E('chin-up', 3, '8-10', 90)]),
+      S('Empuje', [E('fondos', 5, '8-12', 120), E('flexiones-diamante', 4, '10-15', 90), E('pike-pushup', 3, '8-12', 90)]),
+      S('Pierna', [E('pistol', 4, '4-6', 90), E('zancada-inversa', 3, 12, 60), E('zancada', 3, 12, 60)]),
+      S('Skills', [E('l-sit', 4, '15s', 60), E('negativas', 4, '4-6', 120), E('pike-pushup', 3, '6-10', 90)]),
+      S('Core', [E('elevacion-piernas', 4, '8-12', 60), E('hollow', 3, '30s', 60), E('plancha', 3, '60s', 60)]),
+    ])],
+  },
+  {
     id: 'ppl-torso-pierna-5', name: 'Push / Pull / Legs + Torso / Pierna', disc: 'hipertrofia', level: 'Intermedio', days: 5, equip: ['máquina', 'barra', 'mancuernas'],
     desc: 'Cinco días: empuje, tirón y pierna, y después torso y pierna. Cada músculo se entrena dos veces por semana con el fin de semana libre.',
     phases: [
