@@ -9,6 +9,18 @@ export const MUSCLES = [
 // p: principales, s: secundarios
 const M = (p, s = '') => ({ p: p.split(' '), s: s ? s.split(' ') : [] });
 export const EX_MUSCLES = {
+  'cruce-poleas-alto': M('pecho', 'hombros'), 'cruce-poleas-medio': M('pecho', 'hombros'), 'cruce-poleas-bajo': M('pecho hombros'), 'press-pecho-polea': M('pecho', 'triceps hombros'), 'pec-deck': M('pecho', 'hombros'), 'press-inclinado-polea': M('pecho hombros', 'triceps'),
+  'triceps-barra-v': M('triceps'), 'triceps-polea-una-mano': M('triceps'), 'triceps-polea-invertido': M('triceps', 'antebrazo'),
+  'predicador-maquina': M('biceps', 'antebrazo'), 'predicador-mancuerna': M('biceps', 'antebrazo'), 'curl-bayesiano': M('biceps'), 'curl-cuerda-polea': M('biceps antebrazo'),
+  'jalon-neutro': M('espalda', 'biceps trapecio'), 'jalon-supino': M('espalda biceps'), 'jalon-una-mano': M('espalda', 'biceps'), 'jalon-maquina': M('espalda', 'biceps trapecio'), 'pullover-polea': M('espalda', 'triceps pecho'),
+  'remo-polea-una-mano': M('espalda', 'biceps trapecio'), 'remo-polea-abierto': M('trapecio espalda hombros', 'biceps'), 'remo-t-apoyado': M('espalda trapecio', 'biceps hombros'), 'remo-mancuerna-banco': M('espalda trapecio', 'biceps hombros'),
+  'posterior-polea': M('hombros trapecio'), 'posterior-maquina': M('hombros trapecio'), 'elevaciones-frontales-polea': M('hombros'), 'encogimientos': M('trapecio', 'antebrazo'),
+  'kb-halo': M('hombros', 'abdomen trapecio'), 'kb-swing-una-mano': M('gluteo isquios', 'abdomen antebrazo lumbar'), 'kb-swing-americano': M('gluteo isquios hombros', 'abdomen lumbar'),
+  'kb-figura-8': M('gluteo isquios', 'abdomen antebrazo'), 'kb-peso-muerto': M('gluteo isquios', 'lumbar antebrazo'), 'kb-molino': M('abdomen hombros', 'isquios gluteo'),
+  'kb-turkish-getup': M('hombros abdomen', 'gluteo cuadriceps triceps'), 'kb-cargada-press': M('hombros gluteo', 'isquios triceps trapecio'), 'kb-thruster': M('cuadriceps gluteo hombros', 'triceps abdomen'),
+  'kb-remo-gorila': M('espalda trapecio', 'biceps lumbar'), 'kb-remo-renegado': M('espalda abdomen', 'hombros biceps'), 'kb-press-bottoms-up': M('hombros', 'antebrazo abdomen triceps'),
+  'kb-giro-ruso': M('abdomen'), 'kb-paseo-granjero': M('antebrazo trapecio', 'abdomen gluteo'), 'kb-paseo-maleta': M('abdomen antebrazo', 'trapecio'),
+  'abductores-maquina': M('gluteo'), 'aductores-maquina': M('aductores'), 'sentadilla-pendulo': M('cuadriceps gluteo', 'aductores'), 'patada-gluteo-polea': M('gluteo', 'isquios'), 'gemelos-prensa': M('gemelos'),
   'plancha-lateral': M('abdomen', 'gluteo hombros'), 'plancha-alta': M('abdomen hombros', 'pecho triceps'),
   'kb-goblet': M('cuadriceps gluteo', 'abdomen aductores'), 'kb-sentadilla-rack': M('cuadriceps gluteo', 'abdomen trapecio aductores'),
   'kb-cargada': M('gluteo isquios trapecio', 'antebrazo lumbar hombros'), 'kb-arrancada': M('gluteo isquios hombros', 'trapecio lumbar abdomen'),

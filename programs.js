@@ -464,11 +464,11 @@ export const PROGRAMS = [
     phases: [
       P('Patrones', 2, 'Bisagra de cadera y rack limpio', [
         S('Bisagra', [E('kb-rumano', 3, 10, 75), E('kettlebell-swing', 5, 10, 60, 'Cadera explosiva, brazos relajados'), E('kb-goblet', 3, 10, 90), E('plancha', 3, '30s', 45)]),
-        S('Rack y press', [E('kb-cargada', 4, '5/lado', 75), E('kb-press', 4, '6/lado', 90), E('kb-remo', 3, '10/lado', 60)]),
+        S('Rack y press', [E('kb-cargada', 4, '5/lado', 75), E('kb-press', 4, '6/lado', 90), E('kb-remo', 3, '10/lado', 60), E('kb-halo', 3, '8/lado', 45)]),
       ]),
       P('Densidad', 3, 'Más trabajo en menos tiempo', [
         S('Potencia', [E('kettlebell-swing', 8, 15, 45), E('kb-zancada', 3, '8/lado', 75), E('kb-push-press', 4, '6/lado', 75)]),
-        S('Fuerza', [E('kb-goblet', 4, 12, 75), E('kb-press', 4, '8/lado', 75), E('kb-peso-muerto-sumo', 3, 12, 60), E('hollow', 3, '25s', 45)]),
+        S('Fuerza', [E('kb-goblet', 4, 12, 75), E('kb-press', 4, '8/lado', 75), E('kb-peso-muerto-sumo', 3, 12, 60), E('kb-paseo-granjero', 3, '40s', 60)]),
       ]),
     ],
   },
@@ -478,11 +478,11 @@ export const PROGRAMS = [
     phases: [
       P('Balísticos', 3, 'Arrancada y cargada limpias', [
         S('Arrancada', [E('kb-arrancada', 6, '5/lado', 75), E('kb-sentadilla-rack', 4, 8, 90), E('kb-tiron-alto', 3, 10, 60)]),
-        S('Cargada y press', [E('kb-cargada', 5, '5/lado', 75), E('kb-push-press', 5, '5/lado', 90), E('kb-bulgara', 3, '8/lado', 75)]),
+        S('Cargada y press', [E('kb-cargada', 5, '5/lado', 75), E('kb-push-press', 5, '5/lado', 90), E('kb-bulgara', 3, '8/lado', 75), E('kb-turkish-getup', 3, '2/lado', 90)]),
       ]),
       P('Complejos', 3, 'Encadenar sin soltar la pesa', [
         S('Complejo A', [E('kettlebell-swing', 5, 20, 60), E('kb-arrancada', 5, '6/lado', 75), E('kb-sentadilla-overhead', 3, '5/lado', 90)]),
-        S('Complejo B', [E('kb-cargada', 5, '6/lado', 60), E('kb-sentadilla-rack', 4, 10, 90), E('kb-press-suelo', 4, 10, 75)]),
+        S('Complejo B', [E('kb-cargada', 5, '6/lado', 60), E('kb-sentadilla-rack', 4, 10, 90), E('kb-remo-gorila', 4, '8/lado', 75), E('kb-molino', 3, '5/lado', 60)]),
       ]),
     ],
   },
