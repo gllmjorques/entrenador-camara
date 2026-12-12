@@ -436,14 +436,15 @@ dialog.sm{width:min(720px,96vw)}
 .body3d{max-width:520px;margin:0 auto;position:relative;border-radius:16px;background:radial-gradient(ellipse at 50% 42%,rgba(198,255,61,.07),transparent 62%);padding:4px 2px 0}
 .bodyrot{display:grid;grid-template-columns:1fr 1fr;gap:0}
 .bodyv{width:100%;height:auto;display:block;overflow:visible}
-.bodyv .sil path,.bodyv .sil ellipse{fill:#121826}
-.bodyv .mus{fill:#384257;stroke:#121826;stroke-width:1.5;stroke-linejoin:round;transition:filter .2s}
 .bodyv .mus:hover{filter:brightness(1.25)}
-.bodyv .mus.on{stroke:#121826}
 .bodyv .fib{pointer-events:none}
+.bodyv .under path{fill:#f4f6fb;stroke:#f4f6fb;stroke-linejoin:round}
+.bodyv .mus{fill:#2c3446;stroke:#f4f6fb;stroke-linejoin:round;transition:filter .2s}
+.bodyv .mus:hover{filter:brightness(1.25)}
+.bodyv .ends path{fill:#05070c;stroke:#f4f6fb;stroke-linejoin:round}
+.bodyv .hair{fill:#05070c;stroke:#f4f6fb;stroke-width:2;stroke-linejoin:round}
+.bodyv .spine{stroke:#f4f6fb;stroke-width:2.4;fill:none}
 .bodyv .hotg{pointer-events:none}
-.bodyv .outl path,.bodyv .outl ellipse{fill:none;stroke:#22e3ff;stroke-width:1.1;stroke-opacity:.85;filter:drop-shadow(0 0 2.5px rgba(34,227,255,.7))}
-.bodyv .hair{fill:#aab4cc;stroke:#22e3ff;stroke-width:.8;stroke-opacity:.6}
 .bodyv .call{opacity:0;animation:callin .5s ease-out forwards}
 @keyframes callin{to{opacity:1}}
 .bodyv .cl{font:600 8.5px Inter,sans-serif;fill:#c9d6ff;letter-spacing:.8px}
@@ -596,6 +597,9 @@ dialog.sm{width:min(720px,96vw)}
 .amres small{display:block;color:var(--mute);text-transform:uppercase;letter-spacing:.1em;font-size:11px}
 .amres .num{font-size:56px;color:var(--cy);line-height:1}.amres .u{color:var(--mute);margin-left:6px}
 .amres em{display:block;font-style:normal;color:#ffb020;font-size:13px;margin-top:4px}
+.profbtn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:rgba(198,255,61,.08);color:var(--cy);display:grid;place-items:center;cursor:pointer;flex:none}
+.profbtn svg{width:20px;height:20px}.profbtn:hover{background:rgba(198,255,61,.18)}
+#v-progress .hello{align-items:flex-start;justify-content:space-between;gap:12px}
 </style>
 </head>
 <body>
@@ -608,6 +612,7 @@ dialog.sm{width:min(720px,96vw)}
     <button data-go="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progreso</button>
   </nav>
   <span class="sp"></span><small class="live">Análisis en el dispositivo</small>
+  <button class="profbtn" id="profBtn" aria-label="Mi perfil y ajustes" title="Mi perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
 </div></div>
 <main class="wrap">
   <!-- Inicio -->
@@ -670,7 +675,7 @@ dialog.sm{width:min(720px,96vw)}
 
   <!-- Progreso -->
   <section id="v-progress" data-view hidden>
-    <div class="hello"><div><span class="eyebrow">Progreso</span><h1>Tu evolución</h1><p id="prSub"></p></div></div>
+    <div class="hello"><div><span class="eyebrow">Progreso</span><h1>Tu evolución</h1><p id="prSub"></p></div><button class="btn" id="prEdit">Editar perfil</button></div>
     <div class="pkpis" id="prKpis"></div>
     <div class="pgrid2">
       <div class="panel"><h3>Volumen semanal <span>kg levantados · 12 semanas</span></h3><div class="vchart" id="vchart"></div></div>
@@ -782,9 +787,9 @@ dialog.sm{width:min(720px,96vw)}
 
 <dialog id="onboard" class="sm" aria-labelledby="obTitle">
   <form class="ob" id="obForm" method="dialog">
-    <span class="eyebrow">Configura tu plan · 30 segundos</span>
+    <span class="eyebrow" id="obEye">Configura tu plan · 30 segundos</span>
     <h1 id="obTitle" tabindex="-1" autofocus style="outline:none">¿Qué quieres conseguir?</h1>
-    <p class="lead">Con esto elegimos tu programa y lo que toca cada día. Puedes cambiarlo cuando quieras.</p>
+    <p class="lead" id="obLead">Con esto elegimos tu programa y lo que toca cada día. Puedes cambiarlo cuando quieras desde el icono de perfil, arriba a la derecha.</p>
     <fieldset><legend>Tu cuerpo <span style="color:var(--mute);font-weight:400">(para el mapa muscular)</span></legend><div class="opts row2">
       <label><input type="radio" name="sex" value="m" required checked><b>Hombre</b></label>
       <label><input type="radio" name="sex" value="f"><b>Mujer</b></label>
@@ -794,6 +799,7 @@ dialog.sm{width:min(720px,96vw)}
       <label><input type="radio" name="goal" value="calistenia"><b>Calistenia y skills</b><span>Dominadas, muscle-up, pino</span></label>
       <label><input type="radio" name="goal" value="hipertrofia"><b>Ganar músculo</b><span>Hipertrofia con máquinas y pesas</span></label>
       <label><input type="radio" name="goal" value="fuerza"><b>Ganar fuerza</b><span>Sentadilla, banca, peso muerto</span></label>
+      <label><input type="radio" name="goal" value="kettlebell"><b>Kettlebell</b><span>Swing, cargada, arrancada, press</span></label>
     </div></fieldset>
     <fieldset><legend>Nivel</legend><div class="opts">
       <label><input type="radio" name="level" value="Principiante" required><b>Principiante</b><span>Menos de 1 año</span></label>
@@ -809,7 +815,8 @@ dialog.sm{width:min(720px,96vw)}
     <fieldset><legend>Días por semana</legend><div class="opts row5">
       <label><input type="radio" name="days" value="2" required>2</label><label><input type="radio" name="days" value="3" required checked>3</label><label><input type="radio" name="days" value="4" required>4</label><label><input type="radio" name="days" value="5" required>5</label><label><input type="radio" name="days" value="6" required>6</label>
     </div></fieldset>
-    <div class="cta"><button class="btn pri big" value="ok">Ver mi plan</button><button class="btn ghost" value="skip" formnovalidate>Ahora no</button></div>
+    <p class="note" id="obNote" hidden></p>
+    <div class="cta"><button class="btn pri big" value="ok" id="obOk">Ver mi plan</button><button class="btn ghost" value="skip" formnovalidate id="obSkip">Ahora no</button></div>
   </form>
 </dialog>
 

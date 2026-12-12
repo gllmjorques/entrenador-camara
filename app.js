@@ -620,9 +620,26 @@ $('bStart').onclick = () => { saveDraft(); startCustom(draft); };
 $('bDelete').onclick = () => { if (!$('bDelete').dataset.sure) { $('bDelete').dataset.sure = 1; $('bDelete').textContent = 'Pulsa otra vez para borrar'; setTimeout(() => { delete $('bDelete').dataset.sure; $('bDelete').textContent = 'Borrar'; }, 3000); return; } store.set('custom', customs().filter(c => c.id !== draft.id)); go('programs'); };
 
 /* ---------- Primera vez ---------- */
-function openOnboarding() { $('onboard').showModal(); }
+let obEdit = false;
+function openOnboarding(edit = false) {
+  obEdit = edit === true; const prof = store.get('profile', null), f = $('obForm');
+  $('obEye').textContent = obEdit ? 'Mi perfil' : 'Configura tu plan · 30 segundos';
+  $('obTitle').textContent = obEdit ? 'Tus datos' : '¿Qué quieres conseguir?';
+  $('obLead').textContent = obEdit ? 'Cambia lo que quieras. Tu historial, récords y logros se mantienen.' : 'Con esto elegimos tu programa y lo que toca cada día. Puedes cambiarlo cuando quieras desde el icono de perfil, arriba a la derecha.';
+  $('obOk').textContent = obEdit ? 'Guardar cambios' : 'Ver mi plan'; $('obSkip').textContent = obEdit ? 'Cancelar' : 'Ahora no'; $('obNote').hidden = true;
+  if (prof) { for (const k of ['sex', 'goal', 'level', 'equip', 'days']) { const r = f.querySelector(`input[name="${k}"][value="${prof[k]}"]`); if (r) r.checked = true; } f.querySelector('[name="bw"]').value = prof.bw || ''; }
+  $('onboard').showModal();
+}
+$('profBtn').onclick = () => openOnboarding(true);
+$('prEdit').onclick = () => openOnboarding(true);
+$('obForm').addEventListener('change', () => { if (!obEdit) return; const act = store.get('active', null), g = $('obForm').querySelector('[name="goal"]:checked')?.value, p = act && PROGRAMS.find(x => x.id === act.id);
+  $('obNote').hidden = !(p && g && p.disc !== g); $('obNote').textContent = 'Tu programa actual es de otra disciplina. Al guardar te enseño los programas recomendados para tu nuevo objetivo.'; });
 $('onboard').addEventListener('close', () => {
   if ($('onboard').returnValue !== 'ok') { store.set('obSeen', true); if (view === 'home') renderHome(); return; }
+  if (obEdit) { const f = new FormData($('obForm')), old = store.get('profile', {}) || {}, bw = parseFloat(String(f.get('bw') || '').replace(',', '.'));
+    const prof = { ...old, sex: f.get('sex') === 'f' ? 'f' : 'm', goal: f.get('goal'), level: f.get('level'), equip: f.get('equip'), days: +f.get('days') || 3, bw: bw > 25 && bw < 300 ? bw : undefined };
+    store.set('profile', prof); store.set('obSeen', true); const act = store.get('active', null), p = act && PROGRAMS.find(x => x.id === act.id);
+    if (p && p.disc !== prof.goal) { pFilter = 'all'; go('programs'); } else go(view); return; }
   const f = new FormData($('obForm'));
   const bw = parseFloat(String(f.get('bw') || '').replace(',', '.'));
   const prof = { sex: f.get('sex') === 'f' ? 'f' : 'm', goal: f.get('goal'), level: f.get('level'), equip: f.get('equip'), days: +f.get('days') || 3, bw: bw > 25 && bw < 300 ? bw : undefined };

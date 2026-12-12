@@ -1,63 +1,10 @@
 // Mapa muscular (frente y espalda), versión hombre y mujer, y medallas dinámicas en SVG.
+import { BODY, BODY_META } from './bodymap.js';
 let uid = 0;
 
 // ---------- Cuerpo ----------
-// Se dibuja la mitad derecha (x >= 100, coordenadas absolutas) y se refleja.
-const SIL = 'M100 10Q114 10 115 28Q115 42 109 48L110 54Q120 58 132 60Q148 62 153 76Q157 90 155 104Q160 118 160 132Q162 140 163 146Q168 160 168 176Q166 192 162 204Q168 212 167 224Q164 236 157 234Q152 228 153 214Q148 190 147 176Q146 160 146 150Q142 136 141 122Q140 112 137 106Q134 112 133 124Q130 144 128 162Q130 176 134 190Q140 210 140 232Q138 260 131 282Q131 292 133 302Q138 320 134 342Q130 360 126 372Q130 380 130 388Q120 392 110 389Q109 380 112 372Q109 350 109 330Q108 310 109 300Q107 290 107 282Q104 262 104 244Q102 220 100 208';
-const DELT = 'M133 62Q149 63 153 78Q156 92 153 104Q146 98 141 90Q136 80 132 68Z';
-const FORE = ['M154 145Q164 150 165 166Q165 186 160 200Q154 192 152 178Q150 160 154 145Z', 'M147 150Q151 156 151 170Q151 186 155 198Q148 190 146 174Q145 160 147 150Z'];
-const FRONT = {
-  trapecio: ['M110 55Q120 58 131 61Q120 64 112 64Q110 60 110 55Z'],
-  hombros: [DELT],
-  pecho: ['M103 64L130 66Q136 74 139 86Q122 84 103 84Z', 'M103 87L139 89Q138 100 128 106Q114 110 103 106Z'],
-  biceps: ['M141 95Q153 98 156 112Q157 128 152 140Q144 136 141 122Q139 108 141 95Z'],
-  antebrazo: FORE,
-  abdomen: ['M102 110L114 110Q117 110 117 113L117 122Q117 124 114 124L102 124Z', 'M102 127L114 127Q117 127 117 130L117 139Q117 141 114 141L102 141Z', 'M102 144L114 144Q117 144 117 147L117 156Q117 158 114 158L102 158Z',
-    'M102 161L115 161Q118 162 117 168L114 182Q110 192 102 196Z', 'M121 108Q132 114 132 136Q131 160 125 180Q121 172 121 150Q120 128 121 108Z', 'M131 108Q138 110 140 116Q136 118 132 116Z', 'M131 119Q137 121 138 127Q134 129 131 127Z'],
-  cuadriceps: ['M124 196Q138 204 139 232Q138 262 130 282Q124 266 123 240Q122 214 124 196Z', 'M109 200Q121 196 122 216Q123 248 119 274Q112 262 110 240Z', 'M106 252Q116 256 118 274Q115 288 107 284Q103 270 106 252Z'],
-  aductores: ['M101 206L107 204Q108 230 105 250Q101 238 101 222Z'],
-  gemelos: ['M117 300Q130 302 132 320Q132 344 126 362Q119 348 117 326Z', 'M110 304Q115 310 114 336Q110 326 110 304Z'],
-};
-const BACK = {
-  trapecio: ['M100 46L110 52Q120 58 132 62Q122 70 114 82L100 114Z'],
-  hombros: [DELT],
-  espalda: ['M115 85Q126 73 136 75Q136 87 126 92Q118 92 115 85Z', 'M102 117L114 95Q124 99 136 95L138 104Q134 132 110 156Q103 138 102 117Z'],
-  triceps: ['M141 95Q153 98 156 114Q156 130 151 140Q144 130 141 116Z'],
-  antebrazo: FORE,
-  lumbar: ['M101 159Q112 159 124 147Q127 166 122 184L101 186Z'],
-  gluteo: ['M101 190Q118 184 130 194Q138 206 134 220Q120 230 101 226Z', 'M124 186Q133 186 136 197Q131 193 125 191Z'],
-  isquios: ['M104 230Q118 226 120 242Q120 268 114 284Q106 272 104 252Z', 'M122 230Q135 228 137 244Q136 268 128 286Q122 268 122 246Z'],
-  gemelos: ['M111 296Q120 292 121 306Q121 326 116 340Q110 330 110 312Z', 'M122 294Q132 294 133 312Q132 332 125 344Q122 326 122 306Z', 'M114 346Q123 348 124 364Q118 368 114 362Z'],
-};
-// Mujer: silueta y músculos propios (cintura estrecha, cadera y glúteo anchos, piernas llenas)
-const FSIL = 'M100 10Q113 10 114 28Q113 41 108 47L108 54Q118 57 128 59Q143 62 147 76Q150 90 148 102Q152 116 154 132Q157 144 160 154Q166 170 167 186Q166 196 164 204Q170 212 169 224Q166 236 159 234Q154 228 155 214Q152 204 152 196Q149 180 146 166Q144 154 143 144Q140 128 139 116Q138 108 136 104Q132 112 131 124Q128 144 126 158Q129 176 137 190Q146 206 146 226Q144 254 134 280Q131 290 132 300Q136 318 130 340Q125 360 116 374Q120 382 120 388Q112 392 105 389Q104 380 106 372Q104 350 104 330Q103 312 104 300Q103 290 103 282Q101 260 101 240Q100 222 100 206';
-const FDELT = 'M129 61Q143 62 147 77Q150 90 147 101Q141 95 137 88Q132 79 128 68Z';
-const FFORE = ['M151 147Q160 152 163 168Q164 186 161 199Q155 192 153 178Q150 160 151 147Z', 'M145 150Q149 157 150 171Q151 186 154 197Q148 189 146 174Q144 160 145 150Z'];
-const FFRONT = {
-  trapecio: ['M109 55Q118 58 127 60Q118 63 111 63Z'],
-  hombros: [FDELT],
-  pecho: ['M103 64L127 66Q133 73 135 82Q120 80 103 80Z', 'M104 84Q120 82 134 89Q135 103 121 108Q109 108 104 100Z'],
-  biceps: ['M139 96Q149 99 152 112Q153 127 150 140Q143 136 140 122Q138 108 139 96Z'],
-  antebrazo: FFORE,
-  abdomen: ['M102 110L112 110Q114 110 114 112L114 121Q114 123 112 123L102 123Z', 'M102 126L112 126Q114 126 114 128L114 137Q114 139 112 139L102 139Z', 'M102 142L112 142Q114 142 114 144L114 153Q114 155 112 155L102 155Z',
-    'M102 158L114 158Q116 160 115 166L112 182Q108 192 102 198Z', 'M118 108Q127 116 126 136Q124 154 121 174Q118 164 118 148Q117 128 118 108Z'],
-  cuadriceps: ['M127 200Q143 210 143 236Q141 262 131 282Q125 266 124 242Q123 218 127 200Z', 'M110 204Q123 200 124 220Q125 250 120 276Q113 262 111 242Z', 'M105 254Q115 258 117 276Q114 288 106 284Q102 270 105 254Z'],
-  aductores: ['M101 210L108 208Q109 232 105 252Q101 240 101 226Z'],
-  gemelos: ['M117 300Q130 304 130 322Q129 344 122 362Q117 348 116 326Z', 'M107 304Q112 310 111 336Q107 326 107 304Z'],
-};
-const FBACK = {
-  trapecio: ['M100 46L109 52Q118 57 128 61Q119 69 112 80L100 112Z'],
-  hombros: [FDELT],
-  espalda: ['M113 84Q123 73 133 75Q133 86 124 91Q117 91 113 84Z', 'M102 116L113 94Q122 98 133 94L135 104Q131 128 108 152Q103 136 102 116Z'],
-  triceps: ['M139 96Q149 99 152 114Q152 129 149 140Q142 130 139 116Z'],
-  antebrazo: FFORE,
-  lumbar: ['M101 156Q111 156 122 146Q125 164 121 180L101 182Z'],
-  gluteo: ['M101 186Q122 178 136 192Q146 210 138 228Q122 240 101 234Z', 'M124 182Q134 183 138 194Q132 189 126 187Z'],
-  isquios: ['M104 240Q118 236 121 252Q121 272 115 286Q107 274 104 258Z', 'M123 240Q137 236 141 252Q139 272 130 288Q124 272 123 254Z'],
-  gemelos: ['M110 296Q120 292 121 306Q121 326 116 340Q109 330 109 312Z', 'M122 294Q132 296 132 314Q131 332 124 344Q122 326 122 306Z', 'M113 346Q122 348 122 364Q117 368 113 362Z'],
-};
-const HAIR_F = 'M85 30Q84 8 100 7Q116 8 115 30Q114 40 112 45Q112 24 100 19Q88 24 88 45Q86 40 85 30ZM110 11Q123 6 125 18Q126 32 120 46Q119 31 114 21Z';
-const HAIR_B = 'M86 28Q86 8 100 7Q114 8 114 28Q113 41 107 45L93 45Q87 41 86 28ZM97 14Q90 30 93 52Q97 64 103 58Q107 44 104 22Z';
+// Siluetas anatómicas de hombre y mujer (ver bodymap.js). Estilo: músculos separados por líneas blancas,
+// contorno blanco grueso, cabeza, manos y pies en negro.
 
 // Intensidad: de verde apagado a lima eléctrico
 const lerp = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
@@ -73,40 +20,40 @@ const mirror = d => `<g transform="translate(200 0) scale(-1 1)">${d}</g>`;
 
 // levels: { músculo: 0..1 }; names: nombres visibles; colorOf: color fijo por músculo (rangos); sex: 'm' | 'f'
 export function bodySVG(levels, names = {}, colorOf = null, sex = 'm') {
-  const fem = sex === 'f', W = d => d, sil = fem ? FSIL : SIL;
-  const view = (base, label, back) => {
-    const id = 'bd' + (++uid), map = base;
-    const parts = Object.entries(map).map(([k, ds]) => {
-      const f = Math.min(1, levels[k] || 0), on = f > 0 && (!colorOf || colorOf(k));
-      const col = on ? (colorOf ? colorOf(k) : heat(f)) : null, dd = ds.map(W);
-      const shapes = dd.map(d => `<path d="${d}"/>`).join('');
-      const glow = on && (colorOf || f > 0.66);
-      return { k, f, on, col, c: centroid(dd[0]),
-        g: `<g class="mus${on ? ' on' : ''}${glow ? ' hot' : ''}" data-m="${k}"${on ? ` style="--c:${col};fill:${col}"` : ''}><title>${names[k] || k}${on && !colorOf ? ' · ' + Math.round(f * 100) + '%' : ''}</title>${shapes}</g>` };
-    });
-    const top = colorOf ? [] : parts.filter(p => p.on).sort((a, b) => b.f - a.f).slice(0, 3), used = [];
-    const callouts = top.map((p, i) => {
-      const left = i === 1, [cx0, cy] = p.c, cx = left ? 200 - cx0 : cx0;
-      let ty = Math.max(22, Math.min(372, cy)); while (used.some(u => u.l === left && Math.abs(u.y - ty) < 26)) ty += 26; used.push({ l: left, y: ty });
-      const x1 = left ? 16 : 184, x2 = left ? -36 : 236, anchor = left ? 'start' : 'end';
-      return `<g class="call" style="animation-delay:${(0.2 + i * 0.15).toFixed(2)}s"><path d="M${cx.toFixed(1)} ${cy.toFixed(1)}L${x1} ${ty.toFixed(1)}H${x2}" fill="none" stroke="${p.col}" stroke-width=".7"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2" fill="${p.col}"/>
-        <text x="${x2}" y="${(ty - 3).toFixed(1)}" text-anchor="${anchor}" class="cl">${(names[p.k] || p.k).toUpperCase()}</text><text x="${x2}" y="${(ty + 10).toFixed(1)}" text-anchor="${anchor}" class="cv" fill="${p.col}">${Math.round(p.f * 100)}%</text></g>`;
+  const sx = sex === 'f' ? 'f' : 'm';
+  const view = (side, label) => {
+    const V = BODY[sx][side], M = BODY_META[sx + side], id = 'bd' + (++uid);
+    const [bx, by, bw, bh] = M.bb, k = bh / 380, mx = bw * 0.34;
+    const vb = [bx - mx, by - 14 * k, bw + 2 * mx, bh + 30 * k].map(v => +v.toFixed(1)).join(' ');
+    const val = m => Math.min(1, levels[m] || 0), isOn = m => val(m) > 0 && (!colorOf || colorOf(m)), col = m => colorOf ? colorOf(m) : heat(val(m));
+    const mus = V.parts.filter(p => !p[0].startsWith('deco'));
+    const deco = V.parts.filter(p => /deco:(head|hair|neck|hands|feet)/.test(p[0]));
+    const P = d => `<path d="${d}"/>`;
+    const musG = mus.map(([m, d]) => { const on = isOn(m), c = on ? col(m) : null, glow = on && (colorOf || val(m) > 0.66);
+      return `<path class="mus${on ? ' on' : ''}${glow ? ' hot' : ''}" data-m="${m}" d="${d}"${on ? ` style="--c:${c};fill:${c}"` : ''}><title>${names[m] || m}${on && !colorOf ? ' · ' + Math.round(val(m) * 100) + '%' : ''}</title></path>`; }).join('');
+    const hot = mus.filter(([m]) => isOn(m)).map(([m, d]) => `<path d="${d}" style="fill:${col(m)}" opacity="${colorOf ? .3 : (0.12 + 0.4 * val(m)).toFixed(2)}"/>`).join('');
+    const ids = [...new Set(mus.map(p => p[0]))];
+    const top = colorOf ? [] : ids.filter(isOn).sort((a, b) => val(b) - val(a)).slice(0, 3), used = [];
+    const callouts = top.map((m, i) => {
+      const left = i === 1, c = M.C[m] || [M.cx, by + bh / 2], cx = left ? 2 * M.cx - c[0] : c[0], cy = c[1];
+      let ty = Math.max(by + 10 * k, Math.min(by + bh - 10 * k, cy)); while (used.some(u => u.l === left && Math.abs(u.y - ty) < 26 * k)) ty += 26 * k; used.push({ l: left, y: ty });
+      const x1 = left ? bx - mx * 0.15 : bx + bw + mx * 0.15, x2 = left ? bx - mx * 0.95 : bx + bw + mx * 0.95, anchor = left ? 'start' : 'end', cc = col(m);
+      return `<g class="call" style="animation-delay:${(0.2 + i * 0.15).toFixed(2)}s"><path d="M${cx} ${cy}L${x1.toFixed(1)} ${ty.toFixed(1)}H${x2.toFixed(1)}" fill="none" stroke="${cc}" stroke-width="${(.8 * k).toFixed(2)}"/><circle cx="${cx}" cy="${cy}" r="${(2.4 * k).toFixed(1)}" fill="${cc}"/>
+        <text x="${x2.toFixed(1)}" y="${(ty - 3.5 * k).toFixed(1)}" text-anchor="${anchor}" class="cl" style="font-size:${(8.5 * k).toFixed(1)}px;letter-spacing:${(.8 * k).toFixed(1)}px">${(names[m] || m).toUpperCase()}</text><text x="${x2.toFixed(1)}" y="${(ty + 11 * k).toFixed(1)}" text-anchor="${anchor}" class="cv" fill="${cc}" style="font-size:${(13 * k).toFixed(1)}px">${Math.round(val(m) * 100)}%</text></g>`;
     }).join('');
-    const half = parts.map(p => p.g).join(''), head = `<ellipse cx="100" cy="28" rx="${fem ? 13.5 : 14.5}" ry="18"/>`;
-    return `<svg viewBox="-40 0 280 400" class="bodyv" role="img" aria-label="Músculos, vista ${label}"><defs>
-      <pattern id="${id}h" width="2.6" height="2.6" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)"><path d="M0 0V2.6" stroke="#000" stroke-opacity=".22" stroke-width=".6"/></pattern>
-      <filter id="${id}g" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      <clipPath id="${id}c"><path d="${sil}"/><path d="${sil}" transform="translate(200 0) scale(-1 1)"/>${head}</clipPath></defs>
-      <g class="sil">${head}<path d="${sil}"/>${mirror(`<path d="${sil}"/>`)}</g>
-      <g class="hotg" filter="url(#${id}g)">${parts.filter(p => p.on).map(p => `<g style="fill:${p.col}" opacity="${colorOf ? .35 : (0.15 + 0.45 * p.f).toFixed(2)}">${map[p.k].map(d => `<path d="${W(d)}"/>`).join('')}</g>`).join('').replace(/^(.*)$/, m => m + mirror(m))}</g>
-      <g class="musg">${half}${mirror(half)}</g>
-      <g clip-path="url(#${id}c)" fill="url(#${id}h)" class="fib">${parts.map(p => p.g.replace(/<title>.*?<\/title>/, '').replace(/ style="[^"]*"/, '').replace(/class="[^"]*"/, '')).join('')}${mirror(parts.map(p => p.g.replace(/<title>.*?<\/title>/, '').replace(/ style="[^"]*"/, '').replace(/class="[^"]*"/, '')).join(''))}</g>
-      <g class="outl">${head}<path d="${sil}"/>${mirror(`<path d="${sil}"/>`)}</g>
-      ${fem ? `<path class="hair" d="${back ? HAIR_B : HAIR_F}"/>` : ''}
+    return `<svg viewBox="${vb}" class="bodyv" role="img" aria-label="Músculos, vista ${label}" style="--k:${k.toFixed(2)}"><defs>
+      <pattern id="${id}h" width="${(2.6 * k).toFixed(1)}" height="${(2.6 * k).toFixed(1)}" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)"><path d="M0 0V${(2.6 * k).toFixed(1)}" stroke="#000" stroke-opacity=".16" stroke-width="${(.6 * k).toFixed(2)}"/></pattern>
+      <filter id="${id}g" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="${(2.6 * k).toFixed(1)}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <clipPath id="${id}c">${mus.map(p => P(p[1])).join('')}</clipPath></defs>
+      <g class="under" style="stroke-width:${(9 * k / 3.1).toFixed(1)}"><path d="${V.border}"/>${mus.map(p => P(p[1])).join('')}</g>
+      <g class="hotg" filter="url(#${id}g)">${hot}</g>
+      <g class="musg" style="stroke-width:${(3 * k / 3.1).toFixed(1)}">${musG}</g>
+      <g clip-path="url(#${id}c)" fill="url(#${id}h)" class="fib">${mus.map(p => P(p[1])).join('')}</g>
+      <g class="ends" style="stroke-width:${(5 * k / 3.1).toFixed(1)}">${deco.map(p => P(p[1])).join('')}</g>
       ${callouts}
-      <text x="100" y="398" text-anchor="middle" class="vl">${label.toUpperCase()}</text></svg>`;
+      <text x="${M.cx}" y="${(by + bh + 22 * k).toFixed(1)}" text-anchor="middle" class="vl" style="font-size:${(9 * k).toFixed(1)}px;letter-spacing:${(3 * k).toFixed(1)}px">${label.toUpperCase()}</text></svg>`;
   };
-  return `<div class="body3d"><div class="bodyrot">${view(fem ? FFRONT : FRONT, 'frente', false)}${view(fem ? FBACK : BACK, 'espalda', true)}</div></div>`;
+  return `<div class="body3d"><div class="bodyrot">${view('front', 'frente')}${view('back', 'espalda')}</div></div>`;
 }
 
 // ---------- Medallas ----------
