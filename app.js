@@ -512,7 +512,7 @@ $('woDiscard').onclick = () => { if ($('woDiscard').dataset.sure) { store.del('w
 $('woFinish').onclick = finishWorkout;
 function finishWorkout() {
   const wo = store.get('wo', null); if (!wo) return;
-  const sets = wo.items.flatMap(it => it.sets.filter(s => s.done).map(s => ({ ex: it.ex, kg: s.kg || 0, reps: s.reps || 0, score: s.score })));
+  const sets = wo.items.flatMap(it => it.sets.filter(s => s.done).map(s => ({ ex: it.ex, kg: s.kg || 0, reps: s.reps || 0, score: s.score, ...(s.fix ? { fix: s.fix } : {}) })));
   if (!sets.length) { $('woFinish').textContent = 'Marca al menos una serie'; setTimeout(() => $('woFinish').textContent = 'Terminar entreno', 2500); return; }
   stopRest(); clearInterval(clockT);
   const dur = Date.now() - wo.start, vol = sets.reduce((a, s) => a + (EX(s.ex).mode === 'hold' ? 0 : s.kg * s.reps), 0);
@@ -522,7 +522,7 @@ function finishWorkout() {
   const prs = []; const seen = new Set();
   sets.filter(s => s.kg && s.reps).sort((a, b) => e1rm(b.kg, b.reps) - e1rm(a.kg, a.reps)).forEach(s => { if (seen.has(s.ex)) return; seen.add(s.ex); const v = e1rm(s.kg, s.reps); if (prevBest[s.ex] != null && v > prevBest[s.ex] + 0.01) prs.push({ ex: s.ex, kg: s.kg, reps: s.reps, v, d: v - prevBest[s.ex] }); });
   closeRest(); const tm = woTimes(store.get('wo', wo));
-  const rec = { ts: Date.now(), d: isoDay(), prog: wo.prog, progName: wo.progName, disc: wo.disc, name: wo.name, dur, restMs: tm.rest, activeMs: tm.active, sets, nSets: sets.length, vol: Math.round(vol), tech, ...(wo.type === 'amrap' ? { amrap: amrapScore(wo) } : {}) };
+  const rec = { ts: Date.now(), start: wo.start, d: isoDay(), prog: wo.prog, progName: wo.progName, disc: wo.disc, name: wo.name, dur, restMs: tm.rest, activeMs: tm.active, sets, nSets: sets.length, vol: Math.round(vol), tech, ...(wo.type === 'amrap' ? { amrap: amrapScore(wo) } : {}) };
   const all = workouts(); all.push(rec); store.set('workouts', all.slice(-300));
   const act = store.get('active', null); if (act && act.id === wo.prog) { act.done++; store.set('active', act); }
   store.del('wo'); if (prs.length) store.set('prCount', store.get('prCount', 0) + prs.length);
@@ -535,8 +535,10 @@ function finishWorkout() {
     <h3 style="margin:6px 0 8px">Músculos trabajados hoy</h3><div class="finbody">${bodyOf(ml.rel)}</div><div class="chips" style="justify-content:center;margin-top:8px">${musclesList(ml.raw)}</div>
     ${achStrip(fresh)}
     <p style="color:var(--mute)">Racha: <b style="color:var(--amb)">${streakWeeks(days)} ${streakWeeks(days) === 1 ? 'semana' : 'semanas'}</b>. ${act && act.id === wo.prog ? `Llevas ${act.done} entrenos de ${esc(wo.progName)}.` : ''}</p>`;
-  $('finish').showModal();
+  lastRec = { rec, prs, ml }; $('finish').showModal();
 }
+let lastRec = null;
+$('finPdf').onclick = () => { if (lastRec) printReport(lastRec); };
 $('finOk').onclick = () => { $('finish').close(); go('home'); };
 
 /* ---------- Selector de ejercicios ---------- */
@@ -1150,7 +1152,7 @@ function endSet() {
   if (n >= 3 && loss > 0.2) verdict += ` La velocidad pico cae un ${Math.round(loss * 100)}% hacia el final de la serie.`;
   const next = sum.filter(x => x.status !== 'ok').sort((a, b) => b.cost - a.cost).slice(0, 3);
   const hist = store.get('hist', []); hist.push({ ex: ex.id, date, d: isoDay(), ts: Date.now(), wo: !!S.ctx, weight: w, reps: n, avg, rec: rec?.t }); store.set('hist', hist.slice(-200));
-  S.result = { kg: w || null, reps: n, score: avg, next: rec?.w }; const fresh = checkAchievements();
+  S.result = { kg: w || null, reps: n, score: avg, next: rec?.w, fix: next[0] ? `${next[0].c.label}: ${next[0].cue || ''}`.trim().replace(/:$/, '') : null }; const fresh = checkAchievements();
   if (rec?.w) store.set('w.' + ex.id, rec.w);
   const past = hist.filter(h => h.ex === ex.id).slice(-6, -1).reverse();
   const repCols = reps.map((_, i) => `<th>Rep ${i + 1}</th>`).join('');
@@ -1194,7 +1196,7 @@ $('nextSet').onclick = () => {
   if (S.ctx?.amrap && S.result) { const r = S.result; amrapDone(S.ctx.i, r.reps, r.score, r.kg); stopMedia(); go('workout'); return; }
   if (S.ctx && S.result) {
     const { i, j } = S.ctx, r = S.result; let woRef;
-    woMutate(wo => { const it = wo.items[i]; if (!it) return; const s = it.sets[j]; if (r.kg != null) s.kg = r.kg; s.reps = r.reps; s.score = r.score; s.done = true;
+    woMutate(wo => { const it = wo.items[i]; if (!it) return; const s = it.sets[j]; if (r.kg != null) s.kg = r.kg; s.reps = r.reps; s.score = r.score; s.fix = r.fix || null; s.done = true;
       if (r.next) it.sets.forEach((x, k) => { if (k > j && !x.done) x.kg = r.next; }); woRef = wo; });
     if (woRef) startRest(woRef, i, j); stopMedia(); go('workout'); return;
   }
@@ -1446,3 +1448,28 @@ $('woList').addEventListener('change', e => {
   const k = e.target.closest('[data-amkg]'); if (!k) return; const v = parseFloat(k.value.replace(',', '.'));
   woMutate(w => { if (w.items[+k.dataset.amkg]) w.items[+k.dataset.amkg].kg = isNaN(v) ? null : v; });
 });
+
+/* ---------- Informe de sesión (PDF por impresión) ---------- */
+function printReport({ rec, prs, ml }) {
+  const t0 = new Date(rec.start || rec.ts - rec.dur), when = t0.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · ' + t0.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  const prof = store.get('profile', null) || {};
+  const byEx = []; rec.sets.forEach(s => { let g = byEx.find(x => x.ex === s.ex); if (!g) byEx.push(g = { ex: s.ex, sets: [] }); g.sets.push(s); });
+  const reps = rec.sets.reduce((a, s) => a + (EX(s.ex).mode === 'hold' ? 0 : s.reps), 0);
+  const sc = v => v == null ? '<span class="rp-dim">–</span>' : `<b style="color:${v >= 80 ? '#1a9e55' : v >= 60 ? '#c98a00' : '#d1344b'}">${v}</b>`;
+  const fixes = []; rec.sets.forEach(s => { if (s.fix && !fixes.some(f => f.fix === s.fix)) fixes.push({ ex: s.ex, fix: s.fix }); });
+  const exRows = byEx.map(g => { const e = EX(g.ex), hold = e.mode === 'hold', best = g.sets.filter(s => s.kg && s.reps).reduce((m, s) => Math.max(m, e1rm(s.kg, s.reps)), 0), vol = hold ? 0 : g.sets.reduce((a, s) => a + s.kg * s.reps, 0);
+    return `<section class="rp-ex"><div class="rp-exh"><b>${esc(e.name)}</b><span>${esc(e.group || '')}${vol ? ` · ${kgf(vol)} kg de volumen` : ''}${best ? ` · 1RM estimado ${kgf(Math.round(best * 10) / 10)} kg` : ''}</span></div>
+      <table><thead><tr><th>Serie</th><th>Peso</th><th>${hold ? 'Tiempo' : 'Reps'}</th><th>Técnica</th><th>Corrección principal</th></tr></thead><tbody>${g.sets.map((s, i) => `<tr><td>${i + 1}</td><td>${s.kg ? kgf(s.kg) + ' kg' : 'corporal'}</td><td>${s.reps}${hold ? ' s' : ''}</td><td>${sc(s.score)}</td><td>${s.fix ? esc(s.fix) : s.score != null ? 'Sin correcciones' : '<span class="rp-dim">Sin grabar</span>'}</td></tr>`).join('')}</tbody></table></section>`; }).join('');
+  const k = (l, v, u) => `<div><small>${l}</small><b>${v}</b><span>${u}</span></div>`;
+  $('printRep').innerHTML = `<header class="rp-top"><div class="rp-brand">${document.querySelector('.brand svg').outerHTML}<span>REPSCOPE</span></div><div class="rp-meta">Informe de sesión<br><small>${esc(when)}</small></div></header>
+    <h1>${esc(rec.name)}</h1>${rec.progName ? `<p class="rp-sub">${esc(rec.progName)}${prof.level ? ` · ${esc(prof.level)}` : ''}</p>` : ''}
+    <div class="rp-kpis">${k('Duración', mmss(rec.dur / 1000), 'min')}${k('Entrenando', mmss((rec.activeMs ?? rec.dur) / 1000), 'min')}${k('Descanso', mmss((rec.restMs || 0) / 1000), 'min')}${k('Series', rec.nSets, 'hechas')}${k('Reps', reps, 'totales')}${k('Volumen', kgf(rec.vol), 'kg')}${k('Técnica', rec.tech ?? '–', rec.tech != null ? 'media /100' : 'sin grabar')}</div>
+    ${rec.amrap ? `<p class="rp-amrap">AMRAP ${rec.amrap.min} min: <b>${rec.amrap.rounds} ${rec.amrap.rounds === 1 ? 'ronda' : 'rondas'}${rec.amrap.extra ? ` + ${rec.amrap.extra} reps` : ''}</b></p>` : ''}
+    ${prs.length ? `<div class="rp-prs"><b>${prs.length === 1 ? 'Nuevo récord' : prs.length + ' récords nuevos'}</b>${prs.map(p => `<span>${esc(EX(p.ex).name)}: ${kgf(p.kg)} kg × ${p.reps} (+${kgf(Math.round(p.d * 10) / 10)} kg de 1RM estimado)</span>`).join('')}</div>` : ''}
+    <h2>Ejercicios</h2>${exRows}
+    <div class="rp-cols"><div><h2>Músculos trabajados</h2><div class="rp-body">${bodyOf(ml.rel)}</div><p class="rp-mus">${Object.entries(ml.raw).sort((a, b) => b[1] - a[1]).map(([m, v]) => `${esc(MNAME[m])} (${kgf(v)})`).join(' · ')}</p></div>
+    <div><h2>Próxima sesión</h2>${fixes.length ? `<ol>${fixes.slice(0, 3).map(f => `<li><b>${esc(EX(f.ex).name)}:</b> ${esc(f.fix)}</li>`).join('')}</ol>` : '<p>Mantén la técnica y sube peso o reps en los ejercicios donde completaste todas las series.</p>'}</div></div>
+    <footer>Generado por REPSCOPE · ${esc(new Date().toLocaleDateString('es-ES'))}</footer>`;
+  const title = document.title; document.title = `REPSCOPE ${rec.d} ${rec.name}`;
+  setTimeout(() => { window.print(); document.title = title; }, 60);
+}
