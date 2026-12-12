@@ -1,5 +1,7 @@
 import { EXERCISES, FIGURES, DISCIPLINES, lin } from './exercises.js';
 import { PROGRAMS, progPosition, progWeeks, sessionMinutes } from './programs.js';
+import { MUSCLES, EX_MUSCLES, STANDARDS, RANKS, RANK_COL, rankScore, ACHIEVEMENTS } from './muscles.js';
+import { bodySVG, medalSVG, heat } from './visuals.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -99,6 +101,53 @@ function streakWeeks(days) {
   while (has(wk)) { n++; wk.setDate(wk.getDate() - 7); }
   return n;
 }
+/* ---------- Músculos, rangos y logros ---------- */
+const MNAME = Object.fromEntries(MUSCLES.map(m => [m.id, m.name]));
+function muscleLoad(sets) {
+  const L = {}; for (const s of sets) { const m = EX_MUSCLES[s.ex]; if (!m) continue; m.p.forEach(k => L[k] = (L[k] || 0) + 1); m.s.forEach(k => L[k] = (L[k] || 0) + 0.5); }
+  const mx = Math.max(1, ...Object.values(L)); return { rel: Object.fromEntries(Object.entries(L).map(([k, v]) => [k, v / mx])), raw: L };
+}
+function weekSets() {
+  const m0 = isoDay(monday()), out = [];
+  workouts().filter(w => w.d >= m0).forEach(w => out.push(...w.sets));
+  store.get('hist', []).filter(h => h.d && h.d >= m0 && !h.wo).forEach(h => out.push({ ex: h.ex }));
+  return out;
+}
+// Rango personal por músculo. Se guarda en pt.ranks con versión, peso corporal y fecha para poder subirlo a un ranking global más adelante.
+function computeRanks() {
+  const bw = store.get('profile', null)?.bw || 75, best = {};
+  const put = (ex, v) => { if (v > 0 && (!best[ex] || v > best[ex])) best[ex] = v; };
+  for (const w of workouts()) for (const x of w.sets) { if (x.score != null && x.score < 60) continue; const sd = STANDARDS[x.ex]; if (!sd) continue;
+    if (sd[0] === 'bw') { if (x.kg && x.reps) put(x.ex, e1rm(x.kg, x.reps) / bw); } else if (x.reps) put(x.ex, x.reps); }
+  for (const h of store.get('hist', [])) { const sd = STANDARDS[h.ex]; if (!sd || h.avg < 60) continue;
+    if (sd[0] === 'bw') { if (h.weight && h.reps) put(h.ex, e1rm(h.weight, h.reps) / bw); } else if (sd[0] === 'hold') { if (h.best) put(h.ex, h.best); } else put(h.ex, h.reps); }
+  const muscles = {}, src = {};
+  for (const [ex, v] of Object.entries(best)) { const sc = rankScore(STANDARDS[ex], v); for (const k of EX_MUSCLES[ex]?.p || []) if (muscles[k] == null || sc > muscles[k]) { muscles[k] = sc; src[k] = ex; } }
+  const r = { v: 1, bw, updated: Date.now(), muscles, src }; store.set('ranks', r); return r;
+}
+function checkAchievements() {
+  const got = store.get('ach', {}), wos = workouts(), hist = store.get('hist', []), days = activeDays(), sw = streakWeeks(days), ranks = computeRanks();
+  const tot = wos.reduce((a, w) => a + (w.vol || 0), 0), discs = new Set([...wos.map(w => w.disc), ...hist.flatMap(h => EX(h.ex)?.disc || [])].filter(Boolean));
+  const act = store.get('active', null), goal = PROG(act?.id)?.days || store.get('profile', null)?.days || 3;
+  const byWeek = {}; for (const d of days) { const k = isoDay(monday(new Date(d + 'T12:00'))); byWeek[k] = (byWeek[k] || 0) + 1; }
+  const hrs = wos.map(w => new Date(w.ts).getHours()), rk = Object.values(ranks.muscles), has = ids => hist.some(h => ids.includes(h.ex));
+  const holdOk = hist.some(h => h.best && EX(h.ex)?.target && h.best >= EX(h.ex).target) || wos.some(w => w.sets.some(x => EX(x.ex)?.mode === 'hold' && x.reps >= EX(x.ex).target));
+  const pf = act && PROG(act.id) && progPosition(PROG(act.id), act.done).finished, prc = store.get('prCount', 0);
+  const C = { 'primer-entreno': wos.length >= 1, 'entrenos-10': wos.length >= 10, 'entrenos-50': wos.length >= 50, 'entrenos-100': wos.length >= 100,
+    'racha-2': sw >= 2, 'racha-4': sw >= 4, 'racha-12': sw >= 12, 'semana-perfecta': Object.values(byWeek).some(n => n >= goal),
+    'primer-analisis': hist.length >= 1, 'analisis-25': hist.length >= 25, 'analisis-100': hist.length >= 100, 'serie-limpia': hist.some(h => h.avg >= 90), 'tecnica-95': hist.some(h => h.avg >= 95),
+    'primer-record': prc >= 1, 'records-10': prc >= 10, 'toneladas-10': wos.some(w => w.vol >= 10000), 'toneladas-100': tot >= 100000, 'atleta-completo': discs.size >= 4,
+    'olimpico': has(['arrancada', 'power-snatch']) && has(['cargada', 'power-clean']), 'gravedad-cero': holdOk, 'madrugador': hrs.some(h => h < 8), 'nocturno': hrs.some(h => h >= 22),
+    'programa': !!pf, 'rango-oro': rk.some(v => v >= 3), 'rango-elite': rk.some(v => v >= 5) };
+  const fresh = []; for (const a of ACHIEVEMENTS) if (C[a[0]] && !got[a[0]]) { got[a[0]] = isoDay(); fresh.push(a); }
+  if (fresh.length) store.set('ach', got);
+  return fresh;
+}
+const achStrip = list => list.length ? `<h3 style="color:var(--amb);margin:18px 0 4px;text-align:center">${list.length === 1 ? 'Logro desbloqueado' : list.length + ' logros desbloqueados'}</h3><div class="achstrip">${list.map(a => `<div class="medal mspin"><div class="m3d">${medalSVG(a, true)}</div><b>${esc(a[1])}</b><span>${esc(a[2])}</span></div>`).join('')}</div>` : '';
+const rankChip = sc => { const l = Math.min(5, Math.floor(sc)); return `<span class="chip" style="color:${RANK_COL[l]};border-color:${RANK_COL[l]}">${RANKS[l]}</span>`; };
+function musclesList(raw) {
+  return Object.entries(raw).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `<span class="chip"><i style="background:${heat(v / Math.max(...Object.values(raw)))}"></i>${esc(MNAME[k])} · ${kgf(v)} ${v === 1 ? 'serie' : 'series'}</span>`).join('');
+}
 function profileDisc() { return store.get('profile', null)?.goal; }
 function recommendPrograms(prof) {
   if (!prof) return [];
@@ -121,7 +170,8 @@ function renderHome() {
   const sw = streakWeeks(days);
   $('hSub').textContent = doneWeek >= goal ? 'Objetivo semanal cumplido. Lo que hagas hoy suma.' : `Te ${goal - doneWeek === 1 ? 'queda 1 entreno' : `quedan ${goal - doneWeek} entrenos`} para cumplir la semana.`;
   $('weekBox').innerHTML = `<div class="top"><div class="streak">${ICON.bolt}<span class="num">${sw}</span><small>${sw === 1 ? 'semana' : 'semanas'}<br>de racha</small></div>
-    <div class="goal"><span class="num"><span style="color:var(--lime)">${doneWeek}</span>/${goal}</span><small>entrenos esta semana</small></div></div><div class="days">${cells}</div>`;
+    <div class="goal"><span class="num"><span style="color:var(--lime)">${doneWeek}</span>/${goal}</span><small>entrenos esta semana</small></div></div><div class="days">${cells}</div>
+    <button class="achline" data-go="progress"><span class="mini">${medalSVG(ACHIEVEMENTS.find(a => store.get('ach', {})[a[0]]) || ACHIEVEMENTS[0], !!Object.keys(store.get('ach', {})).length)}</span><span><b>${Object.keys(store.get('ach', {})).length} de ${ACHIEVEMENTS.length} logros</b><small>Medallas, rangos por músculo y récords</small></span><span style="color:var(--cy)">›</span></button>`;
   // hoy toca
   let html;
   if (wo) {
@@ -266,7 +316,32 @@ function renderProgress() {
   // técnica por disciplina
   $('techDisc').innerHTML = DISCIPLINES.map(d => { const hs = hist.filter(h => EX(h.ex)?.disc.includes(d.id)); const a = hs.length ? Math.round(hs.reduce((s, h) => s + h.avg, 0) / hs.length) : null;
     return `<div class="dbar"><span>${esc(d.name)}</span><span class="tr"><i style="width:${a ?? 0}%;background:${d.color};box-shadow:0 0 10px ${d.color}"></i></span><span class="num" style="color:${a != null ? scoreCol(a) : 'var(--dim)'}">${a ?? '–'}</span></div>`; }).join('') + '<p class="note">Sale de las series grabadas con la cámara.</p>';
+  // músculos de la semana
+  const wl = muscleLoad(weekSets());
+  $('bodyWeek').innerHTML = bodySVG(wl.rel, MNAME) + (Object.keys(wl.raw).length ? `<div class="chips" style="margin-top:10px">${musclesList(wl.raw)}</div>` : '<p class="note">Entrena esta semana y verás aquí qué músculos has trabajado.</p>')
+    + '<p class="note legend"><i style="background:#22e3ff"></i>poco <i style="background:#ffb020"></i>medio <i style="background:#ff3d7f"></i>mucho</p>';
+  // rangos
+  checkAchievements(); const rk = store.get('ranks', { muscles: {}, src: {} });
+  $('bwIn').value = store.get('profile', null)?.bw || '';
+  $('rankBody').innerHTML = bodySVG(Object.fromEntries(MUSCLES.map(m => [m.id, rk.muscles[m.id] != null ? 0.4 + rk.muscles[m.id] / 8 : 0])), MNAME, k => rk.muscles[k] != null ? RANK_COL[Math.min(5, Math.floor(rk.muscles[k]))] : '#1a2440');
+  $('ranks').innerHTML = MUSCLES.map(m => ({ m, sc: rk.muscles[m.id] })).sort((a, b) => (b.sc ?? -1) - (a.sc ?? -1)).map(({ m, sc }) => {
+    if (sc == null) return `<div class="rk"><span>${esc(m.name)}</span><span class="tr"><i style="width:0"></i></span><span class="note">sin datos</span></div>`;
+    const l = Math.min(5, Math.floor(sc)), frac = l === 5 ? 1 : sc - l;
+    return `<div class="rk"><span>${esc(m.name)}<small>${esc(EX(rk.src[m.id])?.name || '')}</small></span><span class="tr" title="${Math.round(frac * 100)}% hacia ${RANKS[Math.min(5, l + 1)]}"><i style="width:${frac * 100}%;background:${RANK_COL[l]};box-shadow:0 0 10px ${RANK_COL[l]}"></i></span>${rankChip(sc)}</div>`;
+  }).join('');
+  // logros
+  const got = store.get('ach', {});
+  $('achCount').textContent = `${Object.keys(got).length} de ${ACHIEVEMENTS.length}`;
+  $('medals').innerHTML = ACHIEVEMENTS.map(a => { const d = got[a[0]]; return `<div class="medal ${d ? '' : 'locked'}"><div class="m3d">${medalSVG(a, !!d)}</div><b>${esc(a[1])}</b><span>${d ? 'Conseguido el ' + new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : esc(a[2])}</span></div>`; }).join('');
 }
+$('bwIn').addEventListener('change', () => { const p = store.get('profile', {}) || {}; const v = parseFloat($('bwIn').value.replace(',', '.')); p.bw = v > 25 && v < 300 ? v : undefined; store.set('profile', p); renderProgress(); });
+// relieve 3D al mover el dedo o el ratón sobre el cuerpo o una medalla
+document.addEventListener('pointermove', e => {
+  const el = e.target.closest('.body3d, .m3d'); if (!el) return;
+  const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+  el.firstElementChild.style.transform = `rotateY(${x * (el.classList.contains('m3d') ? 50 : 24)}deg) rotateX(${-y * 14}deg)`;
+});
+document.addEventListener('pointerout', e => { const el = e.target.closest('.body3d, .m3d'); if (el && !el.contains(e.relatedTarget)) el.firstElementChild.style.transform = ''; });
 
 /* ---------- Entreno guiado ---------- */
 function lastSetsFor(exId) {
@@ -383,12 +458,14 @@ function finishWorkout() {
   const rec = { ts: Date.now(), d: isoDay(), prog: wo.prog, progName: wo.progName, disc: wo.disc, name: wo.name, dur, sets, nSets: sets.length, vol: Math.round(vol), tech };
   const all = workouts(); all.push(rec); store.set('workouts', all.slice(-300));
   const act = store.get('active', null); if (act && act.id === wo.prog) { act.done++; store.set('active', act); }
-  store.del('wo');
-  const days = activeDays();
+  store.del('wo'); if (prs.length) store.set('prCount', store.get('prCount', 0) + prs.length);
+  const days = activeDays(), fresh = checkAchievements(), ml = muscleLoad(sets);
   $('finWrap').innerHTML = `<span class="eyebrow">Entreno completado</span><h1>${esc(wo.name)}</h1><p class="note">${esc(wo.progName || '')}</p>
     <div class="pkpis"><div><small>Duración</small><span class="num">${Math.round(dur / 60000)}</span><span class="u">min</span></div><div><small>Series</small><span class="num" style="color:var(--lime)">${sets.length}</span><span class="u">hechas</span></div>
     <div><small>Volumen</small><span class="num">${kgf(vol)}</span><span class="u">kg</span></div><div><small>Técnica</small><span class="num" style="color:${tech != null ? scoreCol(tech) : 'var(--dim)'}">${tech ?? '–'}</span><span class="u">${tech != null ? scored.length + ' series grabadas' : 'graba series para medirla'}</span></div></div>
     ${prs.length ? `<h3 style="margin-bottom:6px;color:var(--amb)">${prs.length === 1 ? 'Nuevo récord' : prs.length + ' récords nuevos'}</h3><ul class="prs">${prs.map(p => `<li><span>${esc(EX(p.ex).name)} · ${kgf(p.kg)} kg × ${p.reps}</span><span class="num">+${kgf(Math.round(p.d * 10) / 10)} kg</span></li>`).join('')}</ul>` : ''}
+    <h3 style="margin:6px 0 8px">Músculos trabajados hoy</h3><div class="finbody">${bodySVG(ml.rel, MNAME)}</div><div class="chips" style="justify-content:center;margin-top:8px">${musclesList(ml.raw)}</div>
+    ${achStrip(fresh)}
     <p style="color:var(--mute)">Racha: <b style="color:var(--amb)">${streakWeeks(days)} ${streakWeeks(days) === 1 ? 'semana' : 'semanas'}</b>. ${act && act.id === wo.prog ? `Llevas ${act.done} entrenos de ${esc(wo.progName)}.` : ''}</p>`;
   $('finish').showModal();
 }
@@ -399,7 +476,8 @@ function openOnboarding() { $('onboard').showModal(); }
 $('onboard').addEventListener('close', () => {
   if ($('onboard').returnValue !== 'ok') { store.set('obSeen', true); if (view === 'home') renderHome(); return; }
   const f = new FormData($('obForm'));
-  const prof = { goal: f.get('goal'), level: f.get('level'), equip: f.get('equip'), days: +f.get('days') || 3 };
+  const bw = parseFloat(String(f.get('bw') || '').replace(',', '.'));
+  const prof = { goal: f.get('goal'), level: f.get('level'), equip: f.get('equip'), days: +f.get('days') || 3, bw: bw > 25 && bw < 300 ? bw : undefined };
   store.set('profile', prof); store.set('obSeen', true);
   const rec = recommendPrograms(prof)[0];
   if (rec && !store.get('active', null)) { store.set('active', { id: rec.id, done: 0, start: isoDay() }); go('program', rec.id); } else go('home');
@@ -902,7 +980,7 @@ function endSet() {
   if (n >= 3 && loss > 0.2) verdict += ` La velocidad pico cae un ${Math.round(loss * 100)}% hacia el final de la serie.`;
   const next = sum.filter(x => x.status !== 'ok').sort((a, b) => b.cost - a.cost).slice(0, 3);
   const hist = store.get('hist', []); hist.push({ ex: ex.id, date, d: isoDay(), ts: Date.now(), wo: !!S.ctx, weight: w, reps: n, avg, rec: rec?.t }); store.set('hist', hist.slice(-200));
-  S.result = { kg: w || null, reps: n, score: avg, next: rec?.w };
+  S.result = { kg: w || null, reps: n, score: avg, next: rec?.w }; const fresh = checkAchievements();
   if (rec?.w) store.set('w.' + ex.id, rec.w);
   const past = hist.filter(h => h.ex === ex.id).slice(-6, -1).reverse();
   const repCols = reps.map((_, i) => `<th>Rep ${i + 1}</th>`).join('');
@@ -910,7 +988,7 @@ function endSet() {
     <div class="rtop"><div><small>Análisis de técnica</small><h1 id="repTitle">${esc(ex.name)}</h1>
       <p>Vista ${esc(ex.view)}, ${n} reps en una serie${w ? ' con ' + w + ' kg' : ''} · ${date}.<br>Trabaja ${esc(ex.muscles.toLowerCase())}.</p></div>
       <div class="rings">${reps.slice(0, 8).map((r, i) => ring(r, i, ex)).join('')}</div></div>
-    <div class="rbody">
+    <div class="rbody">${achStrip(fresh)}
       <div class="strip">
         <div><span class="num">${n}</span><small>reps analizadas, cada fotograma</small></div>
         <div><span class="num" style="color:${scoreCol(avg)}">${avg}</span><small>nota media sobre 100 (${reps.slice(0, 6).map(r => r.score).join(', ')}${n > 6 ? '…' : ''})</small></div>
@@ -963,9 +1041,9 @@ function endHold(ex, reps, date) {
   const sum = ex.checks.map((c, j) => { const ss = reps.map(r => r.checks[j].s), vs = reps.map(r => r.checks[j].v); const bad = ss.filter(s => s < 0.5).length, lim = Math.max(1, Math.ceil(n / 3)); const status = bad >= lim ? 'bad' : (bad || ss.filter(s => s < 0.8).length >= lim) ? 'mid' : 'ok'; return { c, ss, vs, status, cue: reps.map(r => r.checks[j]).sort((a, b) => a.s - b.s)[0].cue, cost: reps.reduce((a, r) => a + (1 - r.checks[j].s) * c.w, 0) }; });
   const next = sum.filter(x => x.status !== 'ok').sort((a, b) => b.cost - a.cost).slice(0, 3);
   const hist = store.get('hist', []); hist.push({ ex: ex.id, date, d: isoDay(), ts: Date.now(), wo: !!S.ctx, weight: 0, reps: n, avg, best, rec: rec.t }); store.set('hist', hist.slice(-200));
-  S.result = { kg: null, reps: Math.round(best), score: avg };
+  S.result = { kg: null, reps: Math.round(best), score: avg }; const fresh = checkAchievements();
   $('repWrap').innerHTML = `<div class="rtop"><div><small>Análisis de técnica · posición aguantada</small><h1 id="repTitle">${esc(ex.name)}</h1><p>${n} ${n === 1 ? 'intento' : 'intentos'} · ${date}. Trabaja ${esc(ex.muscles.toLowerCase())}.</p></div><div class="rings">${reps.slice(0, 8).map((r, i) => ring(r, i, ex)).join('').replace(/>rep (\d+)</g, '>intento $1<')}</div></div>
-    <div class="rbody"><div class="strip" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+    <div class="rbody">${achStrip(fresh)}<div class="strip" style="grid-template-columns:repeat(4,minmax(0,1fr))">
       <div><span class="num" style="color:${best >= target ? 'var(--lime)' : 'var(--cy)'}">${best.toFixed(1)} s</span><small>mejor intento · objetivo ${target} s</small></div>
       <div><span class="num">${tot.toFixed(0)} s</span><small>tiempo total en posición</small></div>
       <div><span class="num" style="color:${scoreCol(avg)}">${avg}</span><small>nota media de técnica</small></div>
@@ -979,6 +1057,7 @@ function endHold(ex, reps, date) {
 }
 
 out.style.display = 'none';
-go(store.get('wo', null) ? 'home' : 'home');
+checkAchievements();
+go('home');
 if (!store.get('obSeen', false) && !store.get('profile', null)) setTimeout(openOnboarding, 400);
 window.__pt = { showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store }; // para pruebas
