@@ -1,7 +1,7 @@
 import { EXERCISES, FIGURES, DISCIPLINES, lin } from './exercises.js';
 import { PROGRAMS, progPosition, progWeeks, sessionMinutes } from './programs.js';
 import { MUSCLES, EX_MUSCLES, STANDARDS, RANKS, RANK_COL, rankScore, ACHIEVEMENTS } from './muscles.js';
-import { bodySVG, medalSVG, heat } from './visuals.js';
+import { bodySVG, medalSVG, medalBackSVG, heat } from './visuals.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -125,6 +125,7 @@ function computeRanks() {
   for (const [ex, v] of Object.entries(best)) { const sc = rankScore(STANDARDS[ex], v); for (const k of EX_MUSCLES[ex]?.p || []) if (muscles[k] == null || sc > muscles[k]) { muscles[k] = sc; src[k] = ex; } }
   const r = { v: 1, bw, updated: Date.now(), muscles, src }; store.set('ranks', r); return r;
 }
+let achProg = {};
 function checkAchievements() {
   const got = store.get('ach', {}), wos = workouts(), hist = store.get('hist', []), days = activeDays(), sw = streakWeeks(days), ranks = computeRanks();
   const tot = wos.reduce((a, w) => a + (w.vol || 0), 0), discs = new Set([...wos.map(w => w.disc), ...hist.flatMap(h => EX(h.ex)?.disc || [])].filter(Boolean));
@@ -139,11 +140,17 @@ function checkAchievements() {
     'primer-record': prc >= 1, 'records-10': prc >= 10, 'toneladas-10': wos.some(w => w.vol >= 10000), 'toneladas-100': tot >= 100000, 'atleta-completo': discs.size >= 4,
     'olimpico': has(['arrancada', 'power-snatch']) && has(['cargada', 'power-clean']), 'gravedad-cero': holdOk, 'madrugador': hrs.some(h => h < 8), 'nocturno': hrs.some(h => h >= 22),
     'programa': !!pf, 'rango-oro': rk.some(v => v >= 3), 'rango-elite': rk.some(v => v >= 5) };
+  const fr = (v, t) => Math.min(1, (v || 0) / t), bestWeek = Math.max(0, ...Object.values(byWeek)), bestAvg = Math.max(0, ...hist.map(h => h.avg || 0)), bestVol = Math.max(0, ...wos.map(w => w.vol || 0)), bestRk = Math.max(0, ...rk);
+  achProg = { 'primer-entreno': fr(wos.length, 1), 'entrenos-10': fr(wos.length, 10), 'entrenos-50': fr(wos.length, 50), 'entrenos-100': fr(wos.length, 100),
+    'racha-2': fr(sw, 2), 'racha-4': fr(sw, 4), 'racha-12': fr(sw, 12), 'semana-perfecta': fr(bestWeek, goal), 'primer-analisis': fr(hist.length, 1), 'analisis-25': fr(hist.length, 25), 'analisis-100': fr(hist.length, 100),
+    'serie-limpia': fr(bestAvg, 90), 'tecnica-95': fr(bestAvg, 95), 'primer-record': fr(prc, 1), 'records-10': fr(prc, 10), 'toneladas-10': fr(bestVol, 10000), 'toneladas-100': fr(tot, 100000), 'atleta-completo': fr(discs.size, 4),
+    'olimpico': (has(['arrancada', 'power-snatch']) ? 0.5 : 0) + (has(['cargada', 'power-clean']) ? 0.5 : 0), 'rango-oro': fr(bestRk, 3), 'rango-elite': fr(bestRk, 5),
+    'programa': act && PROG(act.id) ? fr(act.done, progWeeks(PROG(act.id)) * PROG(act.id).days) : 0 };
   const fresh = []; for (const a of ACHIEVEMENTS) if (C[a[0]] && !got[a[0]]) { got[a[0]] = isoDay(); fresh.push(a); }
   if (fresh.length) store.set('ach', got);
   return fresh;
 }
-const achStrip = list => list.length ? `<h3 style="color:var(--amb);margin:18px 0 4px;text-align:center">${list.length === 1 ? 'Logro desbloqueado' : list.length + ' logros desbloqueados'}</h3><div class="achstrip">${list.map(a => `<div class="medal mspin"><div class="m3d">${medalSVG(a, true)}</div><b>${esc(a[1])}</b><span>${esc(a[2])}</span></div>`).join('')}</div>` : '';
+const achStrip = list => list.length ? `<h3 style="color:var(--amb);margin:18px 0 4px;text-align:center">${list.length === 1 ? 'Logro desbloqueado' : list.length + ' logros desbloqueados'}</h3><div class="achstrip">${list.map(a => `<div class="medal mspin"><div class="m3d"><div class="mt">${medalSVG(a, true)}</div></div><b>${esc(a[1])}</b><span>${esc(a[2])}</span></div>`).join('')}</div>` : '';
 const rankChip = sc => { const l = Math.min(5, Math.floor(sc)); return `<span class="chip" style="color:${RANK_COL[l]};border-color:${RANK_COL[l]}">${RANKS[l]}</span>`; };
 function musclesList(raw) {
   return Object.entries(raw).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `<span class="chip"><i style="background:${heat(v / Math.max(...Object.values(raw)))}"></i>${esc(MNAME[k])} · ${kgf(v)} ${v === 1 ? 'serie' : 'series'}</span>`).join('');
@@ -340,7 +347,9 @@ function renderProgress() {
   // logros
   const got = store.get('ach', {});
   $('achCount').textContent = `${Object.keys(got).length} de ${ACHIEVEMENTS.length}`;
-  $('medals').innerHTML = ACHIEVEMENTS.map(a => { const d = got[a[0]]; return `<div class="medal ${d ? '' : 'locked'}"><div class="m3d">${medalSVG(a, !!d)}</div><b>${esc(a[1])}</b><span>${d ? 'Conseguido el ' + new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : esc(a[2])}</span></div>`; }).join('');
+  const order = [...ACHIEVEMENTS].sort((a, b) => (got[b[0]] ? 2 : achProg[b[0]] || 0) - (got[a[0]] ? 2 : achProg[a[0]] || 0));
+  $('medals').innerHTML = order.map((a, i) => { const d = got[a[0]], pr = achProg[a[0]] || 0;
+    return `<button class="medal ${d ? '' : 'locked'}" data-ach="${a[0]}" style="--i:${i}"><div class="m3d"><div class="mt">${medalSVG(a, !!d, pr)}</div></div><b>${esc(a[1])}</b>${d ? `<span>${fmtAch(d)}</span>` : `<span>${esc(a[2])}</span>${pr > 0 ? `<span class="pc">${Math.round(pr * 100)}%</span>` : ''}`}</button>`; }).join('');
 }
 $('bwIn').addEventListener('change', () => { const p = store.get('profile', {}) || {}; const v = parseFloat($('bwIn').value.replace(',', '.')); p.bw = v > 25 && v < 300 ? v : undefined; store.set('profile', p); renderProgress(); });
 // relieve 3D al mover el dedo o el ratón sobre el cuerpo o una medalla
@@ -1162,3 +1171,38 @@ checkAchievements();
 go('home');
 if (!store.get('obSeen', false) && !store.get('profile', null)) setTimeout(openOnboarding, 400);
 window.__pt = { showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store }; // para pruebas
+
+// ---------- Visor 3D de medallas ----------
+function fmtAch(d) { return 'Conseguido el ' + new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); }
+const METAL_C = { bronce: '#ff9c5a', plata: '#9fe9ff', oro: '#ffd54d', platino: '#b98cff' };
+let coin = { a: 0, v: 0, drag: false, x: 0, raf: 0 };
+function spinLoop() {
+  if (!coin.drag) { coin.v *= 0.965; coin.a += coin.v; if (Math.abs(coin.v) < 0.25) { const tgt = Math.round(coin.a / 180) * 180; coin.a += (tgt - coin.a) * 0.08; } }
+  $('mdCoin').style.transform = `rotateY(${coin.a}deg) rotateX(${Math.sin(coin.a / 57) * 6}deg)`;
+  if ($('medalDlg').open) coin.raf = requestAnimationFrame(spinLoop);
+}
+function openMedal(id) {
+  const a = ACHIEVEMENTS.find(x => x[0] === id); if (!a) return;
+  const d = store.get('ach', {})[id], pr = achProg[id] || 0, col = METAL_C[a[3]];
+  $('medalDlg').style.setProperty('--mc', d ? col : '#3a4668');
+  const layer = medalSVG(a, !!d, pr).replace('class="medal-svg"', 'class="medal-svg edge"');
+  $('mdCoin').innerHTML = [-6, -4, -2, 0, 2, 4, 6].map(z => `<div class="face lay" style="transform:translateZ(${z}px)">${layer}</div>`).join('') + `<div class="face front"><div class="mt">${medalSVG(a, !!d, pr)}</div></div><div class="face back"><div class="mt">${d ? medalBackSVG(a, new Date(d + 'T12:00').toLocaleDateString('es-ES')) : medalSVG(a, false, pr)}</div></div>`;
+  $('mdTitle').textContent = a[1]; $('mdDesc').textContent = a[2];
+  $('mdWhen').textContent = d ? fmtAch(d) : `${Math.round(pr * 100)}% completado · ${a[3][0].toUpperCase() + a[3].slice(1)}`;
+  $('mdBurst').innerHTML = d ? Array.from({ length: 22 }, (_, i) => { const ang = i / 22 * Math.PI * 2, r = 110 + Math.random() * 50; return `<i style="--x:${Math.cos(ang) * r}px;--y:${Math.sin(ang) * r}px;animation-delay:${Math.random() * 0.25}s"></i>`; }).join('') : '';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  coin = { a: reduce ? 0 : -720, v: 0, drag: false, x: 0, raf: 0 };
+  if (!reduce) coin.v = 0; // entra girando y se frena sola
+  $('medalDlg').showModal(); cancelAnimationFrame(coin.raf);
+  if (!reduce) { const t0 = performance.now(); const intro = t => { const k = Math.min(1, (t - t0) / 1400); coin.a = -720 * Math.pow(1 - k, 3); $('mdCoin').style.transform = `rotateY(${coin.a}deg)`; if (k < 1 && $('medalDlg').open) requestAnimationFrame(intro); else spinLoop(); }; requestAnimationFrame(intro); } else spinLoop();
+}
+$('medals').addEventListener('click', e => { const m = e.target.closest('[data-ach]'); if (m) openMedal(m.dataset.ach); });
+$('mdClose').onclick = () => $('medalDlg').close();
+$('medalDlg').addEventListener('close', () => cancelAnimationFrame(coin.raf));
+const stg = $('mdStage');
+stg.addEventListener('pointerdown', e => { coin.drag = true; coin.x = e.clientX; coin.v = 0; stg.setPointerCapture(e.pointerId); });
+stg.addEventListener('pointermove', e => { if (!coin.drag) return; const dx = e.clientX - coin.x; coin.x = e.clientX; coin.a += dx * 0.8; coin.v = dx * 0.8; });
+const endDrag = () => { coin.drag = false; }; stg.addEventListener('pointerup', endDrag); stg.addEventListener('pointercancel', endDrag);
+// Inclinación de las medallas siguiendo el dedo o el ratón
+$('medals').addEventListener('pointermove', e => { const m = e.target.closest('.medal:not(.locked)'); if (!m || e.pointerType === 'touch') return; const r = m.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; m.classList.add('tilt'); m.querySelector('.mt').style.transform = `rotateY(${x * 40}deg) rotateX(${-y * 30}deg) scale(1.06)`; });
+$('medals').addEventListener('pointerout', e => { const m = e.target.closest('.medal'); if (m && !m.contains(e.relatedTarget)) { m.classList.remove('tilt'); m.querySelector('.mt').style.transform = ''; } });
