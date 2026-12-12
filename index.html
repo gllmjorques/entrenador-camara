@@ -412,28 +412,27 @@ dialog.sm{width:min(720px,96vw)}
 .pkck{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;color:transparent}.pkck svg{width:16px;height:16px}
 .pkrow:has(input:checked){border-color:var(--cy);background:rgba(34,227,255,.07)}.pkrow:has(input:checked) .pkck{background:var(--cy);border-color:var(--cy);color:#04121a}
 .pkrow:has(input:focus-visible){outline:2px solid var(--cy)}
-/* cuerpo holográfico */
-.body3d{max-width:520px;margin:0 auto;position:relative;border-radius:16px;background:radial-gradient(ellipse at 50% 45%,rgba(34,227,255,.09),transparent 65%),linear-gradient(180deg,rgba(10,16,34,.6),rgba(5,8,18,.2));padding:6px 4px 2px;overflow:hidden}
+/* mapa muscular */
+.body3d{max-width:520px;margin:0 auto;position:relative;border-radius:16px;background:radial-gradient(ellipse at 50% 42%,rgba(34,227,255,.07),transparent 62%);padding:4px 2px 0}
 .bodyrot{display:grid;grid-template-columns:1fr 1fr;gap:0}
 .bodyv{width:100%;height:auto;display:block;overflow:visible}
-.bodyv .brk{fill:none;stroke:#22e3ff;stroke-opacity:.5;stroke-width:1.2}
-.bodyv .sil path,.bodyv .sil ellipse{stroke:#22e3ff;stroke-width:.9;stroke-opacity:.75;filter:drop-shadow(0 0 3px rgba(34,227,255,.55))}
-.bodyv .det path{fill:none;stroke:#22e3ff;stroke-opacity:.22;stroke-width:.6}
-.bodyv .mus{fill:rgba(34,227,255,.04);stroke:#22e3ff;stroke-opacity:.32;stroke-width:.6;transition:fill .2s}
-.bodyv .mus:hover{fill:rgba(34,227,255,.16)}
-.bodyv .mus.on{stroke-opacity:1;stroke-width:.9;animation:mpulse 2.4s ease-in-out infinite}
-.bodyv .mus.on:hover{filter:brightness(1.35)}
-@keyframes mpulse{50%{opacity:.72}}
-.bodyv .scan{animation:scan 4.6s cubic-bezier(.45,0,.55,1) infinite}
-@keyframes scan{0%{transform:translateY(0)}100%{transform:translateY(460px)}}
-.bodyv .pr1{fill:rgba(34,227,255,.06);stroke:#22e3ff;stroke-opacity:.45;stroke-width:.8}
-.bodyv .pr2{fill:none;stroke:#22e3ff;stroke-opacity:.6;stroke-width:3;stroke-dasharray:6 10;transform-box:fill-box;transform-origin:center;animation:ring 14s linear infinite}
-@keyframes ring{to{transform:rotate(360deg)}}
+.bodyv .sil path,.bodyv .sil ellipse{fill:#121826}
+.bodyv .mus{fill:#384257;stroke:#121826;stroke-width:1.5;stroke-linejoin:round;transition:filter .2s}
+.bodyv .mus:hover{filter:brightness(1.25)}
+.bodyv .mus.on{stroke:#121826}
+.bodyv .fib{pointer-events:none}
+.bodyv .hotg{pointer-events:none}
+.bodyv .outl path,.bodyv .outl ellipse{fill:none;stroke:#22e3ff;stroke-width:1.1;stroke-opacity:.85;filter:drop-shadow(0 0 2.5px rgba(34,227,255,.7))}
+.bodyv .hair{fill:#aab4cc;stroke:#22e3ff;stroke-width:.8;stroke-opacity:.6}
 .bodyv .call{opacity:0;animation:callin .5s ease-out forwards}
 @keyframes callin{to{opacity:1}}
 .bodyv .cl{font:600 8.5px Inter,sans-serif;fill:#c9d6ff;letter-spacing:.8px}
 .bodyv .cv{font:700 13px "Barlow Condensed",sans-serif}
 .bodyv .vl{font:600 9px Inter,sans-serif;fill:#58668c;letter-spacing:3px}
+.ilegend{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:12px;margin-top:8px}.ilegend i{flex:1;max-width:180px;height:8px;border-radius:4px;background:linear-gradient(90deg,#265c50,#48c46e,#c6ff3d)}
+.bhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.rlegend{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;margin-top:8px;font-size:12px;color:var(--mute)}.rlegend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.opts.row2{grid-template-columns:1fr 1fr}
+.sexsw{display:inline-flex;margin-left:auto}.sexsw button{min-height:30px;padding:4px 12px;font-size:13px}
 .finbody .body3d{max-width:420px}
 .legend{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-left:6px;box-shadow:0 0 8px currentColor}
 .bwin{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px;margin-bottom:10px}
@@ -444,6 +443,7 @@ dialog.sm{width:min(720px,96vw)}
 .rk small{display:block;color:var(--dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rk .tr{height:8px;border-radius:4px;background:var(--s3);overflow:hidden}.rk .tr i{display:block;height:100%;border-radius:4px}
 .rk .chip{justify-content:center}
+@keyframes ring{to{transform:rotate(360deg)}}
 /* medallas dinámicas */
 .medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:18px 10px}
 .medal{text-align:center;background:none;border:0;color:inherit;padding:4px 2px;cursor:pointer;border-radius:14px;font:inherit}
@@ -719,6 +719,10 @@ dialog.sm{width:min(720px,96vw)}
     <span class="eyebrow">Configura tu plan · 30 segundos</span>
     <h1 id="obTitle" tabindex="-1" autofocus style="outline:none">¿Qué quieres conseguir?</h1>
     <p class="lead">Con esto elegimos tu programa y lo que toca cada día. Puedes cambiarlo cuando quieras.</p>
+    <fieldset><legend>Tu cuerpo <span style="color:var(--mute);font-weight:400">(para el mapa muscular)</span></legend><div class="opts row2">
+      <label><input type="radio" name="sex" value="m" required checked><b>Hombre</b></label>
+      <label><input type="radio" name="sex" value="f"><b>Mujer</b></label>
+    </div></fieldset>
     <fieldset><legend>Objetivo</legend><div class="opts">
       <label><input type="radio" name="goal" value="halterofilia" required><b>Técnica de halterofilia</b><span>Arrancada y dos tiempos</span></label>
       <label><input type="radio" name="goal" value="calistenia"><b>Calistenia y skills</b><span>Dominadas, muscle-up, pino</span></label>

@@ -103,9 +103,11 @@ function streakWeeks(days) {
 }
 /* ---------- Músculos, rangos y logros ---------- */
 const MNAME = Object.fromEntries(MUSCLES.map(m => [m.id, m.name]));
-function muscleLoad(sets) {
+const bodyOf = (lv, cf = null) => bodySVG(lv, MNAME, cf, store.get('profile', null)?.sex === 'f' ? 'f' : 'm');
+// tgt: series que cuentan como «muy duro» (semana ≈ 16, un entreno ≈ 8). Sin tgt, relativo al más trabajado.
+function muscleLoad(sets, tgt = 0) {
   const L = {}; for (const s of sets) { const m = EX_MUSCLES[s.ex]; if (!m) continue; m.p.forEach(k => L[k] = (L[k] || 0) + 1); m.s.forEach(k => L[k] = (L[k] || 0) + 0.5); }
-  const mx = Math.max(1, ...Object.values(L)); return { rel: Object.fromEntries(Object.entries(L).map(([k, v]) => [k, v / mx])), raw: L };
+  const mx = tgt || Math.max(1, ...Object.values(L)); return { rel: Object.fromEntries(Object.entries(L).map(([k, v]) => [k, Math.min(1, v / mx)])), raw: L };
 }
 function weekSets() {
   const m0 = isoDay(monday()), out = [];
@@ -332,13 +334,14 @@ function renderProgress() {
   $('techDisc').innerHTML = DISCIPLINES.map(d => { const hs = hist.filter(h => EX(h.ex)?.disc.includes(d.id)); const a = hs.length ? Math.round(hs.reduce((s, h) => s + h.avg, 0) / hs.length) : null;
     return `<div class="dbar"><span>${esc(d.name)}</span><span class="tr"><i style="width:${a ?? 0}%;background:${d.color};box-shadow:0 0 10px ${d.color}"></i></span><span class="num" style="color:${a != null ? scoreCol(a) : 'var(--dim)'}">${a ?? '–'}</span></div>`; }).join('') + '<p class="note">Sale de las series grabadas con la cámara.</p>';
   // músculos de la semana
-  const wl = muscleLoad(weekSets());
-  $('bodyWeek').innerHTML = bodySVG(wl.rel, MNAME) + (Object.keys(wl.raw).length ? `<div class="chips" style="margin-top:10px">${musclesList(wl.raw)}</div>` : '<p class="note">Entrena esta semana y verás aquí qué músculos has trabajado.</p>')
-    + '<p class="note legend"><i style="background:#22e3ff"></i>poco <i style="background:#ffb020"></i>medio <i style="background:#ff3d7f"></i>mucho</p>';
+  const wl = muscleLoad(weekSets(), 16), sex = store.get('profile', null)?.sex === 'f' ? 'f' : 'm';
+  $('bodyWeek').innerHTML = `<div class="bhead"><span class="note" style="margin:0">Intensidad según las series de la semana</span><div class="seg sexsw" role="group" aria-label="Tipo de cuerpo"><button type="button" data-sex="m" aria-pressed="${sex === 'm'}">Hombre</button><button type="button" data-sex="f" aria-pressed="${sex === 'f'}">Mujer</button></div></div>` + bodyOf(wl.rel) + (Object.keys(wl.raw).length ? `<div class="chips" style="margin-top:10px">${musclesList(wl.raw)}</div>` : '<p class="note">Entrena esta semana y verás aquí qué músculos has trabajado.</p>')
+    + '<p class="ilegend">suave <i></i> muy duro (16+ series)</p>';
   // rangos
   checkAchievements(); const rk = store.get('ranks', { muscles: {}, src: {} });
   $('bwIn').value = store.get('profile', null)?.bw || '';
-  $('rankBody').innerHTML = bodySVG(Object.fromEntries(MUSCLES.map(m => [m.id, rk.muscles[m.id] != null ? 0.4 + rk.muscles[m.id] / 8 : 0])), MNAME, k => rk.muscles[k] != null ? RANK_COL[Math.min(5, Math.floor(rk.muscles[k]))] : '#1a2440');
+  $('rankBody').innerHTML = bodyOf(Object.fromEntries(MUSCLES.map(m => [m.id, rk.muscles[m.id] != null ? 1 : 0])), k => rk.muscles[k] != null ? RANK_COL[Math.min(5, Math.floor(rk.muscles[k]))] : null)
+    + `<div class="rlegend">${RANKS.map((r, i) => `<span><i style="background:${RANK_COL[i]}"></i>${r}</span>`).join('')}</div>`;
   $('ranks').innerHTML = MUSCLES.map(m => ({ m, sc: rk.muscles[m.id] })).sort((a, b) => (b.sc ?? -1) - (a.sc ?? -1)).map(({ m, sc }) => {
     if (sc == null) return `<div class="rk"><span>${esc(m.name)}</span><span class="tr"><i style="width:0"></i></span><span class="note">sin datos</span></div>`;
     const l = Math.min(5, Math.floor(sc)), frac = l === 5 ? 1 : sc - l;
@@ -503,12 +506,12 @@ function finishWorkout() {
   const all = workouts(); all.push(rec); store.set('workouts', all.slice(-300));
   const act = store.get('active', null); if (act && act.id === wo.prog) { act.done++; store.set('active', act); }
   store.del('wo'); if (prs.length) store.set('prCount', store.get('prCount', 0) + prs.length);
-  const days = activeDays(), fresh = checkAchievements(), ml = muscleLoad(sets);
+  const days = activeDays(), fresh = checkAchievements(), ml = muscleLoad(sets, 8);
   $('finWrap').innerHTML = `<span class="eyebrow">Entreno completado</span><h1>${esc(wo.name)}</h1><p class="note">${esc(wo.progName || '')}</p>
     <div class="pkpis"><div><small>Duración</small><span class="num">${Math.round(dur / 60000)}</span><span class="u">min</span></div><div><small>Series</small><span class="num" style="color:var(--lime)">${sets.length}</span><span class="u">hechas</span></div>
     <div><small>Volumen</small><span class="num">${kgf(vol)}</span><span class="u">kg</span></div><div><small>Técnica</small><span class="num" style="color:${tech != null ? scoreCol(tech) : 'var(--dim)'}">${tech ?? '–'}</span><span class="u">${tech != null ? scored.length + ' series grabadas' : 'graba series para medirla'}</span></div></div>
     ${prs.length ? `<h3 style="margin-bottom:6px;color:var(--amb)">${prs.length === 1 ? 'Nuevo récord' : prs.length + ' récords nuevos'}</h3><ul class="prs">${prs.map(p => `<li><span>${esc(EX(p.ex).name)} · ${kgf(p.kg)} kg × ${p.reps}</span><span class="num">+${kgf(Math.round(p.d * 10) / 10)} kg</span></li>`).join('')}</ul>` : ''}
-    <h3 style="margin:6px 0 8px">Músculos trabajados hoy</h3><div class="finbody">${bodySVG(ml.rel, MNAME)}</div><div class="chips" style="justify-content:center;margin-top:8px">${musclesList(ml.raw)}</div>
+    <h3 style="margin:6px 0 8px">Músculos trabajados hoy</h3><div class="finbody">${bodyOf(ml.rel)}</div><div class="chips" style="justify-content:center;margin-top:8px">${musclesList(ml.raw)}</div>
     ${achStrip(fresh)}
     <p style="color:var(--mute)">Racha: <b style="color:var(--amb)">${streakWeeks(days)} ${streakWeeks(days) === 1 ? 'semana' : 'semanas'}</b>. ${act && act.id === wo.prog ? `Llevas ${act.done} entrenos de ${esc(wo.progName)}.` : ''}</p>`;
   $('finish').showModal();
@@ -587,7 +590,7 @@ $('onboard').addEventListener('close', () => {
   if ($('onboard').returnValue !== 'ok') { store.set('obSeen', true); if (view === 'home') renderHome(); return; }
   const f = new FormData($('obForm'));
   const bw = parseFloat(String(f.get('bw') || '').replace(',', '.'));
-  const prof = { goal: f.get('goal'), level: f.get('level'), equip: f.get('equip'), days: +f.get('days') || 3, bw: bw > 25 && bw < 300 ? bw : undefined };
+  const prof = { sex: f.get('sex') === 'f' ? 'f' : 'm', goal: f.get('goal'), level: f.get('level'), equip: f.get('equip'), days: +f.get('days') || 3, bw: bw > 25 && bw < 300 ? bw : undefined };
   store.set('profile', prof); store.set('obSeen', true);
   const rec = recommendPrograms(prof)[0];
   if (rec && !store.get('active', null)) { store.set('active', { id: rec.id, done: 0, start: isoDay() }); go('program', rec.id); } else go('home');
@@ -1206,3 +1209,5 @@ const endDrag = () => { coin.drag = false; }; stg.addEventListener('pointerup', 
 // Inclinación de las medallas siguiendo el dedo o el ratón
 $('medals').addEventListener('pointermove', e => { const m = e.target.closest('.medal:not(.locked)'); if (!m || e.pointerType === 'touch') return; const r = m.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; m.classList.add('tilt'); m.querySelector('.mt').style.transform = `rotateY(${x * 40}deg) rotateX(${-y * 30}deg) scale(1.06)`; });
 $('medals').addEventListener('pointerout', e => { const m = e.target.closest('.medal'); if (m && !m.contains(e.relatedTarget)) { m.classList.remove('tilt'); m.querySelector('.mt').style.transform = ''; } });
+
+$('bodyWeek').addEventListener('click', e => { const b = e.target.closest('[data-sex]'); if (!b) return; const p = store.get('profile', {}) || {}; p.sex = b.dataset.sex; store.set('profile', p); renderProgress(); });
