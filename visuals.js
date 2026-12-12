@@ -29,15 +29,35 @@ const BACK = {
   isquios: ['M104 230Q118 226 120 242Q120 268 114 284Q106 272 104 252Z', 'M122 230Q135 228 137 244Q136 268 128 286Q122 268 122 246Z'],
   gemelos: ['M111 296Q120 292 121 306Q121 326 116 340Q110 330 110 312Z', 'M122 294Q132 294 133 312Q132 332 125 344Q122 326 122 306Z', 'M114 346Q123 348 124 364Q118 368 114 362Z'],
 };
-// Mujer: hombros y cintura más estrechos, cadera más ancha, pecho propio y pelo recogido
-const FEM_PECHO = ['M103 64L128 66Q134 73 136 83Q120 81 103 81Z', 'M104 85Q121 83 135 90Q135 104 121 109Q109 109 104 101Z'];
-const KF = [[0, .92], [50, .92], [60, .86], [110, .88], [150, .8], [178, .96], [206, 1.12], [240, 1.06], [292, .98], [400, .95]];
-const kAt = y => { for (let i = 1; i < KF.length; i++) if (y <= KF[i][0]) { const [y0, k0] = KF[i - 1], [y1, k1] = KF[i]; return k0 + (k1 - k0) * (y - y0) / (y1 - y0); } return KF.at(-1)[1]; };
-const warp = d => { let i = 0; const n = []; d.replace(/-?\d+(\.\d+)?/g, m => { n.push(+m); return m; });
-  const out = []; for (let j = 0; j + 1 < n.length; j += 2) { const x = n[j], y = n[j + 1], k = x >= 139 && y > 90 && y < 240 ? 0.88 : kAt(y); out.push((100 + (x - 100) * k).toFixed(1), y); }
-  return d.replace(/-?\d+(\.\d+)?/g, () => out[i++]); };
-const HAIR_F = 'M85 30Q84 8 100 7Q116 8 115 30Q114 40 112 45Q112 24 100 19Q88 24 88 45Q86 40 85 30Z';
-const HAIR_B = 'M85 28Q85 7 100 6Q115 7 115 28Q114 42 107 46L93 46Q86 42 85 28ZM97 44Q91 60 95 78Q100 84 105 78Q109 60 103 44Z';
+// Mujer: silueta y músculos propios (cintura estrecha, cadera y glúteo anchos, piernas llenas)
+const FSIL = 'M100 10Q113 10 114 28Q113 41 108 47L108 54Q118 57 128 59Q143 62 147 76Q150 90 148 102Q152 116 154 132Q157 144 160 154Q166 170 167 186Q166 196 164 204Q170 212 169 224Q166 236 159 234Q154 228 155 214Q152 204 152 196Q149 180 146 166Q144 154 143 144Q140 128 139 116Q138 108 136 104Q132 112 131 124Q128 144 126 158Q129 176 137 190Q146 206 146 226Q144 254 134 280Q131 290 132 300Q136 318 130 340Q125 360 116 374Q120 382 120 388Q112 392 105 389Q104 380 106 372Q104 350 104 330Q103 312 104 300Q103 290 103 282Q101 260 101 240Q100 222 100 206';
+const FDELT = 'M129 61Q143 62 147 77Q150 90 147 101Q141 95 137 88Q132 79 128 68Z';
+const FFORE = ['M151 147Q160 152 163 168Q164 186 161 199Q155 192 153 178Q150 160 151 147Z', 'M145 150Q149 157 150 171Q151 186 154 197Q148 189 146 174Q144 160 145 150Z'];
+const FFRONT = {
+  trapecio: ['M109 55Q118 58 127 60Q118 63 111 63Z'],
+  hombros: [FDELT],
+  pecho: ['M103 64L127 66Q133 73 135 82Q120 80 103 80Z', 'M104 84Q120 82 134 89Q135 103 121 108Q109 108 104 100Z'],
+  biceps: ['M139 96Q149 99 152 112Q153 127 150 140Q143 136 140 122Q138 108 139 96Z'],
+  antebrazo: FFORE,
+  abdomen: ['M102 110L112 110Q114 110 114 112L114 121Q114 123 112 123L102 123Z', 'M102 126L112 126Q114 126 114 128L114 137Q114 139 112 139L102 139Z', 'M102 142L112 142Q114 142 114 144L114 153Q114 155 112 155L102 155Z',
+    'M102 158L114 158Q116 160 115 166L112 182Q108 192 102 198Z', 'M118 108Q127 116 126 136Q124 154 121 174Q118 164 118 148Q117 128 118 108Z'],
+  cuadriceps: ['M127 200Q143 210 143 236Q141 262 131 282Q125 266 124 242Q123 218 127 200Z', 'M110 204Q123 200 124 220Q125 250 120 276Q113 262 111 242Z', 'M105 254Q115 258 117 276Q114 288 106 284Q102 270 105 254Z'],
+  aductores: ['M101 210L108 208Q109 232 105 252Q101 240 101 226Z'],
+  gemelos: ['M117 300Q130 304 130 322Q129 344 122 362Q117 348 116 326Z', 'M107 304Q112 310 111 336Q107 326 107 304Z'],
+};
+const FBACK = {
+  trapecio: ['M100 46L109 52Q118 57 128 61Q119 69 112 80L100 112Z'],
+  hombros: [FDELT],
+  espalda: ['M113 84Q123 73 133 75Q133 86 124 91Q117 91 113 84Z', 'M102 116L113 94Q122 98 133 94L135 104Q131 128 108 152Q103 136 102 116Z'],
+  triceps: ['M139 96Q149 99 152 114Q152 129 149 140Q142 130 139 116Z'],
+  antebrazo: FFORE,
+  lumbar: ['M101 156Q111 156 122 146Q125 164 121 180L101 182Z'],
+  gluteo: ['M101 186Q122 178 136 192Q146 210 138 228Q122 240 101 234Z', 'M124 182Q134 183 138 194Q132 189 126 187Z'],
+  isquios: ['M104 240Q118 236 121 252Q121 272 115 286Q107 274 104 258Z', 'M123 240Q137 236 141 252Q139 272 130 288Q124 272 123 254Z'],
+  gemelos: ['M110 296Q120 292 121 306Q121 326 116 340Q109 330 109 312Z', 'M122 294Q132 296 132 314Q131 332 124 344Q122 326 122 306Z', 'M113 346Q122 348 122 364Q117 368 113 362Z'],
+};
+const HAIR_F = 'M85 30Q84 8 100 7Q116 8 115 30Q114 40 112 45Q112 24 100 19Q88 24 88 45Q86 40 85 30ZM110 11Q123 6 125 18Q126 32 120 46Q119 31 114 21Z';
+const HAIR_B = 'M86 28Q86 8 100 7Q114 8 114 28Q113 41 107 45L93 45Q87 41 86 28ZM97 14Q90 30 93 52Q97 64 103 58Q107 44 104 22Z';
 
 // Intensidad: de verde apagado a lima eléctrico
 const lerp = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
@@ -53,9 +73,9 @@ const mirror = d => `<g transform="translate(200 0) scale(-1 1)">${d}</g>`;
 
 // levels: { músculo: 0..1 }; names: nombres visibles; colorOf: color fijo por músculo (rangos); sex: 'm' | 'f'
 export function bodySVG(levels, names = {}, colorOf = null, sex = 'm') {
-  const fem = sex === 'f', W = d => fem ? warp(d) : d, sil = W(SIL);
+  const fem = sex === 'f', W = d => d, sil = fem ? FSIL : SIL;
   const view = (base, label, back) => {
-    const id = 'bd' + (++uid), map = fem && !back ? { ...base, pecho: FEM_PECHO } : base;
+    const id = 'bd' + (++uid), map = base;
     const parts = Object.entries(map).map(([k, ds]) => {
       const f = Math.min(1, levels[k] || 0), on = f > 0 && (!colorOf || colorOf(k));
       const col = on ? (colorOf ? colorOf(k) : heat(f)) : null, dd = ds.map(W);
@@ -86,7 +106,7 @@ export function bodySVG(levels, names = {}, colorOf = null, sex = 'm') {
       ${callouts}
       <text x="100" y="398" text-anchor="middle" class="vl">${label.toUpperCase()}</text></svg>`;
   };
-  return `<div class="body3d"><div class="bodyrot">${view(FRONT, 'frente', false)}${view(BACK, 'espalda', true)}</div></div>`;
+  return `<div class="body3d"><div class="bodyrot">${view(fem ? FFRONT : FRONT, 'frente', false)}${view(fem ? FBACK : BACK, 'espalda', true)}</div></div>`;
 }
 
 // ---------- Medallas ----------
