@@ -555,6 +555,47 @@ dialog.sm{width:min(720px,96vw)}
 @media(max-width:520px){.srow{grid-template-columns:24px minmax(0,1fr) 60px 50px 42px 42px;gap:5px;padding:4px 2px}.srow .pv{font-size:12px}
   .restbar{grid-template-columns:auto minmax(0,1fr)}.restbar .bs{grid-column:1/-1}.restbar .bs .btn{flex:1;justify-content:center}}
 .restbar.guide .bs #restMinus,.restbar.guide .bs #restPlus{display:none}
+
+/* AMRAP */
+.btype{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0 4px}
+.btype .seg{display:inline-flex;background:var(--s2,#141b2b);border:1px solid var(--line);border-radius:12px;padding:3px}
+.btype .seg button{background:none;border:0;color:var(--mute);font:600 14px/1 inherit;padding:9px 16px;border-radius:9px;cursor:pointer}
+.btype .seg button[aria-pressed=true]{background:var(--cy);color:#0a0f1a}
+.btype label{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:14px}
+.btype select{background:var(--s2,#141b2b);color:var(--ink,#fff);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit}
+.amn{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:8px;background:rgba(198,255,61,.12);color:var(--cy);font:700 14px/1 'Barlow Condensed',sans-serif}
+.bitem .amn{min-width:22px;height:22px;font-size:13px;margin-right:4px;vertical-align:1px}
+.amclock{position:relative;border:1px solid var(--line);border-radius:20px;padding:18px 18px 14px;margin:6px 0 14px;background:radial-gradient(120% 90% at 50% 0%,rgba(198,255,61,.10),transparent 60%),var(--s1,#0f1524);text-align:center}
+.amclock>small{color:var(--mute);letter-spacing:.12em;text-transform:uppercase;font-size:12px}
+.amclock #amT{display:block;font-size:84px;line-height:.95;color:var(--cy);margin:4px 0 10px;font-variant-numeric:tabular-nums}
+.amclock[data-pre] #amT{color:var(--amb,#ffb020)}
+.amclock.late #amT{color:#ff3d7f;animation:ampulse 1s ease-in-out infinite}
+.amclock.idle #amT{color:var(--ink,#fff);opacity:.9}
+@keyframes ampulse{50%{opacity:.55}}
+.amtr{height:6px;border-radius:6px;background:rgba(255,255,255,.07);overflow:hidden}
+.amtr i{display:block;height:100%;background:linear-gradient(90deg,var(--cy),#ffb020,#ff3d7f);border-radius:6px;transition:width .25s linear}
+.amsc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.amsc small{display:block;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.amsc .num{font-size:34px;line-height:1}
+.amsc div:first-child .num{color:var(--cy)}
+.amgo{width:100%;margin-bottom:8px}
+.amnow .exh{margin-top:6px}
+.amnow .amreps{font-size:44px;line-height:1;display:flex;flex-direction:column;align-items:flex-end}
+.amnow .amreps small{font-size:12px;color:var(--mute);font-family:inherit}
+.amnow .exf .btn.big{flex:1}
+.amlist{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.amrow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:8px 10px;background:var(--s1,#0f1524)}
+.amrow>div{flex:1;min-width:0}.amrow b{display:block;font-size:15px}.amrow span{color:var(--mute);font-size:13px}
+.amrow svg{width:40px;height:40px;flex:none}
+.amrow.on{border-color:var(--cy);box-shadow:0 0 0 1px var(--cy) inset}
+.amrow.ok{opacity:.55}
+.amkg input{width:64px;background:var(--s2,#141b2b);border:1px solid var(--line);border-radius:10px;color:var(--ink,#fff);padding:8px;font:inherit;text-align:center}
+.mnew.am span{color:#ffb020}
+.amtag{font-style:normal;color:#ffb020;font-weight:700}
+.amres{border:1px solid rgba(198,255,61,.35);border-radius:16px;padding:12px 16px;margin:10px 0;text-align:center;background:rgba(198,255,61,.06)}
+.amres small{display:block;color:var(--mute);text-transform:uppercase;letter-spacing:.1em;font-size:11px}
+.amres .num{font-size:56px;color:var(--cy);line-height:1}.amres .u{color:var(--mute);margin-left:6px}
+.amres em{display:block;font-style:normal;color:#ffb020;font-size:13px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -603,7 +644,8 @@ dialog.sm{width:min(720px,96vw)}
   <!-- Crear entreno -->
   <section id="v-builder" data-view hidden>
     <div class="crumb"><button class="btn ghost" data-go="programs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>Programas</button></div>
-    <span class="eyebrow">Crear entreno</span>
+    <span class="eyebrow" id="bEyebrow">Crear entreno</span>
+    <div class="btype"><div class="seg sm" id="bType" role="group" aria-label="Formato"></div><label id="bMinW" hidden>Duración <select id="bMin"></select></label></div>
     <input id="bName" class="bname" placeholder="Nombre del entreno" aria-label="Nombre del entreno" maxlength="40">
     <p class="note" id="bMeta"></p>
     <div id="bList"></div>

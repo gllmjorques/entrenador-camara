@@ -160,7 +160,7 @@ function musclesList(raw) {
 function profileDisc() { return store.get('profile', null)?.goal; }
 function recommendPrograms(prof) {
   if (!prof) return [];
-  const eqOk = p => prof.equip === 'gym' || (prof.equip === 'mancuernas' ? p.equip.every(e => ['mancuernas', 'peso corporal'].includes(e)) : p.equip.every(e => ['peso corporal', 'barra de dominadas'].includes(e)));
+  const eqOk = p => prof.equip === 'gym' || (prof.equip === 'mancuernas' ? p.equip.every(e => ['mancuernas', 'kettlebell', 'peso corporal'].includes(e)) : p.equip.every(e => ['peso corporal', 'barra de dominadas'].includes(e)));
   return PROGRAMS.map(p => ({ p, s: (p.disc === prof.goal ? 4 : 0) + (p.level === prof.level ? 2 : LEVELS.indexOf(p.level) < LEVELS.indexOf(prof.level) ? 1 : -2) + (eqOk(p) ? 2 : -3) - Math.abs(p.days - prof.days) * 0.4 }))
     .sort((a, b) => b.s - a.s).filter(x => x.s > 2).map(x => x.p);
 }
@@ -206,8 +206,8 @@ function renderHome() {
       ${recs.length ? `<ul class="exl" style="margin-top:16px">${recs.map(p => `<li data-prog="${p.id}" style="cursor:pointer">${figSVG(DISC(p.disc).fig, DISC(p.disc).color)}<div><b>${esc(p.name)}</b><br><span>${esc(p.level)} · ${p.days} días/sem · ${progWeeks(p)} semanas</span></div><span class="num" style="color:${DISC(p.disc).color}">›</span></li>`).join('')}</ul>` : ''}
       <div class="cta" style="margin-top:18px">${prof ? '<button class="btn pri big" data-go="programs">Ver todos los programas</button>' : '<button class="btn pri big" id="openOb">Configurar en 30 s</button><button class="btn" data-go="programs">Ver programas</button>'}</div></div>`;
   }
-  $('todayBox').innerHTML = html + `<div class="quickstart"><button class="btn" id="hCustom">+ Crear entreno</button>${customs().slice(0, 2).map(c => `<button class="btn ghost" data-cstart="${c.id}">${ICON.play}${esc(c.name)}</button>`).join('')}</div>`;
-  $('hCustom').onclick = () => openBuilder();
+  $('todayBox').innerHTML = html + `<div class="quickstart"><button class="btn" id="hCustom">+ Crear entreno</button><button class="btn" id="hAmrap">⏱ AMRAP</button>${customs().slice(0, 2).map(c => `<button class="btn ghost" data-cstart="${c.id}">${ICON.play}${esc(c.name)}</button>`).join('')}</div>`;
+  $('hCustom').onclick = () => openBuilder(); $('hAmrap').onclick = () => openBuilder(null, 'amrap');
   $('todayBox').querySelectorAll('[data-cstart]').forEach(b => b.onclick = () => startCustom(customs().find(c => c.id === b.dataset.cstart)));
   $('resumeWo')?.addEventListener('click', () => go('workout'));
   $('startToday')?.addEventListener('click', () => startWorkout(prog, progPosition(prog, act.done)));
@@ -248,9 +248,9 @@ function renderPrograms() {
   $('pRec').innerHTML = pFilter === 'all' && recs.length ? `<div class="shead" style="margin-top:8px"><h2>Para ti</h2></div><div class="pgrid">${recs.map(p => progCard(p, 'Recomendado')).join('')}</div><div class="shead"><h2>Todos los programas</h2></div>` : '';
   $('pGrid').innerHTML = list.map(p => progCard(p)).join('');
   const cs = customs();
-  $('pMine').innerHTML = `<div class="shead" style="margin-top:8px"><h2>Mis entrenos</h2></div><div class="mine">${cs.map(c => `<div class="mcard"><button class="mmain" data-edit="${c.id}"><b>${esc(c.name)}</b><span>${c.items.length} ejercicios · ${c.items.reduce((a, it) => a + (+it.sets || 0), 0)} series · ${c.items.slice(0, 3).map(it => esc(EX(it.ex)?.name || '')).join(', ')}${c.items.length > 3 ? '…' : ''}</span></button><button class="btn pri" data-start="${c.id}">${ICON.play}Empezar</button></div>`).join('')}
-    <button class="mnew" id="newCustom"><span>+</span><b>Crear entreno</b><small>Elige tus ejercicios, series y descansos</small></button></div>`;
-  $('newCustom').onclick = () => openBuilder();
+  $('pMine').innerHTML = `<div class="shead" style="margin-top:8px"><h2>Mis entrenos</h2></div><div class="mine">${cs.map(c => `<div class="mcard"><button class="mmain" data-edit="${c.id}"><b>${esc(c.name)}</b><span>${c.type === 'amrap' ? `<em class="amtag">AMRAP ${c.min}′</em> ${c.items.length} ejercicios por ronda · ` : `${c.items.length} ejercicios · ${c.items.reduce((a, it) => a + (+it.sets || 0), 0)} series · `}${c.items.slice(0, 3).map(it => esc(EX(it.ex)?.name || '')).join(', ')}${c.items.length > 3 ? '…' : ''}</span></button><button class="btn pri" data-start="${c.id}">${ICON.play}Empezar</button></div>`).join('')}
+    <button class="mnew" id="newCustom"><span>+</span><b>Crear entreno</b><small>Elige tus ejercicios, series y descansos</small></button><button class="mnew am" id="newAmrap"><span>⏱</span><b>Crear AMRAP</b><small>Circuito contra el reloj: tantas rondas como puedas</small></button></div>`;
+  $('newCustom').onclick = () => openBuilder(); $('newAmrap').onclick = () => openBuilder(null, 'amrap');
   $('pMine').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openBuilder(b.dataset.edit));
   $('pMine').querySelectorAll('[data-start]').forEach(b => b.onclick = () => startCustom(customs().find(c => c.id === b.dataset.start)));
   document.querySelectorAll('#v-programs [data-prog]').forEach(b => b.onclick = () => go('program', b.dataset.prog));
@@ -277,7 +277,7 @@ function renderProgram(id) {
 
 /* ---------- Ejercicios ---------- */
 let filter = 'all', eqF = 'all', query = '';
-const EQ = [['all', 'Todo el material'], ['barra', 'Barra'], ['mancuernas', 'Mancuernas'], ['maq', 'Máquinas y poleas'], ['pc', 'Peso corporal']];
+const EQ = [['all', 'Todo el material'], ['barra', 'Barra'], ['mancuernas', 'Mancuernas'], ['kettlebell', 'Kettlebell'], ['maq', 'Máquinas y poleas'], ['pc', 'Peso corporal']];
 const eqMatch = (e, f) => f === 'all' || (f === 'maq' ? ['máquina', 'polea'].includes(e.equip) : f === 'pc' ? ['peso corporal', 'barra de dominadas', 'barra baja', 'paralelas'].includes(e.equip) : e.equip === f);
 const fold = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function renderLibrary() {
@@ -387,6 +387,7 @@ function startWorkout(prog, pos) {
   startSession({ prog: prog.id, progName: prog.name, disc: prog.disc, name: pos.session.name, phase: pos.phase.name, week: pos.week }, pos.session.items);
 }
 function startCustom(tpl) {
+  if (tpl.type === 'amrap') return startAmrap(tpl);
   startSession({ prog: null, custom: tpl.id, progName: 'Mi entreno', disc: EX(tpl.items[0]?.ex)?.disc[0] || 'hipertrofia', name: tpl.name }, tpl.items);
 }
 const itemDone = it => it.sets.every(s => s.done);
@@ -405,6 +406,7 @@ function setRows(it, e, hold) {
 }
 function renderWorkout() {
   const wo = store.get('wo', null); if (!wo) return go('home');
+  $('woStats').hidden = wo.type === 'amrap'; if (wo.type === 'amrap') return renderAmrap(wo);
   if (wo.cur == null || !wo.items[wo.cur]) wo.cur = Math.max(0, nextPending(wo));
   $('woProg').textContent = `${wo.progName || 'Entreno libre'}${wo.week ? ' · semana ' + wo.week : ''}${wo.phase ? ' · ' + wo.phase : ''}`;
   $('woName').textContent = wo.name;
@@ -520,12 +522,13 @@ function finishWorkout() {
   const prs = []; const seen = new Set();
   sets.filter(s => s.kg && s.reps).sort((a, b) => e1rm(b.kg, b.reps) - e1rm(a.kg, a.reps)).forEach(s => { if (seen.has(s.ex)) return; seen.add(s.ex); const v = e1rm(s.kg, s.reps); if (prevBest[s.ex] != null && v > prevBest[s.ex] + 0.01) prs.push({ ex: s.ex, kg: s.kg, reps: s.reps, v, d: v - prevBest[s.ex] }); });
   closeRest(); const tm = woTimes(store.get('wo', wo));
-  const rec = { ts: Date.now(), d: isoDay(), prog: wo.prog, progName: wo.progName, disc: wo.disc, name: wo.name, dur, restMs: tm.rest, activeMs: tm.active, sets, nSets: sets.length, vol: Math.round(vol), tech };
+  const rec = { ts: Date.now(), d: isoDay(), prog: wo.prog, progName: wo.progName, disc: wo.disc, name: wo.name, dur, restMs: tm.rest, activeMs: tm.active, sets, nSets: sets.length, vol: Math.round(vol), tech, ...(wo.type === 'amrap' ? { amrap: amrapScore(wo) } : {}) };
   const all = workouts(); all.push(rec); store.set('workouts', all.slice(-300));
   const act = store.get('active', null); if (act && act.id === wo.prog) { act.done++; store.set('active', act); }
   store.del('wo'); if (prs.length) store.set('prCount', store.get('prCount', 0) + prs.length);
   const days = activeDays(), fresh = checkAchievements(), ml = muscleLoad(sets, 8);
   $('finWrap').innerHTML = `<span class="eyebrow">Entreno completado</span><h1>${esc(wo.name)}</h1><p class="note">${esc(wo.progName || '')}</p>
+    ${rec.amrap ? `<div class="amres"><small>Resultado AMRAP ${rec.amrap.min} min</small><span class="num">${rec.amrap.rounds}</span><span class="u">${rec.amrap.rounds === 1 ? 'ronda' : 'rondas'}${rec.amrap.extra ? ` + ${rec.amrap.extra} reps` : ''}</span>${rec.amrap.best != null ? `<em>${rec.amrap.best < rec.amrap.rounds * 1000 + rec.amrap.extra ? 'Mejor marca en este AMRAP' : `Tu mejor: ${Math.floor(rec.amrap.best / 1000)} rondas + ${rec.amrap.best % 1000}`}</em>` : ''}</div>` : ''}
     <div class="pkpis"><div><small>Duración</small><span class="num">${Math.round(dur / 60000)}</span><span class="u">min</span></div><div><small>Series</small><span class="num" style="color:var(--lime)">${sets.length}</span><span class="u">hechas</span></div>
     <div><small>Volumen</small><span class="num">${kgf(vol)}</span><span class="u">kg</span></div><div><small>Técnica</small><span class="num" style="color:${tech != null ? scoreCol(tech) : 'var(--dim)'}">${tech ?? '–'}</span><span class="u">${tech != null ? scored.length + ' series grabadas' : 'graba series para medirla'}</span></div></div>
     ${prs.length ? `<h3 style="margin-bottom:6px;color:var(--amb)">${prs.length === 1 ? 'Nuevo récord' : prs.length + ' récords nuevos'}</h3><ul class="prs">${prs.map(p => `<li><span>${esc(EX(p.ex).name)} · ${kgf(p.kg)} kg × ${p.reps}</span><span class="num">+${kgf(Math.round(p.d * 10) / 10)} kg</span></li>`).join('')}</ul>` : ''}
@@ -559,20 +562,30 @@ const defaultItem = id => { const e = EX(id); return { ex: id, sets: 3, reps: e.
 $('pkAdd').onclick = () => {
   const ids = [...pickSel]; $('picker').close(); if (!ids.length) return;
   if (pickMode === 'wo') { const wo = woMutate(w => { ids.forEach(id => w.items.push(buildItem(defaultItem(id)))); }); renderWorkout(); }
-  else { draft.items.push(...ids.map(defaultItem)); renderBuilder(); }
+  else { draft.items.push(...ids.map(id => { const d = defaultItem(id); if (draft.type === 'amrap' && !/s$/.test(d.reps)) d.reps = EX(id).loaded ? '10' : '8'; return d; })); renderBuilder(); }
 };
 
 /* ---------- Crear tu propio entreno ---------- */
 let draft = null;
 const customs = () => store.get('custom', []);
-function openBuilder(id) {
+function openBuilder(id, type) {
   const t = id && customs().find(c => c.id === id);
-  draft = t ? JSON.parse(JSON.stringify(t)) : { id: 'c' + Date.now().toString(36), name: '', items: [] };
+  draft = t ? JSON.parse(JSON.stringify(t)) : { id: 'c' + Date.now().toString(36), name: '', items: [], ...(type === 'amrap' ? { type: 'amrap', min: 12 } : {}) };
   go('builder');
 }
 function renderBuilder() {
   if (!draft) draft = { id: 'c' + Date.now().toString(36), name: '', items: [] };
-  $('bName').value = draft.name;
+  $('bName').value = draft.name; const am = draft.type === 'amrap';
+  $('bType').innerHTML = `<button type="button" data-type="series" aria-pressed="${!am}">Series</button><button type="button" data-type="amrap" aria-pressed="${am}">AMRAP</button>`;
+  $('bMinW').hidden = !am; $('bMin').innerHTML = AMRAP_MIN.map(v => `<option value="${v}" ${+draft.min === v ? 'selected' : ''}>${v} min</option>`).join('');
+  $('bEyebrow').textContent = am ? 'Crear AMRAP' : 'Crear entreno';
+  if (am) { $('bMeta').textContent = draft.items.length ? `${draft.min} minutos · ${draft.items.length} ${draft.items.length === 1 ? 'ejercicio' : 'ejercicios'} por ronda. Tantas rondas como puedas.` : 'Elige los ejercicios del circuito y las reps de cada uno.';
+    $('bList').innerHTML = draft.items.length ? draft.items.map((it, i) => { const e = EX(it.ex), hold = e.mode === 'hold';
+      return `<div class="bitem" data-i="${i}">${exFig(e, DISC(e.disc[0]).color)}<div class="bmain"><b><span class="amn">${i + 1}</span> ${esc(e.name)}</b>
+        <div class="bfields"><label>${hold ? 'Segundos' : 'Reps por ronda'}<input data-f="reps" inputmode="numeric" value="${esc(String(it.reps).replace(/s$/, ''))}"></label></div></div>
+        <div class="bact"><button class="hbtn sm" data-mv="-1" aria-label="Subir" ${i === 0 ? 'disabled' : ''}>↑</button><button class="hbtn sm" data-mv="1" aria-label="Bajar" ${i === draft.items.length - 1 ? 'disabled' : ''}>↓</button><button class="hbtn sm" data-rm aria-label="Quitar">✕</button></div></div>`; }).join('')
+      : '<div class="emptyc">Tu AMRAP está vacío. Pulsa «Añadir ejercicios» y elige los que quieras.</div>';
+    $('bSave').disabled = $('bStart').disabled = !draft.items.length; $('bDelete').hidden = !customs().some(c => c.id === draft.id); return; }
   const nSets = draft.items.reduce((a, it) => a + (+it.sets || 0), 0);
   $('bMeta').textContent = draft.items.length ? `${draft.items.length} ${draft.items.length === 1 ? 'ejercicio' : 'ejercicios'} · ${nSets} series · unos ${sessionMinutes({ items: draft.items.map(it => ({ sets: +it.sets || 0, rest: +it.rest || 60 })) })} min` : 'Añade ejercicios para empezar';
   $('bList').innerHTML = draft.items.length ? draft.items.map((it, i) => { const e = EX(it.ex), hold = e.mode === 'hold';
@@ -587,7 +600,8 @@ function renderBuilder() {
 $('bName').addEventListener('input', e => { draft.name = e.target.value; });
 $('bList').addEventListener('change', e => {
   const f = e.target.closest('[data-f]'); if (!f) return; const i = +f.closest('.bitem').dataset.i, it = draft.items[i], e2 = EX(it.ex);
-  if (f.dataset.f === 'reps') it.reps = e2.mode === 'hold' ? (parseInt(f.value) || e2.target) + 's' : f.value.replace(/[^\d-]/g, '') || '8';
+  if (f.dataset.f === 'reps' && draft.type === 'amrap' && e2.mode !== 'hold') it.reps = String(Math.max(1, parseInt(f.value) || 10));
+  else if (f.dataset.f === 'reps') it.reps = e2.mode === 'hold' ? (parseInt(f.value) || e2.target) + 's' : f.value.replace(/[^\d-]/g, '') || '8';
   else if (f.dataset.f === 'repRest' || f.dataset.f === 'rest') it[f.dataset.f] = Math.max(0, parseInt(f.value) || 0);
   else it[f.dataset.f] = Math.max(1, parseInt(f.value) || 1);
   renderBuilder();
@@ -598,7 +612,9 @@ $('bList').addEventListener('click', e => {
   renderBuilder();
 });
 $('bAdd').onclick = () => openPicker('builder');
-function saveDraft() { if (!draft.name.trim()) draft.name = 'Mi entreno ' + (customs().length + 1); const all = customs().filter(c => c.id !== draft.id); all.unshift(draft); store.set('custom', all); }
+$('bType').addEventListener('click', e => { const b = e.target.closest('[data-type]'); if (!b) return; if (b.dataset.type === 'amrap') { draft.type = 'amrap'; draft.min = draft.min || 12; draft.items.forEach(it => { if (!/s$/.test(it.reps)) it.reps = String(repRange(it.reps)[1] || 10); }); } else delete draft.type; renderBuilder(); });
+$('bMin').addEventListener('change', e => { draft.min = +e.target.value; renderBuilder(); });
+function saveDraft() { if (!draft.name.trim()) draft.name = draft.type === 'amrap' ? `AMRAP ${draft.min} min` : 'Mi entreno ' + (customs().length + 1); const all = customs().filter(c => c.id !== draft.id); all.unshift(draft); store.set('custom', all); }
 $('bSave').onclick = () => { saveDraft(); go('programs'); };
 $('bStart').onclick = () => { saveDraft(); startCustom(draft); };
 $('bDelete').onclick = () => { if (!$('bDelete').dataset.sure) { $('bDelete').dataset.sure = 1; $('bDelete').textContent = 'Pulsa otra vez para borrar'; setTimeout(() => { delete $('bDelete').dataset.sure; $('bDelete').textContent = 'Borrar'; }, 3000); return; } store.set('custom', customs().filter(c => c.id !== draft.id)); go('programs'); };
@@ -1002,7 +1018,8 @@ function onRep(rep) {
     if (bl && bl.range && bl.range !== 'full') { S.blk.part++; $('hudReps').textContent = S.blk.part; showCue(`Media rep ${S.blk.part}/${bl.reps}`, true, 900); speak(String(S.blk.part)); blockProgress(); return; }
     showCue('Rep incompleta, no cuenta: haz el recorrido entero', false); speak('Recorrido incompleto'); return; }
   S.reps.push(rep); const n = S.reps.length, ex = S.ex, unit = ex.mode === 'hold' ? 'intento' : 'rep';
-  if (bl) blockProgress(); else { const rr = S.ctx ? +(store.get('wo', null)?.items[S.ctx.i]?.repRest || 0) : +(S.repRest || 0); if (rr > 0 && ex.mode !== 'hold') startRepPause(rr); }
+  if (S.ctx?.amrap && ex.mode !== 'hold' && n >= S.ctx.target) { showCue(`¡${n} reps! Siguiente ejercicio`, true, 900); speak('Siguiente'); setTimeout(() => { if (!S.running) return; endSet(); if (S.result) { $('report').close(); $('nextSet').click(); } }, 600); }
+  else if (bl) blockProgress(); else { const rr = S.ctx ? +(store.get('wo', null)?.items[S.ctx.i]?.repRest || 0) : +(S.repRest || 0); if (rr > 0 && ex.mode !== 'hold') startRepPause(rr); }
   $('hudReps').textContent = n; $('hudScore').textContent = rep.score; $('hudScore').style.color = scoreCol(rep.score);
   $('lastScore').textContent = rep.score; $('lastScore').style.color = scoreCol(rep.score);
   $('exMeta').textContent = `vista ${ex.view} · ${unit} ${n}`;
@@ -1152,11 +1169,12 @@ function endSet() {
 }
 function setReportActions() {
   S.result = null;
-  $('nextSet').textContent = S.ctx ? `Guardar en la serie ${S.ctx.j + 1}` : 'Siguiente serie';
+  $('nextSet').textContent = S.ctx?.amrap ? 'Guardar y seguir' : S.ctx ? `Guardar en la serie ${S.ctx.j + 1}` : 'Siguiente serie';
   $('closeRep').textContent = S.ctx ? 'Repetir la serie' : 'Volver';
 }
 $('nextSet').onclick = () => {
   $('report').close();
+  if (S.ctx?.amrap && S.result) { const r = S.result; amrapDone(S.ctx.i, r.reps, r.score, r.kg); stopMedia(); go('workout'); return; }
   if (S.ctx && S.result) {
     const { i, j } = S.ctx, r = S.result; let woRef;
     woMutate(wo => { const it = wo.items[i]; if (!it) return; const s = it.sets[j]; if (r.kg != null) s.kg = r.kg; s.reps = r.reps; s.score = r.score; s.done = true;
@@ -1346,3 +1364,68 @@ function guideNext() {
   const secs = b.every ? Math.max(0, Math.round(b.every - (Date.now() - g.t0) / 1000)) : (b.rest || 0);
   if (secs > 0) { g.phase = 'rest'; g.end = Date.now() + secs * 1000; guideShow(); } else { g.k++; guideShow(); }
 }
+
+/* ---------- AMRAP: tantas rondas como puedas en X minutos ---------- */
+const AMRAP_MIN = [5, 6, 8, 10, 12, 15, 18, 20, 25, 30];
+function startAmrap(tpl) {
+  const wo = { type: 'amrap', min: +tpl.min || 12, amrapStart: null, rounds: 0, pos: 0, prog: null, custom: tpl.id, progName: `AMRAP ${+tpl.min || 12} min`, disc: EX(tpl.items[0]?.ex)?.disc[0] || 'hipertrofia', name: tpl.name, start: Date.now(), cur: 0,
+    items: tpl.items.map(it => ({ ex: it.ex, reps: String(it.reps), rest: 0, kg: null, sets: [] })) };
+  store.set('wo', wo); stopRest(); go('workout');
+}
+const amLeft = w => w.amrapStart ? w.min * 60000 - (Date.now() - w.amrapStart) : w.min * 60000;
+const amTarget = it => parseInt(it.reps) || 10;
+function amrapScore(w) {
+  const extra = w.items.slice(0, w.pos).reduce((a, it) => a + amTarget(it), 0);
+  const prev = workouts().filter(x => x.amrap && x.name === w.name && x.amrap.min === w.min).map(x => x.amrap.rounds * 1000 + x.amrap.extra);
+  return { min: w.min, rounds: w.rounds, extra, best: prev.length ? Math.max(...prev) : null };
+}
+function amrapDone(i, reps, score, kg) {
+  let newRound = false;
+  const w = woMutate(w => { const it = w.items[i]; if (!it) return; it.sets.push({ kg: kg ?? it.kg ?? null, reps: reps ?? amTarget(it), score: score ?? null, done: true, round: w.rounds + 1, prev: null, target: amTarget(it) });
+    if (i === w.pos) { w.pos++; if (w.pos >= w.items.length) { w.pos = 0; w.rounds++; newRound = true; } } });
+  try { navigator.vibrate?.(newRound ? [120, 60, 120, 60, 200] : 60); } catch { }
+  if (newRound) speakWo(`Ronda ${w.rounds}`); else if (w) speakWo(EX(w.items[w.pos].ex).name);
+  if (view === 'workout') renderWorkout();
+}
+function speakWo(t) { if (!S.voice || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'es-ES'; u.rate = 1.05; speechSynthesis.speak(u); } catch { } }
+function renderAmrap(w) {
+  const dc = DISC(w.disc)?.color || COL.cy, started = !!w.amrapStart, left = amLeft(w), it = w.items[w.pos], e = EX(it.ex), hold = e.mode === 'hold';
+  $('woProg').textContent = w.progName; $('woName').textContent = w.name;
+  const circuit = w.items.map((x, k) => { const ex = EX(x.ex), h = ex.mode === 'hold';
+    return `<div class="amrow ${started && k === w.pos ? 'on' : ''} ${started && k < w.pos ? 'ok' : ''}" data-i="${k}"><span class="amn">${k + 1}</span>${exFig(ex, dc)}<div><b>${esc(ex.name)}</b><span>${amTarget(x)} ${h ? 's' : 'reps'}</span></div>${ex.loaded ? `<label class="amkg"><input inputmode="decimal" data-amkg="${k}" value="${x.kg ?? ''}" placeholder="kg" aria-label="Kilos ${esc(ex.name)}"></label>` : ''}</div>`; }).join('');
+  let html = `<div class="amclock ${started ? '' : 'idle'}" style="--dc:${dc}"><small>${started ? (left > 0 ? 'Tiempo restante' : '¡Tiempo!') : `AMRAP · ${w.min} minutos`}</small><span class="num" id="amT">${mmss(Math.max(0, (started ? left : w.min * 60000)) / 1000)}</span>
+    <div class="amtr"><i id="amTr" style="width:${started ? Math.min(100, (1 - left / (w.min * 60000)) * 100) : 0}%"></i></div>
+    <div class="amsc"><div><small>Rondas</small><span class="num" id="amR">${w.rounds}</span></div><div><small>Reps extra</small><span class="num">${w.items.slice(0, w.pos).reduce((a, x) => a + amTarget(x), 0)}</span></div><div><small>Ejercicio</small><span class="num">${w.pos + 1}/${w.items.length}</span></div></div></div>`;
+  if (!started) html += `<button class="btn pri big amgo" id="amGo">${ICON.play}Empezar AMRAP</button><p class="note" style="text-align:center">Cuenta atrás de 3 s. Al acabar cada ejercicio pulsa «Hecho» o deja que la cámara cuente las reps y pase sola al siguiente.</p>`;
+  else if (left > 0) html += `<div class="exc now amnow" data-i="${w.pos}" style="--dc:${dc}"><span class="eyebrow">Ahora · ronda ${w.rounds + 1}</span>
+      <div class="exh">${exFig(e, dc)}<div><b>${esc(e.name)}</b><span>${it.kg ? kgf(it.kg) + ' kg · ' : ''}${esc(e.group)}</span></div><span class="cnt amreps">${amTarget(it)}<small>${hold ? 's' : 'reps'}</small></span></div>
+      <div class="exf"><button class="btn pri big" data-amdone="${w.pos}">${ICON.check}Hecho</button><button class="btn" data-amcam="${w.pos}">${ICON.cam}Contar con cámara</button></div>
+      <p class="note">Después: ${esc(EX(w.items[(w.pos + 1) % w.items.length].ex).name)}</p></div>`;
+  html += `<div class="wosec"><span class="eyebrow">Circuito · ${w.items.length} ${w.items.length === 1 ? 'ejercicio' : 'ejercicios'}</span></div><div class="amlist">${circuit}</div>`;
+  $('woList').innerHTML = html;
+  const tot = w.items.length * Math.max(1, w.rounds + 1); $('woBar').style.width = (started ? Math.min(100, (1 - left / (w.min * 60000)) * 100) : 0) + '%';
+  $('amGo')?.addEventListener('click', () => { woMutate(x => { x.amrapStart = Date.now() + 3000; x.start = Date.now(); }); speakWo('Tres, dos, uno'); renderWorkout(); });
+  clearInterval(clockT); let lastS = -1;
+  const tick = () => { const x = store.get('wo', null); if (!x || x.type !== 'amrap' || view !== 'workout') return; const el = Date.now() - x.start; $('woClock').textContent = mmss(el / 1000);
+    if (!x.amrapStart) return; const l = amLeft(x), pre = x.amrapStart - Date.now();
+    if (pre > 0) { $('amT').textContent = Math.ceil(pre / 1000); $('amT').parentElement.dataset.pre = 1; return; } delete $('amT').parentElement.dataset.pre;
+    $('amT').textContent = mmss(Math.max(0, l) / 1000); $('amTr').style.width = Math.min(100, (1 - l / (x.min * 60000)) * 100) + '%';
+    const sec = Math.ceil(l / 1000); if (sec !== lastS) { lastS = sec; if (sec === 60) speakWo('Último minuto'); if (sec <= 3 && sec > 0) speakWo(String(sec)); $('amT').parentElement.classList.toggle('late', sec <= 30); }
+    if (l <= 0) { clearInterval(clockT); try { navigator.vibrate?.([300, 100, 300]); } catch { } speakWo('¡Tiempo!'); $('amT').parentElement.querySelector('small').textContent = '¡Tiempo!'; document.querySelector('.amnow')?.remove(); setTimeout(() => { if (store.get('wo', null)?.type === 'amrap') amrapFinish(); }, 1200); } };
+  tick(); clockT = setInterval(tick, 250);
+}
+function amrapFinish() {
+  const w = store.get('wo', null); if (!w) return;
+  if (!w.items.some(it => it.sets.length)) { amrapDone(w.pos, 0); }
+  finishWorkout();
+}
+$('woList').addEventListener('click', e => {
+  const w = store.get('wo', null); if (!w || w.type !== 'amrap') return;
+  const d = e.target.closest('[data-amdone]'), c = e.target.closest('[data-amcam]');
+  if (d) { if (!w.amrapStart || Date.now() < w.amrapStart || amLeft(w) <= 0) return; amrapDone(+d.dataset.amdone); }
+  else if (c) { const i = +c.dataset.amcam, it = w.items[i]; openExercise(it.ex, { i, j: it.sets.length, kg: it.kg, reps: it.reps, amrap: true, target: amTarget(it) }); }
+});
+$('woList').addEventListener('change', e => {
+  const k = e.target.closest('[data-amkg]'); if (!k) return; const v = parseFloat(k.value.replace(',', '.'));
+  woMutate(w => { if (w.items[+k.dataset.amkg]) w.items[+k.dataset.amkg].kg = isNaN(v) ? null : v; });
+});

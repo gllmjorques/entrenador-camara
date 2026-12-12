@@ -9,6 +9,14 @@ export const MUSCLES = [
 // p: principales, s: secundarios
 const M = (p, s = '') => ({ p: p.split(' '), s: s ? s.split(' ') : [] });
 export const EX_MUSCLES = {
+  'plancha-lateral': M('abdomen', 'gluteo hombros'), 'plancha-alta': M('abdomen hombros', 'pecho triceps'),
+  'kb-goblet': M('cuadriceps gluteo', 'abdomen aductores'), 'kb-sentadilla-rack': M('cuadriceps gluteo', 'abdomen trapecio aductores'),
+  'kb-cargada': M('gluteo isquios trapecio', 'antebrazo lumbar hombros'), 'kb-arrancada': M('gluteo isquios hombros', 'trapecio lumbar abdomen'),
+  'kb-press': M('hombros triceps', 'abdomen trapecio'), 'kb-push-press': M('hombros triceps', 'cuadriceps gluteo abdomen'),
+  'kb-remo': M('espalda', 'biceps trapecio antebrazo'), 'kb-rumano': M('isquios gluteo', 'lumbar antebrazo'),
+  'kb-peso-muerto-sumo': M('gluteo aductores', 'isquios cuadriceps lumbar'), 'kb-zancada': M('cuadriceps gluteo', 'aductores isquios'),
+  'kb-bulgara': M('cuadriceps gluteo', 'aductores'), 'kb-press-suelo': M('pecho triceps', 'hombros'),
+  'kb-tiron-alto': M('trapecio gluteo', 'hombros isquios'), 'kb-sentadilla-overhead': M('cuadriceps gluteo hombros', 'abdomen trapecio'),
   'arrancada': M('cuadriceps gluteo hombros trapecio', 'isquios lumbar triceps abdomen'),
   'power-snatch': M('gluteo hombros trapecio', 'cuadriceps isquios lumbar triceps'),
   'cargada': M('cuadriceps gluteo trapecio', 'isquios lumbar antebrazo abdomen'),
@@ -68,6 +76,7 @@ export const EX_MUSCLES = {
 export const RANKS = ['Novato', 'Bronce', 'Plata', 'Oro', 'Platino', 'Élite'];
 export const RANK_COL = ['#58668c', '#cd7f45', '#c9d3e6', '#ffc83d', '#7ff3ff', '#ff3d7f'];
 export const STANDARDS = {
+  'kettlebell-swing': ['bw', 0.2, 0.3, 0.4, 0.5, 0.65], 'kb-goblet': ['bw', 0.2, 0.3, 0.4, 0.5, 0.6], 'kb-press': ['bw', 0.1, 0.17, 0.25, 0.33, 0.42], 'kb-arrancada': ['bw', 0.1, 0.2, 0.3, 0.4, 0.5],
   'sentadilla': ['bw', 0.75, 1.25, 1.5, 2, 2.5], 'sentadilla-frontal': ['bw', 0.6, 1, 1.3, 1.7, 2.1], 'sentadilla-overhead': ['bw', 0.4, 0.7, 1, 1.3, 1.6],
   'peso-muerto': ['bw', 1, 1.5, 2, 2.5, 3], 'pm-rumano': ['bw', 0.7, 1.1, 1.5, 1.9, 2.3], 'hip-thrust': ['bw', 1, 1.5, 2, 2.6, 3.2], 'prensa': ['bw', 1.5, 2.5, 3.5, 4.5, 5.5],
   'press-banca': ['bw', 0.5, 0.75, 1, 1.5, 2], 'press-inclinado': ['bw', 0.2, 0.3, 0.4, 0.55, 0.7], 'press-militar': ['bw', 0.35, 0.55, 0.75, 1, 1.25], 'press-mancuernas': ['bw', 0.15, 0.25, 0.35, 0.45, 0.55],
