@@ -438,12 +438,17 @@ dialog.sm{width:min(720px,96vw)}
 .bodyv{width:100%;height:auto;display:block;overflow:visible}
 .bodyv .mus:hover{filter:brightness(1.25)}
 .bodyv .fib{pointer-events:none}
-.bodyv .under path{fill:#f4f6fb;stroke:#f4f6fb;stroke-linejoin:round}
-.bodyv .mus{fill:#2c3446;stroke:#f4f6fb;stroke-linejoin:round;transition:filter .2s}
+.bodyv .silf path{fill:rgba(34,227,255,.05)}
+.bodyv .mus{fill:rgba(120,150,200,.14);stroke:rgba(140,220,255,.55);stroke-linejoin:round;transition:filter .2s,fill .3s}
+.bodyv .mus.on{stroke:#eaffd0;stroke-opacity:.9;fill-opacity:.92}
+.bodyv .mus.hot{animation:muspulse 2.4s ease-in-out infinite}
+@keyframes muspulse{50%{fill-opacity:.62}}
+.bodyv .ends path{fill:rgba(8,12,22,.9);stroke:rgba(140,220,255,.6);stroke-linejoin:round}
+.bodyv .edge{fill:none;stroke:#22e3ff;stroke-opacity:.85;stroke-linejoin:round}
+.bodyv .hud{fill:none;stroke:#22e3ff;stroke-opacity:.6}
+.bodyv .scanw{pointer-events:none;mix-blend-mode:screen}
+.bodyv .grid{pointer-events:none}
 .bodyv .mus:hover{filter:brightness(1.25)}
-.bodyv .ends path{fill:#05070c;stroke:#f4f6fb;stroke-linejoin:round}
-.bodyv .hair{fill:#05070c;stroke:#f4f6fb;stroke-width:2;stroke-linejoin:round}
-.bodyv .spine{stroke:#f4f6fb;stroke-width:2.4;fill:none}
 .bodyv .hotg{pointer-events:none}
 .bodyv .call{opacity:0;animation:callin .5s ease-out forwards}
 @keyframes callin{to{opacity:1}}
@@ -507,7 +512,7 @@ dialog.sm{width:min(720px,96vw)}
 .burst{position:absolute;inset:0;pointer-events:none}
 .burst i{position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:var(--mc);box-shadow:0 0 10px var(--mc);animation:burst 1.1s cubic-bezier(.1,.8,.3,1) forwards;opacity:0}
 @keyframes burst{0%{transform:translate(-50%,-50%) scale(.4);opacity:1}100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1);opacity:0}}
-@media (prefers-reduced-motion:reduce){.mt,.mspin .mt,.bodyv .scan,.bodyv .pr2,.bodyv .mus.on,.medal-svg .shine,.medal-svg .aura,.medal-svg .spark circle,.burst i{animation:none!important}.medal-svg .spark circle{opacity:.7}}
+@media (prefers-reduced-motion:reduce){.mt,.mspin .mt,.bodyv .scan,.bodyv .mus.hot,.bodyv .pr2,.bodyv .mus.on,.medal-svg .shine,.medal-svg .aura,.medal-svg .spark circle,.burst i{animation:none!important}.medal-svg .spark circle{opacity:.7}}
 /* modo entreno a pantalla completa en móvil y tablet */
 .hud{display:none}
 @media(max-width:960px){

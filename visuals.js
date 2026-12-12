@@ -41,15 +41,24 @@ export function bodySVG(levels, names = {}, colorOf = null, sex = 'm') {
       return `<g class="call" style="animation-delay:${(0.2 + i * 0.15).toFixed(2)}s"><path d="M${cx} ${cy}L${x1.toFixed(1)} ${ty.toFixed(1)}H${x2.toFixed(1)}" fill="none" stroke="${cc}" stroke-width="${(.8 * k).toFixed(2)}"/><circle cx="${cx}" cy="${cy}" r="${(2.4 * k).toFixed(1)}" fill="${cc}"/>
         <text x="${x2.toFixed(1)}" y="${(ty - 3.5 * k).toFixed(1)}" text-anchor="${anchor}" class="cl" style="font-size:${(8.5 * k).toFixed(1)}px;letter-spacing:${(.8 * k).toFixed(1)}px">${(names[m] || m).toUpperCase()}</text><text x="${x2.toFixed(1)}" y="${(ty + 11 * k).toFixed(1)}" text-anchor="${anchor}" class="cv" fill="${cc}" style="font-size:${(13 * k).toFixed(1)}px">${Math.round(val(m) * 100)}%</text></g>`;
     }).join('');
-    return `<svg viewBox="${vb}" class="bodyv" role="img" aria-label="Músculos, vista ${label}" style="--k:${k.toFixed(2)}"><defs>
-      <pattern id="${id}h" width="${(2.6 * k).toFixed(1)}" height="${(2.6 * k).toFixed(1)}" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)"><path d="M0 0V${(2.6 * k).toFixed(1)}" stroke="#000" stroke-opacity=".16" stroke-width="${(.6 * k).toFixed(2)}"/></pattern>
-      <filter id="${id}g" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="${(2.6 * k).toFixed(1)}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      <clipPath id="${id}c">${mus.map(p => P(p[1])).join('')}</clipPath></defs>
-      <g class="under" style="stroke-width:${(9 * k / 3.1).toFixed(1)}"><path d="${V.border}"/>${mus.map(p => P(p[1])).join('')}</g>
+    const allMus = mus.map(p => P(p[1])).join(''), lw = (.5 * k).toFixed(2), bwid = (1 * k).toFixed(2);
+    const brk = (x, y, dx, dy) => `M${x} ${y + dy}V${y}H${x + dx}`, L = 14 * k, x0 = bx - 6 * k, y0 = by - 6 * k, x1 = bx + bw + 6 * k, y1 = by + bh + 6 * k;
+    return `<svg viewBox="${vb}" class="bodyv lab" role="img" aria-label="Músculos, vista ${label}"><defs>
+      <pattern id="${id}h" width="${(2.4 * k).toFixed(1)}" height="${(2.4 * k).toFixed(1)}" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)"><path d="M0 0V${(2.4 * k).toFixed(1)}" stroke="#fff" stroke-opacity=".10" stroke-width="${(.4 * k).toFixed(2)}"/></pattern>
+      <pattern id="${id}d" width="${(10 * k).toFixed(1)}" height="${(10 * k).toFixed(1)}" patternUnits="userSpaceOnUse"><circle cx="${(1 * k).toFixed(1)}" cy="${(1 * k).toFixed(1)}" r="${(.45 * k).toFixed(2)}" fill="#22e3ff" fill-opacity=".28"/></pattern>
+      <linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22e3ff" stop-opacity="0"/><stop offset=".85" stop-color="#22e3ff" stop-opacity=".28"/><stop offset="1" stop-color="#e9fdff" stop-opacity=".9"/></linearGradient>
+      <filter id="${id}g" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="${(3 * k).toFixed(1)}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="${id}o" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${(1.4 * k).toFixed(1)}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <clipPath id="${id}c">${allMus}${deco.map(p => P(p[1])).join('')}<path d="${V.border}"/></clipPath></defs>
+      <rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="url(#${id}d)" class="grid"/>
+      <path class="hud" d="${brk(x0, y0, L, L)}${brk(x1, y0, -L, L)}${brk(x0, y1, L, -L)}${brk(x1, y1, -L, -L)}" stroke-width="${bwid}"/>
+      <g class="silf">${allMus}${deco.map(p => P(p[1])).join('')}</g>
       <g class="hotg" filter="url(#${id}g)">${hot}</g>
-      <g class="musg" style="stroke-width:${(3 * k / 3.1).toFixed(1)}">${musG}</g>
-      <g clip-path="url(#${id}c)" fill="url(#${id}h)" class="fib">${mus.map(p => P(p[1])).join('')}</g>
-      <g class="ends" style="stroke-width:${(5 * k / 3.1).toFixed(1)}">${deco.map(p => P(p[1])).join('')}</g>
+      <g class="musg" style="stroke-width:${lw}">${musG}</g>
+      <g clip-path="url(#${id}c)" fill="url(#${id}h)" class="fib">${allMus}</g>
+      <g class="ends" style="stroke-width:${lw}">${deco.map(p => P(p[1])).join('')}</g>
+      <path class="edge" d="${V.border}" stroke-width="${bwid}" filter="url(#${id}o)"/>
+      <g clip-path="url(#${id}c)" class="scanw"><rect class="scan" x="${bx - 10}" y="${by}" width="${bw + 20}" height="${(46 * k).toFixed(1)}" fill="url(#${id}s)"><animate attributeName="y" values="${(by - 50 * k).toFixed(1)};${(by + bh).toFixed(1)}" dur="3.6s" repeatCount="indefinite"/></rect></g>
       ${callouts}
       <text x="${M.cx}" y="${(by + bh + 22 * k).toFixed(1)}" text-anchor="middle" class="vl" style="font-size:${(9 * k).toFixed(1)}px;letter-spacing:${(3 * k).toFixed(1)}px">${label.toUpperCase()}</text></svg>`;
   };
