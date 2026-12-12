@@ -23,8 +23,9 @@ export function bodySVG(levels, names = {}, colorOf = null, sex = 'm') {
   const sx = sex === 'f' ? 'f' : 'm';
   const view = (side, label) => {
     const V = BODY[sx][side], M = BODY_META[sx + side], id = 'bd' + (++uid);
-    const [bx, by, bw, bh] = M.bb, k = bh / 380, mx = bw * 0.34;
-    const vb = [bx - mx, by - 14 * k, bw + 2 * mx, bh + 30 * k].map(v => +v.toFixed(1)).join(' ');
+    // mismo encuadre para todas las figuras: la altura del cuerpo ocupa siempre lo mismo
+    const [bx, by, bw, bh] = M.bb, k = bh / 380, VH = bh * 1.1, VW = VH * 0.92, vx = M.cx - VW / 2, vy = by - 0.03 * bh, mx = (VW - bw) / 2;
+    const vb = [vx, vy, VW, VH].map(v => +v.toFixed(1)).join(' ');
     const val = m => Math.min(1, levels[m] || 0), isOn = m => val(m) > 0 && (!colorOf || colorOf(m)), col = m => colorOf ? colorOf(m) : heat(val(m));
     const mus = V.parts.filter(p => !p[0].startsWith('deco'));
     const deco = V.parts.filter(p => /deco:(head|hair|neck|hands|feet)/.test(p[0]));
@@ -37,12 +38,12 @@ export function bodySVG(levels, names = {}, colorOf = null, sex = 'm') {
     const callouts = top.map((m, i) => {
       const left = i === 1, c = M.C[m] || [M.cx, by + bh / 2], cx = left ? 2 * M.cx - c[0] : c[0], cy = c[1];
       let ty = Math.max(by + 10 * k, Math.min(by + bh - 10 * k, cy)); while (used.some(u => u.l === left && Math.abs(u.y - ty) < 26 * k)) ty += 26 * k; used.push({ l: left, y: ty });
-      const x1 = left ? bx - mx * 0.15 : bx + bw + mx * 0.15, x2 = left ? bx - mx * 0.95 : bx + bw + mx * 0.95, anchor = left ? 'start' : 'end', cc = col(m);
+      const x1 = left ? M.cx - bw / 2 - mx * 0.1 : M.cx + bw / 2 + mx * 0.1, x2 = left ? vx + 3 * k : vx + VW - 3 * k, anchor = left ? 'start' : 'end', cc = col(m);
       return `<g class="call" style="animation-delay:${(0.2 + i * 0.15).toFixed(2)}s"><path d="M${cx} ${cy}L${x1.toFixed(1)} ${ty.toFixed(1)}H${x2.toFixed(1)}" fill="none" stroke="${cc}" stroke-width="${(.8 * k).toFixed(2)}"/><circle cx="${cx}" cy="${cy}" r="${(2.4 * k).toFixed(1)}" fill="${cc}"/>
         <text x="${x2.toFixed(1)}" y="${(ty - 3.5 * k).toFixed(1)}" text-anchor="${anchor}" class="cl" style="font-size:${(8.5 * k).toFixed(1)}px;letter-spacing:${(.8 * k).toFixed(1)}px">${(names[m] || m).toUpperCase()}</text><text x="${x2.toFixed(1)}" y="${(ty + 11 * k).toFixed(1)}" text-anchor="${anchor}" class="cv" fill="${cc}" style="font-size:${(13 * k).toFixed(1)}px">${Math.round(val(m) * 100)}%</text></g>`;
     }).join('');
     const allMus = mus.map(p => P(p[1])).join(''), lw = (.5 * k).toFixed(2), bwid = (1 * k).toFixed(2);
-    const brk = (x, y, dx, dy) => `M${x} ${y + dy}V${y}H${x + dx}`, L = 14 * k, x0 = bx - 6 * k, y0 = by - 6 * k, x1 = bx + bw + 6 * k, y1 = by + bh + 6 * k;
+    const brk = (x, y, dx, dy) => `M${x} ${y + dy}V${y}H${x + dx}`, L = 14 * k, x0 = M.cx - bw / 2 - 6 * k, y0 = by - 6 * k, x1 = M.cx + bw / 2 + 6 * k, y1 = by + bh + 6 * k;
     return `<svg viewBox="${vb}" class="bodyv lab" role="img" aria-label="Músculos, vista ${label}"><defs>
       <pattern id="${id}h" width="${(2.4 * k).toFixed(1)}" height="${(2.4 * k).toFixed(1)}" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)"><path d="M0 0V${(2.4 * k).toFixed(1)}" stroke="#fff" stroke-opacity=".10" stroke-width="${(.4 * k).toFixed(2)}"/></pattern>
       <pattern id="${id}d" width="${(10 * k).toFixed(1)}" height="${(10 * k).toFixed(1)}" patternUnits="userSpaceOnUse"><circle cx="${(1 * k).toFixed(1)}" cy="${(1 * k).toFixed(1)}" r="${(.45 * k).toFixed(2)}" fill="#22e3ff" fill-opacity=".28"/></pattern>
@@ -62,19 +63,23 @@ export function bodySVG(levels, names = {}, colorOf = null, sex = 'm') {
       ${callouts}
       <text x="${M.cx}" y="${(by + bh + 22 * k).toFixed(1)}" text-anchor="middle" class="vl" style="font-size:${(9 * k).toFixed(1)}px;letter-spacing:${(3 * k).toFixed(1)}px">${label.toUpperCase()}</text></svg>`;
   };
-  return `<div class="body3d flip hint" data-ang="0"><div class="bodyrot"><div class="face fr">${view('front', 'frente')}</div><div class="face bk">${view('back', 'espalda')}</div></div>
+  return `<div class="body3d flip" data-ang="0"><div class="bodyrot"><div class="face fr">${view('front', 'frente')}</div><div class="face bk">${view('back', 'espalda')}</div></div>
     <div class="flipbar"><button type="button" class="flipbtn" data-flip><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 0115.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 01-15.5 6.2L3 16M3 21v-5h5"/></svg><span>Ver espalda</span></button><small>o arrastra para girar</small></div></div>`;
 }
 // Girar la figura en 3D: arrastrando (ratón o dedo) o con el botón
 if (typeof document !== 'undefined' && !window.__flipInit) {
   window.__flipInit = true;
-  const setAng = (el, a, anim = true) => { el.classList.toggle('drag', !anim); el.dataset.ang = a; el.querySelector('.bodyrot').style.transform = `rotateY(${a}deg)`; const back = Math.abs(((Math.round(a / 180) % 2) + 2) % 2) === 1; const t = el.querySelector('.flipbtn span'); if (t) t.textContent = back ? 'Ver frente' : 'Ver espalda'; };
-  const snap = a => Math.round(a / 180) * 180;
+  const setAng = (el, a, anim = true) => { el.classList.toggle('drag', !anim); el.dataset.ang = a; el.querySelector('.bodyrot').style.transform = `rotateY(${a}deg)`; const t = el.querySelector('.flipbtn span'); if (t && anim) t.textContent = ((a % 360) + 360) % 360 === 180 ? 'Ver frente' : 'Ver espalda'; };
+  const isBack = el => ((+el.dataset.ang || 0) % 360 + 360) % 360 === 180;
   let drag = null;
-  document.addEventListener('click', e => { const b = e.target.closest('[data-flip]'); if (!b) return; const el = b.closest('.body3d.flip'); el.classList.remove('hint'); setAng(el, snap(+el.dataset.ang || 0) + 180); });
-  document.addEventListener('pointerdown', e => { const el = e.target.closest('.body3d.flip'); if (!el || e.target.closest('[data-flip]') || e.button > 0) return; el.classList.remove('hint'); drag = { el, x: e.clientX, y: e.clientY, a0: +el.dataset.ang || 0, moved: false }; });
-  document.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; if (!drag.moved && Math.abs(dx) < 6) return; if (!drag.moved && Math.abs(e.clientY - drag.y) > Math.abs(dx)) { drag = null; return; } drag.moved = true; setAng(drag.el, drag.a0 + dx * 0.9, false); });
-  const end = e => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return; const a = +d.el.dataset.ang, delta = a - d.a0; setAng(d.el, Math.abs(delta) > 50 ? snap(d.a0) + (delta > 0 ? 180 : -180) : snap(d.a0)); };
+  document.addEventListener('click', e => { const b = e.target.closest('[data-flip]'); if (!b) return; const el = b.closest('.body3d.flip'); setAng(el, (+el.dataset.ang || 0) + 180); });
+  document.addEventListener('pointerdown', e => { const el = e.target.closest('.body3d.flip'); if (!el || e.target.closest('[data-flip]') || e.button > 0) return; drag = { el, x: e.clientX, y: e.clientY, a0: +el.dataset.ang || 0, moved: false }; });
+  document.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; if (!drag.moved && Math.abs(dx) < 8) return; if (!drag.moved && Math.abs(e.clientY - drag.y) > Math.abs(dx)) { drag = null; return; } drag.moved = true;
+    const lim = Math.max(-180, Math.min(180, dx * 0.8)); setAng(drag.el, drag.a0 + lim, false); });
+  const end = () => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return; const delta = (+d.el.dataset.ang) - d.a0;
+    setAng(d.el, Math.abs(delta) < 45 ? d.a0 : d.a0 + (delta > 0 ? 180 : -180)); };
+  // tras girar, deja el ángulo en 0 o 180 sin animación para que el siguiente giro sea limpio
+  document.addEventListener('transitionend', e => { const r = e.target; if (!r.classList?.contains('bodyrot')) return; const el = r.closest('.body3d.flip'), a = +el.dataset.ang; const n = ((a % 360) + 360) % 360; if (n !== a) { setAng(el, n, false); requestAnimationFrame(() => el.classList.remove('drag')); } });
   document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
 }
 
