@@ -69,17 +69,19 @@ export function bodySVG(levels, names = {}, colorOf = null, sex = 'm') {
 // Girar la figura en 3D: arrastrando (ratón o dedo) o con el botón
 if (typeof document !== 'undefined' && !window.__flipInit) {
   window.__flipInit = true;
-  const setAng = (el, a, anim = true) => { el.classList.toggle('drag', !anim); el.dataset.ang = a; el.querySelector('.bodyrot').style.transform = `rotateY(${a}deg)`; const t = el.querySelector('.flipbtn span'); if (t && anim) t.textContent = ((a % 360) + 360) % 360 === 180 ? 'Ver frente' : 'Ver espalda'; };
-  const isBack = el => ((+el.dataset.ang || 0) % 360 + 360) % 360 === 180;
+  // El ángulo solo vale 0 (frente) o ±180 (espalda): nunca se acumulan vueltas
+  const setAng = (el, a, anim = true) => { el.classList.toggle('drag', !anim); el.dataset.ang = a; el.querySelector('.bodyrot').style.transform = `rotateY(${a}deg)`; const t = el.querySelector('.flipbtn span'); if (t && anim) t.textContent = Math.abs(a) === 180 ? 'Ver frente' : 'Ver espalda'; };
+  const isBack = el => Math.abs(+el.dataset.ang || 0) >= 90;
   let drag = null;
-  document.addEventListener('click', e => { const b = e.target.closest('[data-flip]'); if (!b) return; const el = b.closest('.body3d.flip'); setAng(el, (+el.dataset.ang || 0) + 180); });
-  document.addEventListener('pointerdown', e => { const el = e.target.closest('.body3d.flip'); if (!el || e.target.closest('[data-flip]') || e.button > 0) return; drag = { el, x: e.clientX, y: e.clientY, a0: +el.dataset.ang || 0, moved: false }; });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-flip]'); if (!b) return; const el = b.closest('.body3d.flip'); setAng(el, isBack(el) ? 0 : 180); });
+  document.addEventListener('pointerdown', e => { const el = e.target.closest('.body3d.flip'); if (!el || e.target.closest('[data-flip]') || e.button > 0) return; drag = { el, x: e.clientX, y: e.clientY, back: isBack(el), moved: false }; });
   document.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; if (!drag.moved && Math.abs(dx) < 8) return; if (!drag.moved && Math.abs(e.clientY - drag.y) > Math.abs(dx)) { drag = null; return; } drag.moved = true;
-    const lim = Math.max(-180, Math.min(180, dx * 0.8)); setAng(drag.el, drag.a0 + lim, false); });
-  const end = () => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return; const delta = (+d.el.dataset.ang) - d.a0;
-    setAng(d.el, Math.abs(delta) < 45 ? d.a0 : d.a0 + (delta > 0 ? 180 : -180)); };
-  // tras girar, deja el ángulo en 0 o 180 sin animación para que el siguiente giro sea limpio
-  document.addEventListener('transitionend', e => { const r = e.target; if (!r.classList?.contains('bodyrot')) return; const el = r.closest('.body3d.flip'), a = +el.dataset.ang; const n = ((a % 360) + 360) % 360; if (n !== a) { setAng(el, n, false); requestAnimationFrame(() => el.classList.remove('drag')); } });
+    const m = Math.min(180, Math.abs(dx) * 0.8) * Math.sign(dx);
+    // de frente: 0 → ±180; de espalda: desde -180 (si arrastras a la derecha) o 180 (a la izquierda) hacia 0
+    setAng(drag.el, drag.back ? (dx > 0 ? -180 : 180) + m : m, false); });
+  const end = () => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return; const a = +d.el.dataset.ang;
+    const far = d.back ? 180 - Math.abs(a) > 45 : Math.abs(a) > 45;
+    setAng(d.el, d.back ? (far ? 0 : (a < 0 ? -180 : 180)) : (far ? (a < 0 ? -180 : 180) : 0)); };
   document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
 }
 
