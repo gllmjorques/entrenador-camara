@@ -3,11 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Entrenador con cámara</title>
+<title>Repscope</title>
 <meta name="claude:search" content="Entrenador personal que usa la cámara del móvil para seguir tu postura con un esqueleto y marcadores numerados sobre el vídeo, contar repeticiones, medir ángulos, tiempos y velocidad, y puntuar cada una. Incluye inicio con racha semanal y entreno del día, programas por fases de halterofilia, calistenia, hipertrofia y fuerza, entreno guiado con tabla de series y descanso, biblioteca de ejercicios, correcciones en pantalla, informe de laboratorio por serie y recomendación de subir o bajar peso. Estética tecnológica oscura con colores eléctricos y cifras grandes.">
 <meta name="theme-color" content="#070a12">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Repscope">
+<meta name="application-name" content="Repscope">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -46,7 +49,7 @@ button,input{font:inherit;color:inherit}
 .kpis .sub{font-size:13px;color:var(--dim)}
 .toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:24px 0 12px}
 .seg{display:flex;background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:3px;overflow-x:auto;max-width:100%}
-.seg button{flex:none;border:0;background:none;padding:7px 14px;min-height:38px;border-radius:7px;color:var(--mute);cursor:pointer;white-space:nowrap;font-size:14px}
+.seg button{flex:0 0 auto;border:0;background:none;padding:7px 14px;min-height:38px;border-radius:7px;color:var(--mute);cursor:pointer;white-space:nowrap;font-size:14px}
 .seg button[aria-pressed=true]{background:var(--cy);color:#04121a;font-weight:600}
 .list{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--s1)}
 .lhead,.row{display:grid;grid-template-columns:84px minmax(0,2.2fr) minmax(0,1fr) minmax(0,1.2fr) 80px 20px;gap:16px;align-items:center;padding:10px 16px}
@@ -190,9 +193,10 @@ td.c{min-width:210px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
 .chip i{width:7px;height:7px;border-radius:50%}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
-.fbtn{border:1px solid var(--line);background:var(--s1);color:var(--mute);border-radius:999px;padding:7px 14px;min-height:38px;cursor:pointer;font-size:14px;white-space:nowrap}
+.fbtn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;line-height:1.1;border:1px solid var(--line);background:var(--s1);color:var(--mute);border-radius:999px;padding:7px 14px;min-height:38px;cursor:pointer;font-size:14px;white-space:nowrap}
 .fbtn[aria-pressed=true]{border-color:var(--cy);color:var(--cy);background:rgba(34,227,255,.08)}
-.hscroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.hscroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}
+.hscroll>*{flex:0 0 auto}
 .hscroll::-webkit-scrollbar{display:none}
 .card{background:var(--s1);border:1px solid var(--line);border-radius:14px}
 svg.fig{background:var(--grid),#060912;border-radius:8px;border:1px solid var(--line)}
@@ -534,7 +538,7 @@ dialog.sm{width:min(720px,96vw)}
 </head>
 <body>
 <div class="bar"><div class="in">
-  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#111829"/><g stroke-linecap="round" fill="none" stroke-width="2"><path d="M16 11v8" stroke="#ff3d7f"/><path d="M16 12.5l-5 4M16 12.5l5 4M16 19l-3.5 6.5M16 19l3.5 6.5" stroke="#c6f432"/></g><circle cx="16" cy="7.5" r="2.4" fill="#22e3ff"/></svg>ENTRENADOR</div>
+  <div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#111829"/><defs><linearGradient id="brg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb020"/><stop offset="1" stop-color="#ff3d7f"/></linearGradient></defs><g fill="none" stroke-linecap="round"><circle cx="256" cy="256" r="140" stroke="url(#brg)" stroke-width="30" stroke-opacity=".45"/><circle cx="256" cy="256" r="140" stroke="url(#brg)" stroke-width="30" stroke-dasharray="620 900" transform="rotate(-90 256 256)"/><path d="M256 80V150M256 362V432M80 256H150M362 256H432" stroke="#fff" stroke-width="28"/></g><circle cx="256" cy="256" r="34" fill="#fff"/></svg>REPSCOPE</div>
   <nav class="nav" id="nav" aria-label="Secciones">
     <button data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-6 8 6v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"/></svg>Inicio</button>
     <button data-go="programs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Programas</button>

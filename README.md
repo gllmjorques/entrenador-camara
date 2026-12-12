@@ -1,4 +1,6 @@
-# Entrenador con cámara
+# Repscope
+
+Entrenador con cámara
 
 App web que usa la cámara del móvil para seguir tu postura (MediaPipe Pose Landmarker, todo en el dispositivo), contar repeticiones, puntuar cada una, decirte qué corregir y recomendarte subir o bajar peso al final de la serie.
 
