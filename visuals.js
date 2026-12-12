@@ -62,7 +62,20 @@ export function bodySVG(levels, names = {}, colorOf = null, sex = 'm') {
       ${callouts}
       <text x="${M.cx}" y="${(by + bh + 22 * k).toFixed(1)}" text-anchor="middle" class="vl" style="font-size:${(9 * k).toFixed(1)}px;letter-spacing:${(3 * k).toFixed(1)}px">${label.toUpperCase()}</text></svg>`;
   };
-  return `<div class="body3d"><div class="bodyrot">${view('front', 'frente')}${view('back', 'espalda')}</div></div>`;
+  return `<div class="body3d flip hint" data-ang="0"><div class="bodyrot"><div class="face fr">${view('front', 'frente')}</div><div class="face bk">${view('back', 'espalda')}</div></div>
+    <div class="flipbar"><button type="button" class="flipbtn" data-flip><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 0115.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 01-15.5 6.2L3 16M3 21v-5h5"/></svg><span>Ver espalda</span></button><small>o arrastra para girar</small></div></div>`;
+}
+// Girar la figura en 3D: arrastrando (ratón o dedo) o con el botón
+if (typeof document !== 'undefined' && !window.__flipInit) {
+  window.__flipInit = true;
+  const setAng = (el, a, anim = true) => { el.classList.toggle('drag', !anim); el.dataset.ang = a; el.querySelector('.bodyrot').style.transform = `rotateY(${a}deg)`; const back = Math.abs(((Math.round(a / 180) % 2) + 2) % 2) === 1; const t = el.querySelector('.flipbtn span'); if (t) t.textContent = back ? 'Ver frente' : 'Ver espalda'; };
+  const snap = a => Math.round(a / 180) * 180;
+  let drag = null;
+  document.addEventListener('click', e => { const b = e.target.closest('[data-flip]'); if (!b) return; const el = b.closest('.body3d.flip'); el.classList.remove('hint'); setAng(el, snap(+el.dataset.ang || 0) + 180); });
+  document.addEventListener('pointerdown', e => { const el = e.target.closest('.body3d.flip'); if (!el || e.target.closest('[data-flip]') || e.button > 0) return; el.classList.remove('hint'); drag = { el, x: e.clientX, y: e.clientY, a0: +el.dataset.ang || 0, moved: false }; });
+  document.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; if (!drag.moved && Math.abs(dx) < 6) return; if (!drag.moved && Math.abs(e.clientY - drag.y) > Math.abs(dx)) { drag = null; return; } drag.moved = true; setAng(drag.el, drag.a0 + dx * 0.9, false); });
+  const end = e => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return; const a = +d.el.dataset.ang, delta = a - d.a0; setAng(d.el, Math.abs(delta) > 50 ? snap(d.a0) + (delta > 0 ? 180 : -180) : snap(d.a0)); };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
 }
 
 // ---------- Medallas ----------
