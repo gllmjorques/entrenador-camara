@@ -715,25 +715,17 @@ dialog.sm{width:min(720px,96vw)}
 .calres div{background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .calres b{display:block;font:700 24px "Barlow Condensed";color:var(--data)}
 .calres small{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
-#boot{position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 42%,#0d1526 0,#05070d 60%);display:flex;align-items:center;justify-content:center;transition:opacity .6s ease .15s}
+#boot{position:fixed;inset:0;z-index:9999;background:#c6ff3d;display:flex;align-items:center;justify-content:center;overflow:hidden;transition:opacity .35s ease .6s}
 #boot.out{opacity:0;pointer-events:none}
-#boot .bootin{display:flex;flex-direction:column;align-items:center;gap:12px;transition:transform .7s cubic-bezier(.5,0,.2,1),filter .7s}
-#boot.out .bootin{transform:scale(1.25);filter:blur(6px)}
-#boot svg{width:96px;height:96px;filter:drop-shadow(0 0 28px rgba(198,255,61,.4));animation:btpop .6s cubic-bezier(.2,1.4,.4,1) both}
-#boot .bt-r{stroke-dasharray:1;stroke-dashoffset:1;animation:btdraw .8s cubic-bezier(.6,0,.2,1) .35s forwards}
-#boot .bt-j,#boot .bt-t{transform-box:fill-box;transform-origin:center;transform:scale(0);animation:btdot .35s cubic-bezier(.2,1.6,.4,1) forwards}
-#boot .bt-j{animation-delay:.6s}#boot .bt-t{animation-delay:1.05s}
-#boot b{font:700 30px "Barlow Condensed",sans-serif;letter-spacing:.14em;color:#e8edf7;display:flex}
-#boot b span{opacity:0;transform:translateY(10px);animation:btup .45s ease forwards;animation-delay:calc(1.1s + var(--i) * 60ms)}
-#boot small{font:500 12px Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#7f8aa6;opacity:0;animation:btfade .6s ease 1.7s forwards}
-#boot i{width:140px;height:3px;border-radius:3px;background:rgba(198,255,61,.15);position:relative;overflow:hidden;margin-top:6px}
-#boot i::after{content:"";position:absolute;inset:0;background:#c6ff3d;box-shadow:0 0 12px #c6ff3d;transform:scaleX(0);transform-origin:left;animation:btbar 2.2s cubic-bezier(.4,0,.2,1) .2s forwards}
-@keyframes btpop{from{opacity:0;transform:scale(.6) rotate(-8deg)}to{opacity:1;transform:none}}
-@keyframes btdraw{to{stroke-dashoffset:0}}
-@keyframes btdot{to{transform:scale(1)}}
-@keyframes btup{to{opacity:1;transform:none}}
-@keyframes btfade{to{opacity:1}}
-@keyframes btbar{to{transform:scaleX(1)}}
+#boot .bootin{display:flex;flex-direction:column;align-items:center;gap:6px}
+#boot svg{width:200px;height:200px;transform-origin:38.3% 64%;animation:btin .55s cubic-bezier(.2,1.5,.4,1) both}
+#boot b{font:700 34px "Barlow Condensed",sans-serif;letter-spacing:.22em;color:#06080f;margin-top:-18px;animation:btword .5s ease .35s both;transition:opacity .2s}
+#boot.out b{opacity:0}
+#boot.out svg{animation:btzoom .75s cubic-bezier(.7,0,.85,.3) forwards}
+@keyframes btin{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes btword{from{opacity:0;transform:translateY(12px);letter-spacing:.6em}to{opacity:1;transform:none}}
+@keyframes btzoom{from{transform:scale(1)}to{transform:scale(60)}}
+@media (prefers-reduced-motion:reduce){#boot svg,#boot b{animation:none!important}#boot.out svg{animation:none!important}body.enter *{animation:none!important}}
 body.enter .bar{animation:enterFade .6s ease both}
 body.enter main [data-view]:not([hidden]) > *{animation:enterUp .6s cubic-bezier(.2,.8,.2,1) both}
 body.enter main [data-view]:not([hidden]) > *:nth-child(2){animation-delay:.07s}
@@ -746,7 +738,7 @@ body.enter main [data-view]:not([hidden]) > *:nth-child(n+5){animation-delay:.28
 </style>
 </head>
 <body>
-<div id="boot" aria-hidden="true"><div class="bootin"><svg viewBox="0 0 512 512"><rect class="bt-bg" width="512" height="512" rx="112" fill="#c6ff3d"/><path class="bt-r" pathLength="1" d="M196 400V236Q196 162 270 162H318" fill="none" stroke="#06080f" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/><circle class="bt-j" cx="196" cy="236" r="30" fill="#c6ff3d" stroke="#06080f" stroke-width="18"/><circle class="bt-t" cx="330" cy="162" r="32" fill="#06080f"/></svg><b><span style="--i:0">R</span><span style="--i:1">E</span><span style="--i:2">P</span><span style="--i:3">S</span><span style="--i:4">C</span><span style="--i:5">O</span><span style="--i:6">P</span><span style="--i:7">E</span></b><small>Biometría del movimiento</small><i></i></div></div>
+<div id="boot" aria-hidden="true"><div class="bootin"><svg viewBox="0 0 512 512"><path d="M196 400V236Q196 162 270 162H318" fill="none" stroke="#06080f" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/><circle cx="196" cy="236" r="30" fill="#c6ff3d" stroke="#06080f" stroke-width="18"/><circle cx="330" cy="162" r="32" fill="#06080f"/></svg><b>REPSCOPE</b></div></div>
 <div class="bar"><div class="in">
   <div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#c6ff3d"/><path d="M196 400V236Q196 162 270 162H318" fill="none" stroke="#06080f" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/><circle cx="196" cy="236" r="30" fill="#c6ff3d" stroke="#06080f" stroke-width="18"/><circle cx="330" cy="162" r="32" fill="#06080f"/></svg>REPSCOPE</div>
   <nav class="nav" id="nav" aria-label="Secciones">
