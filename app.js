@@ -729,8 +729,15 @@ function openOnboarding(edit = false) {
   $('obOk').textContent = obEdit ? 'Guardar cambios' : 'Ver mi plan'; $('obSkip').textContent = obEdit ? 'Cancelar' : 'Ahora no'; $('obNote').hidden = true;
   if (prof) { for (const k of ['sex', 'goal', 'level', 'equip', 'days']) { const r = f.querySelector(`input[name="${k}"][value="${prof[k]}"]`); if (r) r.checked = true; } f.querySelector('[name="bw"]').value = prof.bw || ''; f.querySelector('[name="h"]').value = prof.h || ''; f.querySelector('[name="age"]').value = prof.age || ''; }
   $('obCalSt').textContent = prof?.torsoCm ? `Calibrado el ${new Date(prof.calAt + 'T12:00').toLocaleDateString('es-ES')}: torso de ${kgf(prof.torsoCm)} cm.` : '';
+  $('obReset').hidden = !obEdit; $('obResetBtn').textContent = 'Borrar datos y empezar de cero'; $('obResetBtn').dataset.armed = '';
   $('onboard').showModal();
 }
+$('obResetBtn').onclick = () => {
+  const b = $('obResetBtn');
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Pulsa otra vez para borrarlo todo'; setTimeout(() => { if (b.dataset.armed) { b.dataset.armed = ''; b.textContent = 'Borrar datos y empezar de cero'; } }, 5000); return; }
+  Object.keys(localStorage).filter(k => k.startsWith('pt.')).forEach(k => localStorage.removeItem(k));
+  location.reload();
+};
 $('profBtn').onclick = () => openOnboarding(true);
 // Medidas corporales y escala real de la cámara
 function bodyFields(f) { const n = k => parseFloat(String(f.get(k) || '').replace(',', '.')), h = n('h'), age = n('age'); return { h: h >= 120 && h <= 230 ? Math.round(h) : undefined, age: age >= 12 && age <= 99 ? Math.round(age) : undefined }; }
@@ -1402,6 +1409,15 @@ out.style.display = 'none';
 checkAchievements();
 go('home');
 if (!store.get('obSeen', false) && !store.get('profile', null)) setTimeout(openOnboarding, 400);
+else if (store.get('profile', null) && !store.get('profile', null).h && !store.get('askBody', false)) setTimeout(() => { const p = store.get('profile', null), f = $('baForm'); f.bw.value = p.bw || ''; f.age.value = p.age || ''; $('bodyAsk').showModal(); }, 700);
+$('bodyAsk').addEventListener('close', () => {
+  store.set('askBody', true); const rv = $('bodyAsk').returnValue; if (rv !== 'ok' && rv !== 'cal') return;
+  const f = new FormData($('baForm')), p = store.get('profile', null) || {}, bw = parseFloat(String(f.get('bw') || '').replace(',', '.'));
+  Object.assign(p, bodyFields(f)); if (bw > 25 && bw < 300) p.bw = bw; store.set('profile', p); applyBody(); if (view === 'progress') renderProgress();
+  if (rv === 'cal') openCalib();
+});
+// fuera la pantalla de carga cuando la app ya está pintada
+requestAnimationFrame(() => { const b = $('boot'); if (b) { b.classList.add('out'); setTimeout(() => b.remove(), 400); } });
 window.__pt = { openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store }; // para pruebas
 
 // ---------- Visor 3D de medallas ----------
