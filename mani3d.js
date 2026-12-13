@@ -59,6 +59,22 @@ export class Demo3D {
         const nz = nor.getZ(i), nx = nor.getX(i), ny = nor.getY(i);
         this.vb[i] = { b: name.replace(/^(Left|Right)/, ''), full: name, f: nz > .25, bk: nz < -.25, in: side ? nx * side < -.3 : false, top: ny > .3, side };
       }
+      // cuerpo atlético: más hombro, pecho, espalda y brazo; cadera más estrecha (mezclando los pesos de piel)
+      const AMT = { Spine2: .03, Spine1: .016, Neck: .018, Shoulder: .034, Arm: .024, ForeArm: .013, UpLeg: .008, Leg: .006 };
+      if (!geo.userData.athletic) for (let i = 0; i < n; i++) {
+        let a = 0, hip = 0;
+        for (let k = 0; k < 4; k++) {
+          const w = sw.getComponent(i, k); if (!w) continue;
+          const bn = bones[si.getComponent(i, k)].name.replace('mixamorig', '').replace(/^(Left|Right)/, '');
+          a += w * (AMT[bn] || 0); if (bn === 'Hips') hip += w;
+        }
+        const nl = Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i)) || 1, nx = nor.getX(i) / nl, ny = nor.getY(i) / nl, nz = nor.getZ(i) / nl;
+        if (this.vb[i].b === 'Spine2' && nz > .3) a += .012;           // pectoral
+        if (this.vb[i].b === 'Arm' && Math.abs(nz) > .3) a += .006;     // bíceps y tríceps
+        if (this.vb[i].b === 'Leg' && nz < -.3) a += .01;              // gemelo
+        pos.setXYZ(i, pos.getX(i) * (1 - .17 * hip) + nx * a, pos.getY(i) + ny * a, pos.getZ(i) + nz * a * (1 - .4 * hip));
+      }
+      geo.userData.athletic = true; pos.needsUpdate = true; geo.computeBoundingSphere();
     });
     this.paint({ p: [], s: [] }, []);
   }
@@ -72,7 +88,7 @@ export class Demo3D {
       const v = this.vb[i]; let l = 0;
       for (const sd of ['a', v.f && 'f', v.bk && 'b', v.in && 'i', v.top && 'top']) if (sd) l = Math.max(l, lvl.get(v.b + sd) || 0);
       c.copy(BASE); if (l) c.lerp(LIME, l === 2 ? .92 : .45);
-      if (bad.some(j => v.full === j)) c.copy(RED);
+      if (bad.some(j => v.full === j)) c.lerp(RED, .85);
       col.setXYZ(i, c.r, c.g, c.b);
     }
     col.needsUpdate = true;
@@ -124,16 +140,23 @@ export class Demo3D {
       let c = hands[0].clone().add(hands[1]).multiplyScalar(.5);
       if (this.grip === 'back') c = B.Neck.getWorldPosition(new THREE.Vector3()).add(fwd.clone().multiplyScalar(-.07)).add(up.clone().multiplyScalar(-.05));
       if (this.grip === 'rack') c = B.Neck.getWorldPosition(new THREE.Vector3()).add(fwd.clone().multiplyScalar(.09)).add(up.clone().multiplyScalar(-.06));
-      const gw = this.grip ? .4 : ({ bench: .38, snatch: .42, ohs: .42, press: .26, curl: .2, frenchpress: .12, row: .26, raise: .2, calf: .3, lunge: .4 })[this.fig] ?? .24;
+      const gw = this.grip === 'rack' ? .23 : this.grip ? .4 : ({ bench: .38, snatch: .42, ohs: .42, press: .26, curl: .2, frenchpress: .12, row: .26, raise: .2, calf: .3, lunge: .4 })[this.fig] ?? .24;
       this.barC = c; this.barLat = lat;
       for (const [m, sg] of [['Left', 1], ['Right', -1]]) {
         const g = c.clone().add(lat.clone().multiplyScalar(sg * gw));
-        this.ik(B[m + 'Arm'], B[m + 'ForeArm'], B[m + 'Hand'], g, T['e' + (m === 'Left' ? 'R' : 'L')]);
+        const sh = B[m + 'Arm'].getWorldPosition(new THREE.Vector3());
+        // rack: codos altos y hacia delante; trasera: codos abajo y atrás; si no, el codo del maniquí
+        const pole = this.grip === 'rack' ? sh.clone().add(fwd.clone().multiplyScalar(.3)).add(up.clone().multiplyScalar(-.6)) : this.grip === 'back' ? sh.clone().add(up.clone().multiplyScalar(-.5)).add(fwd.clone().multiplyScalar(-.15)) : T['e' + (m === 'Left' ? 'R' : 'L')];
+        this.ik(B[m + 'Arm'], B[m + 'ForeArm'], B[m + 'Hand'], g, pole);
+        // segunda pasada: que la palma (no la muñeca) quede sobre la barra
+        this.root.updateMatrixWorld(true);
+        const pv = B[m + 'HandMiddle1'].getWorldPosition(new THREE.Vector3()).sub(B[m + 'Hand'].getWorldPosition(new THREE.Vector3())).multiplyScalar(.8);
+        this.ik(B[m + 'Arm'], B[m + 'ForeArm'], B[m + 'Hand'], g.clone().sub(pv), pole);
       }
       this.root.updateMatrixWorld(true);
     }
     // dedos cerrados agarrando
-    for (const m of ['Left', 'Right']) for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (const i of [1, 2, 3]) { const b = B[m + 'Hand' + f + i]; if (b) b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (m === 'Left' ? 1 : -1) * 1.2)); }
+    for (const m of ['Left', 'Right']) for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (const i of [1, 2, 3]) { const b = B[m + 'Hand' + f + i]; if (b) { const fx = window.__fax || [0, 0, 1, 1, -1]; b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(fx[0], fx[1], fx[2]), (m === 'Left' ? fx[3] : fx[4]) * 1.2)); } }
     this.root.updateMatrixWorld(true);
     this.hands = [B.LeftHand, B.RightHand].map(b => b.getWorldPosition(new THREE.Vector3()));
     this.T = T; this.k = k; this.low = low;
@@ -145,7 +168,7 @@ export class Demo3D {
       this.camFit = { cy: (top + bot) / 2, cx: this.bar ? 0 : (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2, h: top - bot + .3, w: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), this.bar ? 2.2 : 0) + .35 };
     }
     const f = this.camFit; c.set(f.cx, f.cy, f.cz);
-    const dist = Math.max(f.h, f.w * .95) / (2 * Math.tan(this.cam.fov * Math.PI / 360)) * 1.22 * ({ pike: 1.6, legcurl: 1.3, frenchpress: 1.2, pistol: 1.2 }[this.fig] || 1);
+    const t2 = 2 * Math.tan(this.cam.fov * Math.PI / 360), dist = Math.max(f.h, f.w * .95) / t2 * 1.22 * ({ pike: 1.6, legcurl: 1.3, frenchpress: 1.2, pistol: 1.2 }[this.fig] || 1);
     this.cam.position.set(c.x - Math.sin(th) * dist * .94, c.y + dist * .3, c.z + Math.cos(th) * dist * .94); this.cam.lookAt(c);
   }
   // IK de dos huesos: lleva la mano a g manteniendo el codo hacia el lado del codo del maniquí (pole)
