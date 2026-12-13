@@ -1,4 +1,4 @@
-import { EXERCISES, FIGURES, DISCIPLINES, lin } from './exercises.js';
+import { EXERCISES, FIGURES, DISCIPLINES, lin, setBodyScale } from './exercises.js';
 import { PROGRAMS, progPosition, progWeeks, sessionMinutes } from './programs.js';
 import { MUSCLES, EX_MUSCLES, STANDARDS, RANKS, RANK_COL, rankScore, ACHIEVEMENTS, ACH2 } from './muscles.js';
 import { bodySVG, medalSVG, medalBackSVG, heat } from './visuals.js';
@@ -620,11 +620,11 @@ function finishWorkout() {
   const all = workouts(); all.push(rec); store.set('workouts', all.slice(-300));
   const act = store.get('active', null); if (act && act.id === wo.prog) { act.done++; store.set('active', act); }
   store.del('wo'); if (prs.length) store.set('prCount', store.get('prCount', 0) + prs.length);
-  const days = activeDays(), fresh = checkAchievements(), ml = muscleLoad(sets, 8);
+  const days = activeDays(), fresh = checkAchievements(), ml = muscleLoad(sets, 8), kcal = kcalOf(dur / 60000, !!rec.amrap); if (kcal != null) { rec.kcal = kcal; store.set('workouts', all.slice(-300)); }
   $('finWrap').innerHTML = `<span class="eyebrow">Entreno completado</span><h1>${esc(wo.name)}</h1><p class="note">${esc(wo.progName || '')}</p>
     ${rec.amrap ? `<div class="amres"><small>Resultado AMRAP ${rec.amrap.min} min</small><span class="num">${rec.amrap.rounds}</span><span class="u">${rec.amrap.rounds === 1 ? 'ronda' : 'rondas'}${rec.amrap.extra ? ` + ${rec.amrap.extra} reps` : ''}</span>${rec.amrap.best != null ? `<em>${rec.amrap.best < rec.amrap.rounds * 1000 + rec.amrap.extra ? 'Mejor marca en este AMRAP' : `Tu mejor: ${Math.floor(rec.amrap.best / 1000)} rondas + ${rec.amrap.best % 1000}`}</em>` : ''}</div>` : ''}
     <div class="pkpis"><div><small>Duración</small><span class="num">${Math.round(dur / 60000)}</span><span class="u">min</span></div><div><small>Series</small><span class="num" style="color:var(--lime)">${sets.length}</span><span class="u">hechas</span></div>
-    <div><small>Volumen</small><span class="num">${kgf(vol)}</span><span class="u">kg</span></div><div><small>Técnica</small><span class="num" style="color:${tech != null ? scoreCol(tech) : 'var(--dim)'}">${tech ?? '–'}</span><span class="u">${tech != null ? scored.length + ' series grabadas' : 'graba series para medirla'}</span></div></div>
+    <div><small>Volumen</small><span class="num">${kgf(vol)}</span><span class="u">kg</span></div>${kcal != null ? `<div><small>Calorías</small><span class="num" style="color:var(--amb)">≈${kcal}</span><span class="u">kcal</span></div>` : ''}<div><small>Técnica</small><span class="num" style="color:${tech != null ? scoreCol(tech) : 'var(--dim)'}">${tech ?? '–'}</span><span class="u">${tech != null ? scored.length + ' series grabadas' : 'graba series para medirla'}</span></div></div>
     ${prs.length ? `<h3 style="margin-bottom:6px;color:var(--amb)">${prs.length === 1 ? 'Nuevo récord' : prs.length + ' récords nuevos'}</h3><ul class="prs">${prs.map(p => `<li><span>${esc(EX(p.ex).name)} · ${kgf(p.kg)} kg × ${p.reps}</span><span class="num">+${kgf(Math.round(p.d * 10) / 10)} kg</span></li>`).join('')}</ul>` : ''}
     <h3 style="margin:6px 0 8px">Músculos trabajados hoy</h3><div class="finbody">${bodyOf(ml.rel)}</div><div class="chips" style="justify-content:center;margin-top:8px">${musclesList(ml.raw)}</div>
     ${achStrip(fresh)}
@@ -727,23 +727,83 @@ function openOnboarding(edit = false) {
   $('obTitle').textContent = obEdit ? 'Tus datos' : '¿Qué quieres conseguir?';
   $('obLead').textContent = obEdit ? 'Cambia lo que quieras. Tu historial, récords y logros se mantienen.' : 'Con esto elegimos tu programa y lo que toca cada día. Puedes cambiarlo cuando quieras desde el icono de perfil, arriba a la derecha.';
   $('obOk').textContent = obEdit ? 'Guardar cambios' : 'Ver mi plan'; $('obSkip').textContent = obEdit ? 'Cancelar' : 'Ahora no'; $('obNote').hidden = true;
-  if (prof) { for (const k of ['sex', 'goal', 'level', 'equip', 'days']) { const r = f.querySelector(`input[name="${k}"][value="${prof[k]}"]`); if (r) r.checked = true; } f.querySelector('[name="bw"]').value = prof.bw || ''; }
+  if (prof) { for (const k of ['sex', 'goal', 'level', 'equip', 'days']) { const r = f.querySelector(`input[name="${k}"][value="${prof[k]}"]`); if (r) r.checked = true; } f.querySelector('[name="bw"]').value = prof.bw || ''; f.querySelector('[name="h"]').value = prof.h || ''; f.querySelector('[name="age"]').value = prof.age || ''; }
+  $('obCalSt').textContent = prof?.torsoCm ? `Calibrado el ${new Date(prof.calAt + 'T12:00').toLocaleDateString('es-ES')}: torso de ${kgf(prof.torsoCm)} cm.` : '';
   $('onboard').showModal();
 }
 $('profBtn').onclick = () => openOnboarding(true);
+// Medidas corporales y escala real de la cámara
+function bodyFields(f) { const n = k => parseFloat(String(f.get(k) || '').replace(',', '.')), h = n('h'), age = n('age'); return { h: h >= 120 && h <= 230 ? Math.round(h) : undefined, age: age >= 12 && age <= 99 ? Math.round(age) : undefined }; }
+function applyBody() { const p = store.get('profile', null) || {}; setBodyScale(p.torsoCm || (p.h ? p.h * 0.288 : 52)); }
+applyBody();
+const kcalOf = (min, amrap) => { const p = store.get('profile', null) || {}; if (!p.bw) return null; const met = amrap ? 8 : 5, f = p.sex === 'f' ? .92 : 1, a = p.age ? Math.max(.85, 1 - Math.max(0, p.age - 30) * .004) : 1; return Math.round(met * p.bw * (min / 60) * f * a); };
+let calS = null;
+function openCalib() { const p = store.get('profile', null) || {}; $('calRes').innerHTML = ''; $('calGo').disabled = false; $('calGo').textContent = 'Empezar';
+  $('calSt').textContent = p.h ? 'Pulsa «Empezar» cuando estés listo' : 'Primero pon tu altura en el perfil: la calibración la necesita.'; $('calGo').hidden = !p.h;
+  $('calib').classList.toggle('x', false); $('calib').showModal(); }
+$('prCal').onclick = openCalib;
+$('obCal').onclick = () => { const f = new FormData($('obForm')), b = bodyFields(f), p = store.get('profile', null) || {}; if (b.h) { p.h = b.h; store.set('profile', p); } openCalib(); };
+function calStop() { if (calS?.st) calS.st.getTracks().forEach(t => t.stop()); calS = null; $('calGo').disabled = false; }
+$('calClose').onclick = () => $('calib').close();
+$('calib').addEventListener('close', () => { calStop(); if ($('onboard').open) { const p = store.get('profile', null); $('obCalSt').textContent = p?.torsoCm ? `Calibrado: torso de ${kgf(p.torsoCm)} cm.` : ''; } });
+$('calGo').onclick = async () => {
+  $('calGo').disabled = true; $('calRes').innerHTML = ''; $('calSt').textContent = 'Abriendo la cámara…';
+  try {
+    await loadModel(); const facing = store.get('facing', 'user');
+    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    calS = { st, samples: [] }; const v = $('calVid'); v.srcObject = st; await v.play(); $('calib').querySelector('.calv').classList.toggle('mir', facing === 'user'); requestAnimationFrame(calLoop);
+  } catch (e) { $('calSt').textContent = 'No se ha podido abrir la cámara. Revisa los permisos.'; $('calGo').disabled = false; }
+};
+const CAL_NEED = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30];
+function calSample(P, W, H) {
+  if (!P || !CAL_NEED.every(i => (P[i].visibility ?? 1) > .6)) return null;
+  const q = i => [P[i].x * W, P[i].y * H], d = (a, b) => Math.hypot(q(a)[0] - q(b)[0], q(a)[1] - q(b)[1]);
+  const heel = (q(29)[1] + q(30)[1]) / 2, st = (heel - q(0)[1]) / 0.885; // nariz ≈ 92 % y talón ≈ 3 % de la estatura
+  if (st < H * .4) return null; // demasiado lejos o recortado
+  return { st, torso: (d(11, 23) + d(12, 24)) / 2, arm: (d(11, 13) + d(12, 14)) / 2, fore: (d(13, 15) + d(14, 16)) / 2, thigh: (d(23, 25) + d(24, 26)) / 2, shin: (d(25, 27) + d(26, 28)) / 2, shw: d(11, 12), hipw: d(23, 24) };
+}
+function calLoop() {
+  if (!calS) return; const v = $('calVid'), cv = $('calCv');
+  if (v.readyState >= 2 && v.currentTime !== calS.vt) {
+    calS.vt = v.currentTime; const ts = Math.max(lastTs + 1, performance.now()); lastTs = ts; let r = null;
+    try { r = landmarker.detectForVideo(v, ts); } catch (e) { }
+    const P = r?.landmarks?.[0], W = v.videoWidth, H = v.videoHeight; cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
+    const smp = calSample(P, W, H);
+    if (P) { g.strokeStyle = smp ? '#22e3ff' : '#ffb020'; g.lineWidth = Math.max(2, W / 300); for (const [a, b] of [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]]) { g.beginPath(); g.moveTo(P[a].x * W, P[a].y * H); g.lineTo(P[b].x * W, P[b].y * H); g.stroke(); } }
+    if (smp) calS.samples.push(smp);
+    const n = calS.samples.length;
+    $('calSt').textContent = smp ? `Midiendo… ${Math.min(100, Math.round(n / 45 * 100))} %` : 'Ponte de frente y que se te vea entero, de la cabeza a los pies';
+    if (n >= 45) return calDone();
+  }
+  requestAnimationFrame(calLoop);
+}
+function calDone() {
+  const p = store.get('profile', null) || {}, med = k => { const a = calS.samples.map(s => s[k]).sort((x, y) => x - y); return a[a.length >> 1]; }, k = p.h / med('st');
+  const r1 = v => Math.round(v * k * 10) / 10, B = { torso: r1(med('torso')), arm: r1(med('arm')), fore: r1(med('fore')), thigh: r1(med('thigh')), shin: r1(med('shin')), shw: r1(med('shw')), hipw: r1(med('hipw')) };
+  calStop();
+  if (!(B.torso > 30 && B.torso < 80)) { $('calSt').textContent = 'La medida ha salido rara. Aléjate un poco más y repite.'; $('calGo').textContent = 'Repetir'; return; }
+  p.torsoCm = B.torso; p.body = B; p.calAt = isoDay(); store.set('profile', p); applyBody();
+  const fem = B.thigh / B.torso, arms = (B.arm + B.fore) / B.torso;
+  const notes = [fem > .92 ? 'Fémur largo respecto al tronco: en sentadilla es normal inclinar algo más el tronco. La app lo tiene en cuenta.' : fem < .78 ? 'Fémur corto respecto al tronco: te resultará fácil bajar en sentadilla con el tronco vertical.' : 'Proporción fémur-tronco media.',
+    arms > 1.15 ? 'Brazos largos: el peso muerto te favorece y el press de banca tiene más recorrido.' : arms < .98 ? 'Brazos cortos: el press de banca te favorece por el recorrido corto.' : ''].filter(Boolean);
+  $('calSt').textContent = 'Calibración guardada';
+  $('calRes').innerHTML = `<div class="calres">${[['Torso', B.torso], ['Brazo', B.arm], ['Antebrazo', B.fore], ['Muslo', B.thigh], ['Pierna', B.shin], ['Hombros', B.shw]].map(([l, v]) => `<div><small>${l}</small><b>${kgf(v)} cm</b></div>`).join('')}</div>
+    <p class="note" style="margin:10px 0 0">${notes.map(esc).join(' ')} Desde ahora la cámara usa tu torso de ${kgf(B.torso)} cm para medir en centímetros reales.</p>`;
+  $('calGo').textContent = 'Repetir';
+}
 $('prEdit').onclick = () => openOnboarding(true);
 $('obForm').addEventListener('change', () => { if (!obEdit) return; const act = store.get('active', null), g = $('obForm').querySelector('[name="goal"]:checked')?.value, p = act && PROGRAMS.find(x => x.id === act.id);
   $('obNote').hidden = !(p && g && p.disc !== g); $('obNote').textContent = 'Tu programa actual es de otra disciplina. Al guardar te enseño los programas recomendados para tu nuevo objetivo.'; });
 $('onboard').addEventListener('close', () => {
   if ($('onboard').returnValue !== 'ok') { store.set('obSeen', true); if (view === 'home') renderHome(); return; }
   if (obEdit) { const f = new FormData($('obForm')), old = store.get('profile', {}) || {}, bw = parseFloat(String(f.get('bw') || '').replace(',', '.'));
-    const prof = { ...old, sex: f.get('sex') === 'f' ? 'f' : 'm', goal: f.get('goal'), level: f.get('level'), equip: f.get('equip'), days: +f.get('days') || 3, bw: bw > 25 && bw < 300 ? bw : undefined };
-    store.set('profile', prof); store.set('obSeen', true); const act = store.get('active', null), p = act && PROGRAMS.find(x => x.id === act.id);
+    const prof = { ...old, sex: f.get('sex') === 'f' ? 'f' : 'm', goal: f.get('goal'), level: f.get('level'), equip: f.get('equip'), days: +f.get('days') || 3, bw: bw > 25 && bw < 300 ? bw : undefined, ...bodyFields(f) };
+    store.set('profile', prof); applyBody(); store.set('obSeen', true); const act = store.get('active', null), p = act && PROGRAMS.find(x => x.id === act.id);
     if (p && p.disc !== prof.goal) { pFilter = 'all'; go('programs'); } else go(view); return; }
   const f = new FormData($('obForm'));
   const bw = parseFloat(String(f.get('bw') || '').replace(',', '.'));
-  const prof = { sex: f.get('sex') === 'f' ? 'f' : 'm', goal: f.get('goal'), level: f.get('level'), equip: f.get('equip'), days: +f.get('days') || 3, bw: bw > 25 && bw < 300 ? bw : undefined };
-  store.set('profile', prof); store.set('obSeen', true);
+  const prof = { ...(store.get('profile', null) || {}), sex: f.get('sex') === 'f' ? 'f' : 'm', goal: f.get('goal'), level: f.get('level'), equip: f.get('equip'), days: +f.get('days') || 3, bw: bw > 25 && bw < 300 ? bw : undefined, ...bodyFields(f) };
+  store.set('profile', prof); applyBody(); store.set('obSeen', true);
   const rec = recommendPrograms(prof)[0];
   if (rec && !store.get('active', null)) { store.set('active', { id: rec.id, done: 0, start: isoDay() }); go('program', rec.id); } else go('home');
 });
@@ -1209,6 +1269,7 @@ function ring(r, i, ex) {
     <circle cx="50" cy="50" r="${R}" fill="none" stroke="${scoreCol(r.score)}" stroke-width="3" stroke-dasharray="${arc * r.score / 100} ${arc}" transform="rotate(-90 50 50)" stroke-linecap="round"/>${ticks}
     <text x="50" y="52" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="28" fill="#eef3ff">${r.score}</text><text x="50" y="66" text-anchor="middle" font-family="Inter" font-size="9" fill="#8e9bbd">rep ${i + 1}</text></svg>`;
 }
+function powerOf(ex, w, v) { const bw = store.get('profile', null)?.bw || 0, load = (ex.loaded ? w : 0) + (ex.bwFrac ?? (ex.loaded ? 0 : .7)) * bw; return load > 0 && v > .05 ? `; potencia media ≈ ${Math.round(load * 9.81 * v)} W` : ''; }
 function endSet() {
   S.running = false; liveUI(false);
   if (S.stream) { S.stream.getTracks().forEach(t => t.stop()); S.stream = null; }
@@ -1266,7 +1327,7 @@ function endSet() {
         <div><span class="num" style="color:${scoreCol(avg)}">${avg}</span><small>nota media sobre 100 (${reps.slice(0, 6).map(r => r.score).join(', ')}${n > 6 ? '…' : ''})</small></div>
         <div class="rec"><span class="num" style="color:var(--vio)">${rec ? esc(rec.t) : '–'}</span><small>recomendación para la siguiente serie</small></div>
         <div><span class="num"><span style="color:var(--pink)">${fixes.length}</span> + <span style="color:var(--amb)">${borders.length}</span></span><small>a corregir: ${fixes.length} ${fixes.length === 1 ? 'error' : 'errores'}, ${borders.length} en el límite</small></div>
-        <div><span class="num">${vavg.toFixed(2)} m/s</span><small>velocidad media de subida${n >= 3 ? `; el pico cae ${Math.round(loss * 100)}%` : ''}</small></div>
+        <div><span class="num">${vavg.toFixed(2)} m/s</span><small>velocidad media de subida${n >= 3 ? `; el pico cae ${Math.round(loss * 100)}%` : ''}${powerOf(ex, w, vavg)}</small></div>
       </div>
       ${qualityWarn()}<p class="verdict">${verdict}</p>
       ${rec ? `<div class="recbox ${rec.k}"><span class="ic">${{ up: '↑', down: '↓', keep: '=' }[rec.k]}</span><span class="num">${esc(rec.t)}</span><p>${esc(rec.d)} Reps en reserva estimadas: ${rir}.</p></div>` : ''}

@@ -3,7 +3,9 @@ import { EXTRA, STRETCH } from './exercises-extra.js';
 // la señal que marca el recorrido, cuándo cuenta una rep y qué comprobaciones puntúan.
 // Landmarks BlazePose (33 puntos) en píxeles; distancias en cm estimando el tronco en TORSO_CM.
 
-export const TORSO_CM = 52;
+export let TORSO_CM = 52;
+// Escala real: torso medido en la calibración o estimado con la altura (0,288 × altura)
+export function setBodyScale(cm) { TORSO_CM = cm > 30 && cm < 80 ? cm : 52; }
 export const deg = r => r * 180 / Math.PI;
 export function ang(a, b, c) {
   const v1x = a.x - b.x, v1y = a.y - b.y, v2x = c.x - b.x, v2y = c.y - b.y;
