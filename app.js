@@ -1,6 +1,6 @@
 import { EXERCISES, FIGURES, DISCIPLINES, lin } from './exercises.js';
 import { PROGRAMS, progPosition, progWeeks, sessionMinutes } from './programs.js';
-import { MUSCLES, EX_MUSCLES, STANDARDS, RANKS, RANK_COL, rankScore, ACHIEVEMENTS } from './muscles.js';
+import { MUSCLES, EX_MUSCLES, STANDARDS, RANKS, RANK_COL, rankScore, ACHIEVEMENTS, ACH2 } from './muscles.js';
 import { bodySVG, medalSVG, medalBackSVG, heat } from './visuals.js';
 import { BODY, BODY_META } from './bodymap.js';
 
@@ -155,6 +155,18 @@ function checkAchievements() {
     'serie-limpia': fr(bestAvg, 90), 'tecnica-95': fr(bestAvg, 95), 'primer-record': fr(prc, 1), 'records-10': fr(prc, 10), 'toneladas-10': fr(bestVol, 10000), 'toneladas-100': fr(tot, 100000), 'atleta-completo': fr(discs.size, 4),
     'olimpico': (has(['arrancada', 'power-snatch']) ? 0.5 : 0) + (has(['cargada', 'power-clean']) ? 0.5 : 0), 'rango-oro': fr(bestRk, 3), 'rango-elite': fr(bestRk, 5),
     'programa': act && PROG(act.id) ? fr(act.done, progWeeks(PROG(act.id)) * PROG(act.id).days) : 0 };
+  // estadísticas de biometría para los logros ampliados
+  const St = { camN: hist.length, camReps: hist.reduce((a, h) => a + (h.reps || 0), 0), clean90: hist.filter(h => h.avg >= 90).length, bestAvg, wos: wos.length, streak: sw, maxVol: bestVol, totVol: tot, prc,
+    rk2: rk.filter(v => v >= 2).length, rk3: rk.filter(v => v >= 3).length };
+  let run = 0; St.cleanRun = 0; for (const h of hist) { run = h.avg >= 85 ? run + 1 : 0; St.cleanRun = Math.max(St.cleanRun, run); }
+  const byEx = {}; for (const h of hist) (byEx[h.ex] ||= []).push(h);
+  St.improve = Math.max(0, ...Object.values(byEx).filter(a => a.length > 1).map(a => Math.max(...a.map(h => h.avg || 0)) - (a[0].avg || 0)));
+  St.mastered = Object.values(byEx).filter(a => a.filter(h => h.avg >= 85).length >= 5).length; St.distinctEx = Object.keys(byEx).length;
+  St.musclesCam = new Set(Object.keys(byEx).flatMap(id => EX_MUSCLES[id]?.p || [])).size; St.views = new Set(Object.keys(byEx).map(id => EX(id)?.view).filter(Boolean)).size;
+  St.holdSec = hist.filter(h => EX(h.ex)?.mode === 'hold').reduce((a, h) => a + (h.best || 0), 0);
+  for (const h of hist) for (const d of EX(h.ex)?.disc || []) St['disc:' + d] = (St['disc:' + d] || 0) + 1;
+  for (const [id, a] of Object.entries(byEx)) { const e = EX(id); St['best:' + id] = Math.max(...a.map(h => h.avg || 0)); St['skill:' + id] = a.some(h => e?.mode === 'hold' ? (h.best || 0) >= (e.target || 0) : h.reps >= 1 && h.avg >= 70) ? 1 : 0; }
+  for (const [id, , , , , st, n] of ACH2) { C[id] = (St[st] || 0) >= n; achProg[id] = fr(St[st], n); }
   const fresh = []; for (const a of ACHIEVEMENTS) if (C[a[0]] && !got[a[0]]) { got[a[0]] = isoDay(); fresh.push(a); }
   if (fresh.length) store.set('ach', got);
   return fresh;
