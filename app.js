@@ -1417,7 +1417,7 @@ $('bodyAsk').addEventListener('close', () => {
   if (rv === 'cal') openCalib();
 });
 // fuera la pantalla de carga cuando la app ya está pintada
-{ const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = rm ? 300 : Math.max(0, 1500 - (performance.now() - (window.__boot0 || 0)));
+{ const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = rm ? 300 : Math.max(0, 2400 - (performance.now() - (window.__boot0 || 0)));
   setTimeout(() => { const b = $('boot'); if (!b) return; b.classList.add('out'); setTimeout(() => document.body.classList.add('enter'), 600); setTimeout(() => { b.remove(); }, 1000); setTimeout(() => document.body.classList.remove('enter'), 1800); }, wait); }
 window.__pt = { openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store }; // para pruebas
 
