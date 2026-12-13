@@ -151,11 +151,28 @@ export class Demo3D {
         const sh = B[m + 'Arm'].getWorldPosition(new THREE.Vector3());
         // rack: codos altos y hacia delante; trasera: codos abajo y atrás; si no, el codo del maniquí
         const pole = this.grip === 'rack' ? sh.clone().add(fwd.clone().multiplyScalar(.3)).add(up.clone().multiplyScalar(-.6)) : this.grip === 'back' ? sh.clone().add(up.clone().multiplyScalar(-.5)).add(fwd.clone().multiplyScalar(-.15)) : T['e' + (m === 'Left' ? 'R' : 'L')];
-        this.ik(B[m + 'Arm'], B[m + 'ForeArm'], B[m + 'Hand'], g, pole);
+        const fb = fwd.clone().multiplyScalar(-.7).add(lat.clone().multiplyScalar(sg * .5)).add(up.clone().multiplyScalar(-.5));
+        this.ik(B[m + 'Arm'], B[m + 'ForeArm'], B[m + 'Hand'], g, pole, fb);
         // segunda pasada: que la palma (no la muñeca) quede sobre la barra
         this.root.updateMatrixWorld(true);
         const pv = B[m + 'HandMiddle1'].getWorldPosition(new THREE.Vector3()).sub(B[m + 'Hand'].getWorldPosition(new THREE.Vector3())).multiplyScalar(.8);
-        this.ik(B[m + 'Arm'], B[m + 'ForeArm'], B[m + 'Hand'], g.clone().sub(pv), pole);
+        this.ik(B[m + 'Arm'], B[m + 'ForeArm'], B[m + 'Hand'], g.clone().sub(pv), pole, fb);
+      }
+      this.root.updateMatrixWorld(true);
+    }
+    // muñeca estable: fija el giro del antebrazo para que la mano no rote entre fotogramas
+    // (prono por defecto: meñique hacia fuera; supino en curl: pulgar hacia fuera)
+    {
+      const wp = n => B[n].getWorldPosition(new THREE.Vector3());
+      const latB = wp('LeftUpLeg').sub(wp('RightUpLeg')).normalize(), sup = this.fig === 'curl';
+      const fwdB = new THREE.Vector3().crossVectors(latB, wp('Neck').sub(wp('Hips')).normalize()).normalize();
+      for (const m of ['Left', 'Right']) {
+        if (!B[m + 'HandPinky1'] || !B[m + 'HandIndex1']) continue;
+        const sg = m === 'Left' ? 1 : -1, ax = wp(m + 'Hand').sub(wp(m + 'ForeArm')).normalize();
+        // con el brazo hacia el lado (elevaciones, halo) el lateral no sirve de referencia: se mezcla con «hacia atrás» de forma continua
+        const c = Math.abs(latB.dot(ax)), w = this.fig === 'raise' ? 1 : Math.min(1, Math.max(0, (c - .5) / .4));
+        const out = latB.clone().multiplyScalar((sup ? -sg : sg) * (1 - w)).add(fwdB.clone().multiplyScalar(-w));
+        this.twist(B[m + 'ForeArm'], B[m + 'HandPinky1'], B[m + 'HandIndex1'], out, ax);
       }
       this.root.updateMatrixWorld(true);
     }
@@ -176,11 +193,14 @@ export class Demo3D {
     this.cam.position.set(c.x - Math.sin(th) * dist * .94, c.y + dist * .3, c.z + Math.cos(th) * dist * .94); this.cam.lookAt(c);
   }
   // IK de dos huesos: lleva la mano a g manteniendo el codo hacia el lado del codo del maniquí (pole)
-  ik(a, b, c, g, pole) {
+  ik(a, b, c, g, pole, fb) {
     a.updateWorldMatrix(true, true);
     const pa = a.getWorldPosition(new THREE.Vector3()), pb = b.getWorldPosition(new THREE.Vector3()), pc = c.getWorldPosition(new THREE.Vector3());
     const l1 = pa.distanceTo(pb), l2 = pb.distanceTo(pc), d = Math.min(l1 + l2 - 1e-3, Math.max(1e-3, pa.distanceTo(g)));
-    const dir = g.clone().sub(pa).normalize(), pl = pole.clone().sub(pa); pl.sub(dir.clone().multiplyScalar(pl.dot(dir))).normalize();
+    const dir = g.clone().sub(pa).normalize(), pl = pole.clone().sub(pa); pl.sub(dir.clone().multiplyScalar(pl.dot(dir)));
+    // con el brazo casi recto el codo del maniquí cae sobre la línea hombro-mano y el codo saltaría de lado: se mezcla con una dirección por defecto
+    if (fb) { const fp = fb.clone().sub(dir.clone().multiplyScalar(fb.dot(dir))).normalize(); pl.add(fp.multiplyScalar(.6 * l1)); }
+    pl.normalize();
     const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
     const elbow = pa.clone().add(dir.clone().multiplyScalar(x)).add(pl.multiplyScalar(y));
     this.aim(a, b, pa, elbow); this.aim(b, c, elbow, pa.clone().add(dir.multiplyScalar(d)));
@@ -199,7 +219,9 @@ export class Demo3D {
     const u = up.clone().normalize(), cur = l.getWorldPosition(new THREE.Vector3()).sub(r.getWorldPosition(new THREE.Vector3()));
     const pc = cur.sub(u.clone().multiplyScalar(cur.dot(u))).normalize(), pt = tgtLat.clone().sub(u.clone().multiplyScalar(tgtLat.dot(u))).normalize();
     if (pc.lengthSq() < 1e-6 || pt.lengthSq() < 1e-6) return;
-    this.rotWorld(bone, new THREE.Quaternion().setFromUnitVectors(pc, pt));
+    // giro alrededor del eje u (con setFromUnitVectors, si pc y pt son opuestos, el eje sería cualquiera y el hueso saltaría)
+    const ang = Math.atan2(new THREE.Vector3().crossVectors(pc, pt).dot(u), pc.dot(pt));
+    this.rotWorld(bone, new THREE.Quaternion().setFromAxisAngle(u, ang));
   }
   rotWorld(bone, q) {
     const wq = bone.getWorldQuaternion(new THREE.Quaternion()), pq = bone.parent.getWorldQuaternion(new THREE.Quaternion());
@@ -269,7 +291,7 @@ export class Demo3D {
       if (P['pb' + s]) { const f = fwd.clone().setY(0).normalize(); P['pb' + s].position.copy(h).add(new V3(0, -.03, 0)); yaw(P['pb' + s], f); floor(P['pb' + s], P['pb' + s].position.y); }
       const m = s === 'L' ? 'Right' : 'Left', db = P['db' + s], kb = P['kb' + s];
       if (db) { db.visible = !(close && s === 'R'); db.position.copy(close ? hm : h).add(palm(m).multiplyScalar(close ? .6 : 1)); if (close) orient(db, Y); else orient(db, wb(m + 'HandIndex1').sub(wb(m + 'HandPinky1'))); }
-      if (kb) { kb.visible = !(close && s === 'R'); const dir = (close ? hm.clone().sub(wb('LeftForeArm').add(wb('RightForeArm')).multiplyScalar(.5)) : h.clone().sub(wb(m + 'ForeArm'))).normalize(); kb.position.copy(close ? hm : h).add(dir.clone().multiplyScalar(.15)); kb.quaternion.setFromUnitVectors(Y, dir.clone().negate()); }
+      if (kb) { kb.visible = !(close && s === 'R'); const dir = (close ? hm.clone().sub(wb('LeftForeArm').add(wb('RightForeArm')).multiplyScalar(.5)) : h.clone().sub(wb(m + 'ForeArm'))).normalize(); kb.position.copy(close ? hm : h).add(dir.clone().multiplyScalar(.15)); const ky = dir.clone().negate(), kx = lat.clone().sub(ky.clone().multiplyScalar(lat.dot(ky))); if (kx.lengthSq() < 1e-4) kx.copy(fwd); kx.normalize(); kb.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(kx, ky, new V3().crossVectors(kx, ky))); }
     }
     if (P.cable) {
       const f = fwd.clone().setY(0).normalize();
