@@ -1648,12 +1648,77 @@ const MANI_CUES = {
   bench: { 1: ['w', 'Baja controlado al pecho'], 2: ['e', 'Codos a unos 45°'], 3: ['w', 'Empuja en línea recta'] },
   deadlift: { 0: ['s', 'Espalda neutra, barra pegada'], 1: ['hip', 'Empuja el suelo con las piernas'], 2: ['hip', 'Bloquea la cadera arriba'], 3: ['w', 'Barra pegada a las piernas'] },
   swing: { 0: ['w', 'Brazos relajados, altura del pecho'], 1: ['hip', 'Cadera atrás, no sentadilla'], 2: ['w', 'Pesa entre las piernas'], 3: ['hip', 'Explota con la cadera'] },
+  curl: { 1: ['e', 'Codos pegados al cuerpo'], 2: ['w', 'Aprieta arriba'], 3: ['w', 'Baja lento hasta estirar'] },
+  lunge: { 1: ['k', 'Rodilla en línea con el pie'], 2: ['hip', 'Tronco recto, baja vertical'], 3: ['a', 'Empuja con el talón delantero'] },
+  row: { 0: ['s', 'Espalda recta, pecho fuera'], 1: ['e', 'Tira con los codos'], 2: ['s', 'Junta las escápulas'], 3: ['w', 'Estira controlado'] },
+  press: { 0: ['hip', 'Glúteo y abdomen apretados'], 1: ['w', 'Barra en línea recta'], 2: ['e', 'Bloquea los codos arriba'], 3: ['e', 'Baja hasta la barbilla'] },
+  pulldown: { 1: ['e', 'Codos hacia abajo y atrás'], 2: ['w', 'Barra al pecho'], 3: ['w', 'Sube controlado'] },
+  pullup: { 0: ['s', 'Hombros activos'], 1: ['e', 'Codos hacia las costillas'], 2: ['h', 'Barbilla sobre la barra'], 3: ['w', 'Baja hasta estirar los brazos'] },
+  rdl: { 1: ['hip', 'Cadera atrás, rodillas casi fijas'], 2: ['w', 'Barra pegada, espalda neutra'], 3: ['hip', 'Empuja la cadera adelante'] },
+  cablerow: { 1: ['e', 'Tira con los codos pegados'], 2: ['s', 'Junta las escápulas'], 3: ['w', 'Estira sin encorvarte'] },
+  pushup: { 1: ['hip', 'Cuerpo recto como una tabla'], 2: ['e', 'Codos a 45°, pecho cerca'], 3: ['w', 'Empuja el suelo'] },
+  raise: { 1: ['e', 'Codos un poco flexionados'], 2: ['w', 'Hasta la altura del hombro'], 3: ['w', 'Baja controlado'] },
+  plank: { 1: ['h', 'Cuello neutro'], 2: ['hip', 'Glúteo y abdomen apretados'] },
+  calf: { 1: ['a', 'Sube sobre la punta'], 2: ['a', 'Pausa arriba'], 3: ['a', 'Baja hasta estirar'] },
+  pushdown: { 1: ['e', 'Codos fijos y pegados'], 2: ['w', 'Extiende del todo'], 3: ['w', 'Sube controlado'] },
+  frenchpress: { 1: ['e', 'Codos fijos hacia el techo'], 2: ['w', 'Extiende del todo'], 3: ['w', 'Baja controlado'] },
+  dip: { 1: ['s', 'Hombros abajo, pecho adelante'], 2: ['e', 'Codos a 90°'], 3: ['w', 'Empuja hasta bloquear'] },
+  pike: { 1: ['h', 'Cabeza por delante de las manos'], 2: ['e', 'Codos hacia atrás'], 3: ['w', 'Empuja hasta bloquear'] },
+  bridge: { 0: ['h', 'Barbilla al pecho'], 1: ['a', 'Empuja con los talones'], 2: ['hip', 'Aprieta el glúteo arriba'], 3: ['hip', 'Baja controlado'] },
+  thrust: { 0: ['h', 'Barbilla al pecho'], 1: ['a', 'Empuja con los talones'], 2: ['hip', 'Aprieta el glúteo arriba'], 3: ['hip', 'Baja controlado'] },
+  legraise: { 1: ['hip', 'Sube sin balancearte'], 2: ['a', 'Piernas a la altura de la cadera'], 3: ['a', 'Baja lento'] },
+  ohs: { 1: ['w', 'Barra sobre la mitad del pie'], 2: ['k', 'Rodillas hacia fuera'], 3: ['s', 'Pecho arriba, brazos bloqueados'] },
+  pull: { 1: ['hip', 'Extiende la cadera explosivo'], 2: ['s', 'Encoge los hombros arriba'], 3: ['w', 'Barra pegada al bajar'] },
+  legext: { 1: ['a', 'Extiende del todo'], 2: ['k', 'Pausa arriba'], 3: ['a', 'Baja controlado'] },
+  legpress: { 1: ['k', 'Rodillas en línea con los pies'], 2: ['hip', 'Lumbar pegada al respaldo'], 3: ['a', 'Empuja sin bloquear'] },
+  legcurl: { 1: ['a', 'Flexiona hasta el glúteo'], 2: ['hip', 'Cadera pegada al banco'], 3: ['a', 'Baja lento'] },
+  invrow: { 1: ['e', 'Tira con los codos'], 2: ['s', 'Pecho a la barra'], 3: ['hip', 'Cuerpo recto'] },
+  pistol: { 1: ['k', 'Rodilla en línea con el pie'], 2: ['hip', 'Baja con control'], 3: ['a', 'Empuja con todo el pie'] },
+  frontlever: { 2: ['hip', 'Cuerpo recto y horizontal'] }, planche: { 2: ['s', 'Hombros por delante de las manos'] },
+  lsit: { 2: ['a', 'Piernas rectas y arriba'] }, handstand: { 2: ['hip', 'Cuerpo en línea, abdomen firme'] },
+  snatch: { 0: ['s', 'Hombros por delante de la barra'], 1: ['hip', 'Extiende cadera y rodillas'], 2: ['w', 'Brazos bloqueados arriba'], 3: ['hip', 'Levántate con la barra estable'] },
+  clean: { 0: ['s', 'Hombros por delante de la barra'], 1: ['hip', 'Extiende cadera y rodillas'], 2: ['e', 'Codos altos en el rack'], 3: ['hip', 'Levántate con el pecho arriba'] },
+  jerk: { 0: ['e', 'Codos altos, barra en los hombros'], 1: ['k', 'Fondo corto y vertical'], 2: ['w', 'Bloquea los brazos'], 3: ['a', 'Junta los pies con la barra arriba'] },
+  muscleup: { 1: ['hip', 'Tirón explosivo'], 2: ['w', 'Muñecas sobre la barra'], 3: ['e', 'Empuja hasta bloquear'] },
+  abduct: { 1: ['k', 'Abre con el glúteo'], 2: ['k', 'Pausa abierto'], 3: ['k', 'Cierra controlado'] },
+  adduct: { 1: ['k', 'Cierra apretando'], 2: ['k', 'Pausa cerrado'], 3: ['k', 'Abre controlado'] },
 };
+// Errores típicos: modificadores de la pose (b = profundidad del movimiento, 0..1)
+const mvJ = (re, dx, dy, dz, useB = true) => (n, q, b) => re.test(n) ? [q[0] + dx * (useB ? b : 1), q[1] + dy * (useB ? b : 1), q[2] + dz * (useB ? b : 1)] : q;
+const outJ = (j, d, useB = true) => (n, q, b) => n === j + 'L' ? [q[0] - d * (useB ? b : 1), q[1], q[2]] : n === j + 'R' ? [q[0] + d * (useB ? b : 1), q[1], q[2]] : q;
+const allJ = (...fs) => (n, q, b) => fs.reduce((r, f) => f(n, r, b), q);
+const UPPER = /^[sew][LR]$|^h$/;
 const MANI_ERR = {
-  squat: { t: 'Rodillas hacia dentro', j: ['kL', 'kR'], at: 'k', mod: (n, q, b) => n === 'kL' ? [q[0] + 3.6 * b, q[1], q[2]] : n === 'kR' ? [q[0] - 3.6 * b, q[1], q[2]] : q },
-  bench: { t: 'Codos demasiado abiertos', j: ['eL', 'eR'], at: 'e', mod: (n, q, b) => n === 'eL' ? [q[0] - 4.5 * b, q[1] - 1.5 * b, q[2] + 2 * b] : n === 'eR' ? [q[0] + 4.5 * b, q[1] - 1.5 * b, q[2] + 2 * b] : q },
-  deadlift: { t: 'Espalda redondeada', j: ['torso'], at: 's', curve: b => -2.8 * b, mod: (n, q, b) => /^[sew][LR]$|^h$/.test(n) ? [q[0], q[1] + 2.6 * b, q[2] + (n === 'h' ? 2.4 : 1.2) * b] : q },
-  swing: { t: 'Sentadilla en vez de bisagra', j: ['kL', 'kR', 'hL', 'hR'], at: 'k', mod: (n, q, b) => /^k[LR]$/.test(n) ? [q[0], q[1] + 1.2 * b, q[2] + 5.5 * b] : /^h[LR]$/.test(n) ? [q[0], q[1] + 3 * b, q[2] + 1.5 * b] : q },
+  squat: { t: 'Rodillas hacia dentro', j: ['kL', 'kR'], at: 'k', mod: outJ('k', -3.6) },
+  bench: { t: 'Codos demasiado abiertos', j: ['eL', 'eR'], at: 'e', mod: allJ(outJ('e', 4.5), mvJ(/^e[LR]$/, 0, -1.5, 2)) },
+  deadlift: { t: 'Espalda redondeada', j: ['torso'], at: 's', curve: b => -2.8 * b, mod: (n, q, b) => UPPER.test(n) ? [q[0], q[1] + 2.6 * b, q[2] + (n === 'h' ? 2.4 : 1.2) * b] : q },
+  swing: { t: 'Sentadilla en vez de bisagra', j: ['kL', 'kR', 'hL', 'hR'], at: 'k', mod: allJ(mvJ(/^k[LR]$/, 0, 1.2, 5.5), mvJ(/^h[LR]$/, 0, 3, 1.5)) },
+  curl: { t: 'Codos se van hacia delante', j: ['eL', 'eR'], at: 'e', mod: allJ(mvJ(/^e[LR]$/, 0, -2, 5), mvJ(/^w[LR]$/, 0, -2, 3)) },
+  lunge: { t: 'Rodilla hacia dentro', j: ['kL', 'kR'], at: 'k', mod: outJ('k', -3.2) },
+  row: { t: 'Espalda redondeada', j: ['torso'], at: 's', c: 1, curve: () => -2.6, mod: mvJ(UPPER, 0, 2, 1, false) },
+  press: { t: 'Arquear la zona lumbar', j: ['torso'], at: 'hip', c: 1, curve: () => 2.4, mod: mvJ(UPPER, 0, 0, -3, false) },
+  pulldown: { t: 'Echarse atrás para tirar', j: ['torso'], at: 's', mod: mvJ(UPPER, 0, 0, -4.5) },
+  pullup: { t: 'Balanceo con las piernas', j: ['kL', 'kR', 'aL', 'aR'], at: 'k', mod: allJ(mvJ(/^k[LR]$/, 0, -2, 5), mvJ(/^a[LR]$/, 0, -3, 7)) },
+  rdl: { t: 'Rodillas demasiado dobladas', j: ['kL', 'kR', 'hL', 'hR'], at: 'k', mod: allJ(mvJ(/^k[LR]$/, 0, 1, 4.5), mvJ(/^h[LR]$/, 0, 2.5, 1)) },
+  cablerow: { t: 'Balancear el tronco', j: ['torso'], at: 's', mod: mvJ(UPPER, 0, 0, -4.5) },
+  pushup: { t: 'Cadera hundida', j: ['torso', 'hL', 'hR'], at: 'hip', c: 1, mod: allJ(mvJ(/^h[LR]$/, 0, 3.4, 0, false), mvJ(/^k[LR]$/, 0, 1.6, 0, false)) },
+  plank: { t: 'Cadera hundida', j: ['torso', 'hL', 'hR'], at: 'hip', c: 1, mod: allJ(mvJ(/^h[LR]$/, 0, 3.4, 0, false), mvJ(/^k[LR]$/, 0, 1.6, 0, false)) },
+  raise: { t: 'Subir los hombros', j: ['sL', 'sR'], at: 's', mod: mvJ(/^s[LR]$|^h$/, 0, -2.2, 0) },
+  pushdown: { t: 'Codos se separan del cuerpo', j: ['eL', 'eR'], at: 'e', c: 1, mod: allJ(mvJ(/^e[LR]$/, 0, -2.5, 3.5, false), outJ('e', 2.5, false)) },
+  frenchpress: { t: 'Codos abiertos', j: ['eL', 'eR'], at: 'e', c: 1, mod: outJ('e', 3.5, false) },
+  dip: { t: 'Hombros encogidos', j: ['sL', 'sR'], at: 's', c: 1, mod: mvJ(/^s[LR]$|^h$/, 0, -2.5, 0, false) },
+  bridge: { t: 'No subir la cadera del todo', j: ['hL', 'hR', 'torso'], at: 'hip', c: 1, mod: mvJ(/^h[LR]$/, 0, 3.2, 0, false) },
+  thrust: { t: 'No subir la cadera del todo', j: ['hL', 'hR', 'torso'], at: 'hip', c: 1, mod: mvJ(/^h[LR]$/, 0, 3.2, 0, false) },
+  ohs: { t: 'Barra adelantada', j: ['wL', 'wR', 'eL', 'eR'], at: 'w', c: 1, mod: allJ(mvJ(/^w[LR]$/, 0, 1, 5, false), mvJ(/^e[LR]$/, 0, .5, 2.5, false)) },
+  legpress: { t: 'Rodillas hacia dentro', j: ['kL', 'kR'], at: 'k', c: 1, mod: outJ('k', -3, false) },
+  frontlever: { t: 'Cadera caída', j: ['torso', 'hL', 'hR'], at: 'hip', c: 1, mod: allJ(mvJ(/^h[LR]$/, 0, 3.5, 0, false), mvJ(/^[ka][LR]$/, 0, 5, 0, false)) },
+  planche: { t: 'Cadera caída', j: ['torso', 'hL', 'hR'], at: 'hip', c: 1, mod: allJ(mvJ(/^h[LR]$/, 0, 3.5, 0, false), mvJ(/^[ka][LR]$/, 0, 5, 0, false)) },
+  lsit: { t: 'Piernas caídas', j: ['kL', 'kR', 'aL', 'aR'], at: 'a', c: 1, mod: allJ(mvJ(/^k[LR]$/, 0, 2, 0, false), mvJ(/^a[LR]$/, 0, 5, -2, false)) },
+  handstand: { t: 'Espalda arqueada', j: ['torso'], at: 'hip', c: 1, curve: () => 2.6, mod: mvJ(/^[ka][LR]$/, 0, 0, -3.5, false) },
+  invrow: { t: 'Cadera hundida', j: ['torso', 'hL', 'hR'], at: 'hip', c: 1, mod: mvJ(/^h[LR]$/, 0, 3.2, 0, false) },
+  snatch: { t: 'Barra lejos del cuerpo', j: ['wL', 'wR', 'eL', 'eR'], at: 'w', c: 1, mod: allJ(mvJ(/^w[LR]$/, 0, 0, 5, false), mvJ(/^e[LR]$/, 0, 0, 2.5, false)) },
+  clean: { t: 'Barra lejos del cuerpo', j: ['wL', 'wR', 'eL', 'eR'], at: 'w', c: 1, mod: allJ(mvJ(/^w[LR]$/, 0, 0, 5, false), mvJ(/^e[LR]$/, 0, 0, 2.5, false)) },
+  jerk: { t: 'Codos bajos en el rack', j: ['eL', 'eR'], at: 'e', c: 1, mod: mvJ(/^e[LR]$/, 0, 3, -2.5, false) },
 };
 function maniInner(ex, k, opt = {}) {
   const fig = ex.fig, eq = ex.equip, KF = MANI_KEYS[fig];
@@ -1804,7 +1869,7 @@ function maniInner(ex, k, opt = {}) {
       return `<g><circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="2.4" fill="none" stroke="${col}" stroke-width=".6"/><circle cx="${f1(p[0])}" cy="${f1(p[1])}" r=".9" fill="${col}"/><path d="M${f1(p[0])} ${f1(p[1])}L${f1(ex_)} ${f1(by + h / 2)}" stroke="${col}" stroke-width=".45"/><rect x="${f1(bx)}" y="${f1(by)}" width="${f1(w)}" height="${f1(h)}" rx="1.6" fill="#07101f" fill-opacity=".9" stroke="${col}" stroke-width=".5"/><text x="${f1(bx + 2)}" y="${f1(by + h - 2.05)}" font-size="${fs}" font-weight="600" font-family="Inter,system-ui,sans-serif" fill="${col}">${text}</text></g>`;
     };
     const badge = (t, col) => `<g><rect x="-3" y="-3" width="${f1(t.length * 1.75 + 5)}" height="5.6" rx="1.4" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-width=".4"/><text x="-.6" y="1.05" font-size="3" font-weight="700" letter-spacing=".15" font-family="Inter,system-ui,sans-serif" fill="${col}">${t}</text></g>`;
-    if (ER) cue = bf > .25 ? call(ER.at, '✕ ' + ER.t, '#ff2d55') : '';
+    if (ER) cue = ER.c || bf > .25 ? call(ER.at, '✕ ' + ER.t, '#ff2d55') : '';
     else { const c = CU[opt.ph]; if (c) cue = call(c[0], c[1], '#c6ff3d'); }
   }
   return (fig === 'muscleup' ? '' : floor) + `<g fill="none" stroke="${ER ? '#ff6d85' : '#7fe8ff'}" stroke-width="1.8" stroke-opacity=".75" stroke-linejoin="round" filter="url(#mgG)">${sil.map(d => `<path d="${d.replace('|', ' ')}"/>`).join('')}</g>`
@@ -1837,7 +1902,7 @@ function animateManis(t) {
       pi = ex.mode === 'hold' ? 2 : k < 0.1 ? 0 : k > 0.9 ? 2 : Math.sin(t / 1700) > 0 ? 1 : 3;
     }
     if (window.__maniPh != null) pi = window.__maniPh;
-    const err = window.__maniErr ?? (!!MANI_ERR[ex.fig] && cyc % 2 === 1);
+    const err = !!MANI_ERR[ex.fig] && (window.__maniErr ?? cyc % 2 === 1);
     label = err ? 'Error típico: ' + MANI_ERR[ex.fig].t : ph[pi] ?? ph.at(-1);
     g.innerHTML = maniInner(ex, k, { ph: pi, err }); g.style.opacity = op;
     if (lb) { lb.textContent = label; lb.classList.toggle('bad', err); }
