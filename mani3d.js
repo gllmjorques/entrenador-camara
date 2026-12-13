@@ -5,8 +5,8 @@ import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
 
 let modelP = null;
 // el .glb; si no se puede servir (vista previa), el mismo modelo embebido en un módulo JS
-const loadModel = () => modelP ??= new Promise((ok, ko) => new GLTFLoader().load(new URL('./models/xbot.glb', import.meta.url).href, ok, undefined, () =>
-  import('./models/xbot_glb.js').then(m => { const b = Uint8Array.from(atob(m.default), c => c.charCodeAt(0)); new GLTFLoader().parse(b.buffer, '', ok, ko); }).catch(ko)));
+const loadModel = () => modelP ??= new Promise((ok, ko) => new GLTFLoader().load(new URL('./models/fitmale.glb', import.meta.url).href, ok, undefined, () =>
+  import('./models/fitmale_glb.js').then(m => { const b = Uint8Array.from(atob(m.default), c => c.charCodeAt(0)); new GLTFLoader().parse(b.buffer, '', ok, ko); }).catch(ko)));
 
 // Huesos por grupo muscular (para teñir lo que trabaja). front: true = cara delantera
 const MUS_BONES = {
@@ -47,6 +47,7 @@ export class Demo3D {
       if (!o.isSkinnedMesh) return;
       if (o.name === 'Beta_Joints') { o.material = new THREE.MeshStandardMaterial({ color: DARK, roughness: .5, metalness: .3 }); return; }
       const geo = o.geometry, n = geo.attributes.position.count;
+      if (!geo.attributes.normal) geo.computeVertexNormals();
       geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
       o.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .15, emissive: new THREE.Color('#0a2c48'), emissiveIntensity: .6 });
       this.surf = o;
@@ -61,6 +62,7 @@ export class Demo3D {
       }
       // cuerpo atlético: más hombro, pecho, espalda y brazo; cadera más estrecha (mezclando los pesos de piel)
       const AMT = { Spine2: .03, Spine1: .016, Neck: .018, Shoulder: .034, Arm: .024, ForeArm: .013, UpLeg: .008, Leg: .006 };
+      if (o.name === 'Fit_Body') geo.userData.athletic = true;
       if (!geo.userData.athletic) for (let i = 0; i < n; i++) {
         let a = 0, hip = 0;
         for (let k = 0; k < 4; k++) {

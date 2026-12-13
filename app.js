@@ -1703,7 +1703,7 @@ function renderDemo(ex) {
     ${ex.nodemo ? '' : `<div class="dg"><div class="dfig${use3d ? ' m3d' : ''}"><span class="dph">${esc(ex.phases[0])}</span>${fig}${use3d ? '<canvas class="d3c"></canvas><svg class="d3cue"></svg><span class="d3load">Cargando 3D…</span>' : ''}<span class="dtempo">${hold ? `Aguanta ${ex.target} s` : 'Ritmo: 2 s en cada fase'}</span></div></div>`}
     <div class="drow"><div class="dmus">${bodyOf(lv, k => lv[k] ? (lv[k] === 1 ? '#c6ff3d' : '#c6ff3d66') : null)}<p>${m.p.map(k => esc(MNAME[k])).join(', ')}${m.s.length ? `<br><span style="opacity:.7">y ${m.s.map(k => esc(MNAME[k]).toLowerCase()).join(', ')}</span>` : ''}</p></div>
     <ol>${ex.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>
-    <a class="dvid" href="${yt}" target="_blank" rel="noopener">${ICON.play}<span>Ver vídeos de ejemplo en YouTube</span></a>`;
+    <a class="dvid" href="${yt}" target="_blank" rel="noopener">${ICON.play}<span>Ver vídeos de ejemplo en YouTube</span></a>${use3d ? `<p class="dcred">Modelo 3D basado en <a href="https://sketchfab.com/3d-models/free-base-model-fit-male-type-character-5fba35bf8057445c826c0e2debfcc9ef" target="_blank" rel="noopener">«Free Base Model - Fit Male Type Character»</a> de <a href="https://sketchfab.com/michael.fry" target="_blank" rel="noopener">Michael Fry</a>, licencia <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Esqueleto de Mixamo (Adobe).</p>` : ''}`;
   if (!ex.nocam) $('demoTg').onclick = () => { store.set('demoOff', !off); renderDemo(ex); };
   $('tips').closest('.sec').hidden = !off;
   startAnim();
