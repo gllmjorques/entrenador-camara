@@ -279,7 +279,10 @@ function renderProgram(id) {
 }
 
 /* ---------- Ejercicios ---------- */
-let filter = 'all', eqF = 'all', musF = new Set(), query = '';
+let filter = 'all', eqF = 'all', musF = new Set(), query = '', showNC = false;
+const NC_DISC = ['movilidad', 'atletico'];
+const camOk = (e, disc) => showNC || !e.nocam || NC_DISC.includes(disc);
+const moreNC = (n, disc) => NC_DISC.includes(disc) ? '' : showNC ? `<button type="button" class="morenc" data-morenc>Ocultar ejercicios sin cámara</button>` : n ? `<button type="button" class="morenc" data-morenc>Ver más ejercicios (sin cámara) · ${n}</button>` : '';
 const EQ = [['all', 'Todo el material'], ['barra', 'Barra'], ['mancuernas', 'Mancuernas'], ['kettlebell', 'Kettlebell'], ['maq', 'Máquinas y poleas'], ['pc', 'Peso corporal']];
 const eqMatch = (e, f) => f === 'all' || (f === 'maq' ? ['máquina', 'polea'].includes(e.equip) : f === 'pc' ? ['peso corporal', 'barra de dominadas', 'barra baja', 'paralelas'].includes(e.equip) : e.equip === f);
 const MUSG = [['all', 'Todos los músculos'], ['pecho', 'Pecho', ['pecho']], ['espalda', 'Espalda', ['espalda', 'trapecio', 'lumbar']], ['hombros', 'Hombros', ['hombros']], ['biceps', 'Bíceps', ['biceps']], ['triceps', 'Tríceps', ['triceps']], ['antebrazo', 'Antebrazo', ['antebrazo']], ['abdomen', 'Abdomen y core', ['abdomen']], ['gluteo', 'Glúteo', ['gluteo']], ['cuadriceps', 'Cuádriceps', ['cuadriceps']], ['isquios', 'Isquios', ['isquios']], ['aductores', 'Aductores', ['aductores']], ['gemelos', 'Gemelos', ['gemelos']]];
@@ -315,8 +318,9 @@ function renderLibrary() {
 }
 function renderList() {
   const hist = store.get('hist', []), q = fold(query.trim());
-  const list = EXERCISES.filter(e => (filter === 'all' || e.disc.includes(filter)) && eqMatch(e, eqF) && musMatch(e, musF) && (!q || fold(e.name + ' ' + e.muscles + ' ' + e.group).includes(q)));
-  $('count').textContent = list.length + (list.length === 1 ? ' ejercicio' : ' ejercicios') + ' · ' + list.reduce((a, e) => a + e.checks.length, 0) + ' comprobaciones de técnica';
+  const all = EXERCISES.filter(e => (filter === 'all' || e.disc.includes(filter)) && eqMatch(e, eqF) && musMatch(e, musF) && (!q || fold(e.name + ' ' + e.muscles + ' ' + e.group).includes(q)));
+  const list = all.filter(e => camOk(e, filter)), nCam = list.filter(e => !e.nocam).length;
+  $('count').textContent = nCam + (nCam === 1 ? ' ejercicio' : ' ejercicios') + ' con cámara · ' + list.reduce((a, e) => a + e.checks.length, 0) + ' comprobaciones de técnica' + (list.length > nCam ? ` · ${list.length - nCam} sin cámara` : '');
   $('grid').innerHTML = list.length ? list.map(e => {
     const last = hist.filter(h => h.ex === e.id).at(-1), dc = DISC(e.disc[0]).color;
     const lastTxt = last ? (e.mode === 'hold' ? `${last.reps} ${last.reps === 1 ? 'intento' : 'intentos'}` : `${last.weight ? last.weight + ' kg × ' : ''}${last.reps} reps`) : 'Sin registros';
@@ -326,13 +330,13 @@ function renderList() {
       <span class="c4 m">${esc(lastTxt)}${last ? `<br><span style="color:var(--dim)">${esc(last.date)}</span>` : ''}</span>
       <span class="sc" style="color:${last ? scoreCol(last.avg) : 'var(--dim)'}">${last ? last.avg : '–'}</span>
       <svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>`;
-  }).join('') : '<div class="emptyc">Nada coincide. Prueba con otro nombre o quita algún filtro.</div>';
+  }).join('') + moreNC(all.length - list.length, filter) : (all.length ? moreNC(all.length, filter) : '<div class="emptyc">Nada coincide. Prueba con otro nombre o quita algún filtro.</div>');
 }
 $('filters').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { filter = b.dataset.g; renderLibrary(); } });
 musWire('musFilters', () => musF, v => { musF = v; renderLibrary(); });
 $('eqFilters').addEventListener('click', e => { const b = e.target.closest('[data-eq]'); if (b) { eqF = b.dataset.eq; renderLibrary(); } });
 $('q').addEventListener('input', e => { query = e.target.value; renderList(); });
-$('grid').addEventListener('click', e => { const c = e.target.closest('.row'); if (c) openExercise(c.dataset.id); });
+$('grid').addEventListener('click', e => { if (e.target.closest('[data-morenc]')) { showNC = !showNC; return renderList(); } const c = e.target.closest('.row'); if (c) openExercise(c.dataset.id); });
 
 /* ---------- Progreso ---------- */
 function renderProgress() {
@@ -580,12 +584,14 @@ function renderPicker() {
   $('pkEq').innerHTML = EQ.map(([id, n]) => `<button type="button" class="fbtn" aria-pressed="${pickEq === id}" data-e="${id}">${esc(n)}</button>`).join('');
   $('pkMus').innerHTML = musSel('pkMus', pickMus);
   const q = fold($('pkQ').value.trim());
-  const list = EXERCISES.filter(e => (pickDisc === 'all' || e.disc.includes(pickDisc)) && eqMatch(e, pickEq) && musMatch(e, pickMus) && (!q || fold(e.name + ' ' + e.muscles + ' ' + e.group).includes(q)));
-  $('pkList').innerHTML = list.length ? list.map(e => `<label class="pkrow"><input type="checkbox" value="${e.id}" ${pickSel.has(e.id) ? 'checked' : ''}>${exFig(e, DISC(e.disc[0]).color)}<span><b>${esc(e.name)}</b><small>${esc(e.group)} · ${esc(e.equip)} · ${esc(e.level)}${e.nocam ? ' · sin cámara' : ''}</small></span><i class="pkck">${ICON.check}</i></label>`).join('') : '<p class="emptyc">Nada coincide con la búsqueda.</p>';
+  const all = EXERCISES.filter(e => (pickDisc === 'all' || e.disc.includes(pickDisc)) && eqMatch(e, pickEq) && musMatch(e, pickMus) && (!q || fold(e.name + ' ' + e.muscles + ' ' + e.group).includes(q)));
+  const list = all.filter(e => camOk(e, pickDisc) || pickSel.has(e.id)), more = moreNC(all.length - list.length, pickDisc);
+  $('pkList').innerHTML = list.length ? list.map(e => `<label class="pkrow"><input type="checkbox" value="${e.id}" ${pickSel.has(e.id) ? 'checked' : ''}>${exFig(e, DISC(e.disc[0]).color)}<span><b>${esc(e.name)}</b><small>${esc(e.group)} · ${esc(e.equip)} · ${esc(e.level)}${e.nocam ? ' · sin cámara' : ''}</small></span><i class="pkck">${ICON.check}</i></label>`).join('') + more : (more || '<p class="emptyc">Nada coincide con la búsqueda.</p>');
   $('pkAdd').textContent = pickSel.size ? `Añadir ${pickSel.size} ${pickSel.size === 1 ? 'ejercicio' : 'ejercicios'}` : 'Elige ejercicios';
   $('pkAdd').disabled = !pickSel.size;
 }
 $('pkQ').addEventListener('input', renderPicker);
+$('pkList').addEventListener('click', e => { if (e.target.closest('[data-morenc]')) { e.preventDefault(); showNC = !showNC; renderPicker(); } });
 $('pkDisc').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { pickDisc = b.dataset.d; renderPicker(); } });
 musWire('pkMus', () => pickMus, v => { pickMus = v; renderPicker(); });
 $('pkEq').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (b) { pickEq = b.dataset.e; renderPicker(); } });
