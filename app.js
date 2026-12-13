@@ -1664,16 +1664,17 @@ function printReport({ rec, prs, ml }) {
 function renderDemo(ex) {
   const d = $('demo'), off = !ex.nocam && store.get('demoOff', false), m = EX_MUSCLES[ex.id] || { p: [], s: [] }, col = DISC(ex.disc[0]).color, hold = ex.mode === 'hold';
   const lv = Object.fromEntries(MUSCLES.map(x => [x.id, m.p.includes(x.id) ? 1 : m.s.includes(x.id) ? 0.45 : 0]));
-  const fig = ex.nodemo ? '' : maniSVG(ex);
+  const fig = ex.nodemo ? '' : maniSVG(ex), can3d = !ex.nodemo && DEMO3D.has(ex.fig), use3d = can3d && store.get('demo3d', true);
   const yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent('cómo hacer ' + ex.name + ' técnica');
   d.className = 'demo' + (off ? ' off' : '');
-  d.innerHTML = `<div class="dh"><h3>Cómo se hace</h3>${ex.nocam ? '' : `<button type="button" id="demoTg">${off ? 'Ver demo' : 'Ocultar'}</button>`}</div>
+  d.innerHTML = `<div class="dh"><h3>Cómo se hace</h3><span style="display:flex;gap:8px">${can3d && !off ? `<button type="button" id="d3Tg">${use3d ? 'Ver clásico' : 'Ver en 3D'}</button>` : ''}${ex.nocam ? '' : `<button type="button" id="demoTg">${off ? 'Ver demo' : 'Ocultar'}</button>`}</span></div>
     ${ex.nocam ? `<p class="dnocam">${ICON.cam}<span>Este ejercicio no se analiza con cámara. Síguelo con la demo y apunta ${ex.mode === 'hold' ? 'los segundos' : 'kilos y reps'} en tu entreno.</span></p>` : ''}
-    ${ex.nodemo ? '' : `<div class="dg"><div class="dfig"><span class="dph">${esc(ex.phases[0])}</span>${fig}<span class="dtempo">${hold ? `Aguanta ${ex.target} s` : 'Ritmo: 2 s en cada fase'}</span></div></div>`}
+    ${ex.nodemo ? '' : `<div class="dg"><div class="dfig${use3d ? ' m3d' : ''}"><span class="dph">${esc(ex.phases[0])}</span>${fig}${use3d ? '<canvas class="d3c"></canvas><svg class="d3cue"></svg><span class="d3load">Cargando 3D…</span>' : ''}<span class="dtempo">${hold ? `Aguanta ${ex.target} s` : 'Ritmo: 2 s en cada fase'}</span></div></div>`}
     <div class="drow"><div class="dmus">${bodyOf(lv, k => lv[k] ? (lv[k] === 1 ? '#c6ff3d' : '#c6ff3d66') : null)}<p>${m.p.map(k => esc(MNAME[k])).join(', ')}${m.s.length ? `<br><span style="opacity:.7">y ${m.s.map(k => esc(MNAME[k]).toLowerCase()).join(', ')}</span>` : ''}</p></div>
     <ol>${ex.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>
     <a class="dvid" href="${yt}" target="_blank" rel="noopener">${ICON.play}<span>Ver vídeos de ejemplo en YouTube</span></a>`;
   if (!ex.nocam) $('demoTg').onclick = () => { store.set('demoOff', !off); renderDemo(ex); };
+  if ($('d3Tg')) $('d3Tg').onclick = () => { store.set('demo3d', !use3d); renderDemo(ex); };
   $('tips').closest('.sec').hidden = !off;
   startAnim();
 }
@@ -1685,6 +1686,28 @@ const MANI_ANG = { squat: 35, ohs: 30, swing: 115, rdl: 50, deadlift: 125, pull:
   handstand: 45, frontlever: 60, planche: 55, muscleup: 55, snatch: 75, clean: 75, calf: 40, legraise: 55, jerk: 70, adduct: 25, abduct: 25 };
 const SEAT3 = (kx, ax) => { const j = { h: [0, 22, -4] }; for (const [s, g] of [['L', -1], ['R', 1]]) Object.assign(j, { ['s' + s]: [7.2 * g, 32, -5], ['e' + s]: [10 * g, 46, -3], ['w' + s]: [11 * g, 58, 1], ['h' + s]: [4.6 * g, 60, 0], ['k' + s]: [kx * g, 61, 18], ['a' + s]: [ax * g, 78, 21] }); return { j3: j }; };
 const MANI_3D = { adduct: [SEAT3(17, 18), SEAT3(5.5, 5.5)], abduct: [SEAT3(5.5, 5.5), SEAT3(17, 18)] };
+// Demo 3D con humanoide real (en prueba en estos movimientos)
+const DEMO3D = new Set(['squat', 'bench', 'deadlift']);
+const BAD3D = { torso: ['Hips', 'Spine', 'Spine1', 'Spine2'] };
+const badBones = js => js.flatMap(j => { if (BAD3D[j]) return BAD3D[j]; const m = j.endsWith('L') ? 'Right' : 'Left', b = j[0]; return { k: ['UpLeg', 'Leg'], e: ['Arm', 'ForeArm'], s: ['Shoulder', 'Arm'], h: ['UpLeg'], a: ['Leg', 'Foot'], w: ['ForeArm', 'Hand'] }[b]?.map(x => m + x) || []; });
+let d3 = null, d3Mod = null;
+function draw3D(box, ex, k, ph, err) {
+  const cv = box.querySelector('.d3c'); if (!cv) return;
+  if (!d3Mod) { d3Mod = import('./mani3d.js').catch(e => { console.warn(e); box.classList.remove('m3d'); }); return; }
+  if (!d3 || d3.cv !== cv) {
+    if (d3?.inst) { d3.inst.r.dispose(); d3.inst.r.forceContextLoss?.(); }
+    d3 = { cv, inst: null }; d3Mod.then(m => { if (d3.cv === cv && m) d3.inst = new m.Demo3D(cv); }); return;
+  }
+  if (!d3.inst) return;
+  const out = {}; maniInner(ex, k, { ph, err, out }); out.bad = badBones(out.bad);
+  if (!d3.inst.frame(out, EX_MUSCLES[ex.id] || { p: [], s: [] })) return;
+  box.querySelector('.d3load')?.remove();
+  const sv = box.querySelector('.d3cue'), w = d3.inst.w, h = d3.inst.h; sv.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const c = out.cue, p = c && d3.inst.screen(c.j);
+  if (!p) { sv.innerHTML = ''; return; }
+  const fs = 13, tw = c.t.length * fs * .55 + 16, th = fs + 12, rt = p[0] >= w / 2, bx = rt ? Math.min(w - tw - 6, p[0] + 30) : Math.max(6, p[0] - 30 - tw), by = Math.max(34, Math.min(h - th - 30, p[1] - 44)), ex_ = rt ? bx : bx + tw;
+  sv.innerHTML = `<circle cx="${p[0]}" cy="${p[1]}" r="9" fill="none" stroke="${c.col}" stroke-width="2"/><circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${c.col}"/><path d="M${p[0]} ${p[1]}L${ex_} ${by + th / 2}" stroke="${c.col}" stroke-width="1.5"/><rect x="${bx}" y="${by}" width="${tw}" height="${th}" rx="7" fill="#07101f" fill-opacity=".9" stroke="${c.col}" stroke-width="1.5"/><text x="${bx + 8}" y="${by + th - 8}" font-size="${fs}" font-weight="600" font-family="Inter,system-ui,sans-serif" fill="${c.col}">${esc(c.t)}</text>`;
+}
 const MANI_PITCH = { adduct: .55, abduct: .55 };
 const KB2 = ['swing', 'squat', 'rdl', 'deadlift', 'legraise'];
 // Levantamientos técnicos: secuencia de fotogramas (perfil, mirando a +x) para que la barra siga su trayectoria real
@@ -1958,6 +1981,11 @@ function maniInner(ex, k, opt = {}) {
     if (ER) cue = ER.c || bf > .25 ? call(ER.at, '✕ ' + ER.t, '#ff2d55') : '';
     else { const c = CU[opt.ph]; if (c) cue = call(c[0], c[1], '#c6ff3d'); }
   }
+  if (opt.out) {
+    const c = ER ? [ER.at, '✕ ' + ER.t, '#ff2d55', ER.c || bf > .25] : CU?.[opt.ph] ? [CU[opt.ph][0], CU[opt.ph][1], '#c6ff3d', true] : null;
+    const jn = c && (c[0] === 'hip' ? 'h' + nearS : c[0] === 'h' ? 'h' : c[0] + nearS);
+    Object.assign(opt.out, { id: ex.id, fig, eq, grip, low: fit.low, ang: ex.ang ?? MANI_ANG[fig] ?? 40, J: Object.fromEntries(Object.keys(A).map(n => [n, P3(n)])), bad: ER ? ER.j : [], cue: c && c[3] ? { j: jn, t: c[1], col: c[2] } : null });
+  }
   return (fig === 'muscleup' ? '' : floor) + `<g fill="none" stroke="${ER ? '#ff6d85' : '#7fe8ff'}" stroke-width="1.8" stroke-opacity=".75" stroke-linejoin="round" filter="url(#mgG)">${sil.map(d => `<path d="${d.replace('|', ' ')}"/>`).join('')}</g>`
     + items.map(x => x[1]).join('') + dots + arrow + cue;
 }
@@ -1990,7 +2018,9 @@ function animateManis(t) {
     if (window.__maniPh != null) pi = window.__maniPh;
     const err = !!MANI_ERR[ex.fig] && (window.__maniErr ?? cyc % 2 === 1);
     label = err ? 'Error típico: ' + MANI_ERR[ex.fig].t : ph[pi] ?? ph.at(-1);
-    g.innerHTML = maniInner(ex, k, { ph: pi, err }); g.style.opacity = op;
+    const box = svg.parentNode;
+    if (box.classList.contains('m3d')) { draw3D(box, ex, k, pi, err); g.style.opacity = op; }
+    else { g.innerHTML = maniInner(ex, k, { ph: pi, err }); g.style.opacity = op; }
     if (lb) { lb.textContent = label; lb.classList.toggle('bad', err); }
   }
   requestAnimationFrame(animateManis);

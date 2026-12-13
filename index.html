@@ -6,6 +6,7 @@
 <title>Repscope</title>
 <meta name="claude:search" content="Entrenador personal que usa la cámara del móvil para seguir tu postura con un esqueleto y marcadores numerados sobre el vídeo, contar repeticiones, medir ángulos, tiempos y velocidad, y puntuar cada una. Incluye inicio con racha semanal y entreno del día, programas por fases de halterofilia, calistenia, hipertrofia y fuerza, entreno guiado con tabla de series y descanso, biblioteca de ejercicios, correcciones en pantalla, informe de laboratorio por serie y recomendación de subir o bajar peso. Estética tecnológica oscura con colores eléctricos y cifras grandes.">
 <meta name="theme-color" content="#070a12">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="modulepreload" href="app.js"><link rel="modulepreload" href="exercises.js"><link rel="modulepreload" href="exercises-extra.js"><link rel="modulepreload" href="programs.js"><link rel="modulepreload" href="muscles.js"><link rel="modulepreload" href="visuals.js"><link rel="modulepreload" href="bodymap.js">
 <link rel="icon" href="icon.svg">
@@ -735,6 +736,11 @@ body.enter main [data-view]:not([hidden]) > *:nth-child(n+5){animation-delay:.28
 @keyframes enterFade{from{opacity:0}to{opacity:1}}
 @keyframes enterUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#boot *,#boot .bootin{animation:none!important;opacity:1!important;transform:none!important;stroke-dashoffset:0!important}#boot i::after{transform:none}body.enter *{animation:none!important}}
+.dfig .d3c,.dfig .d3cue,.dfig .d3load{display:none}
+.dfig.m3d svg.mani{visibility:hidden}
+.dfig.m3d .d3c{display:block;position:absolute;inset:0;width:100%;height:100%}
+.dfig.m3d .d3cue{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.dfig.m3d .d3load{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--mute);font-size:13px}
 </style>
 </head>
 <body>
