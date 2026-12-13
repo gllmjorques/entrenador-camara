@@ -1265,7 +1265,7 @@ out.style.display = 'none';
 checkAchievements();
 go('home');
 if (!store.get('obSeen', false) && !store.get('profile', null)) setTimeout(openOnboarding, 400);
-window.__pt = { blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store }; // para pruebas
+window.__pt = { openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store }; // para pruebas
 
 // ---------- Visor 3D de medallas ----------
 function fmtAch(d) { return 'Conseguido el ' + new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); }
@@ -1510,15 +1510,81 @@ function printReport({ rec, prs, ml }) {
 function renderDemo(ex) {
   const d = $('demo'), off = store.get('demoOff', false), m = EX_MUSCLES[ex.id] || { p: [], s: [] }, col = DISC(ex.disc[0]).color, hold = ex.mode === 'hold';
   const lv = Object.fromEntries(MUSCLES.map(x => [x.id, m.p.includes(x.id) ? 1 : m.s.includes(x.id) ? 0.45 : 0]));
-  const fig = figSVG(ex.fig, col).replace('<svg class="fig"', `<svg class="fig" data-ph="${esc(ex.phases.join('|'))}"${hold ? ' data-hold="1"' : ''}`);
+  const fig = maniSVG(ex);
   const yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent('cómo hacer ' + ex.name + ' técnica');
   d.className = 'demo' + (off ? ' off' : '');
   d.innerHTML = `<div class="dh"><h3>Cómo se hace</h3><button type="button" id="demoTg">${off ? 'Ver demo' : 'Ocultar'}</button></div>
-    <div class="dg"><div class="dfig"><span class="dph">${esc(ex.phases[0])}</span>${fig}<span class="dtempo">${hold ? `Aguanta ${ex.target} s` : 'Ritmo: baja 2 s · sube con fuerza'}</span></div>
-    <div class="dmus">${bodyOf(lv, k => lv[k] ? (lv[k] === 1 ? '#c6ff3d' : '#c6ff3d66') : null)}<p>${m.p.map(k => esc(MNAME[k])).join(', ')}${m.s.length ? `<br><span style="opacity:.7">y ${m.s.map(k => esc(MNAME[k]).toLowerCase()).join(', ')}</span>` : ''}</p></div></div>
-    <ol>${ex.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+    <div class="dg"><div class="dfig"><span class="dph">${esc(ex.phases[0])}</span>${fig}<span class="dtempo">${hold ? `Aguanta ${ex.target} s` : 'Ritmo: 2 s en cada fase'}</span></div></div>
+    <div class="drow"><div class="dmus">${bodyOf(lv, k => lv[k] ? (lv[k] === 1 ? '#c6ff3d' : '#c6ff3d66') : null)}<p>${m.p.map(k => esc(MNAME[k])).join(', ')}${m.s.length ? `<br><span style="opacity:.7">y ${m.s.map(k => esc(MNAME[k]).toLowerCase()).join(', ')}</span>` : ''}</p></div>
+    <ol>${ex.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>
     <a class="dvid" href="${yt}" target="_blank" rel="noopener">${ICON.play}<span>Ver vídeos de ejemplo en YouTube</span></a>`;
   $('demoTg').onclick = () => { store.set('demoOff', !off); renderDemo(ex); };
   $('tips').closest('.sec').hidden = !off;
   startAnim();
 }
+
+/* ---------- Maniquí de la demo ---------- */
+function maniInner(ex, k) {
+  const { poses: [a, b], seg } = figPoses(ex.fig), front = !a.s;
+  const P = n => [a[n][0] + (b[n][0] - a[n][0]) * k, a[n][1] + (b[n][1] - a[n][1]) * k];
+  const L = (p, q, w, c) => { const A = P(p), B = P(q); return `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`; };
+  const skin = 'url(#mgS)', far = '#3a4a70', eq = ex.equip, fig = ex.fig;
+  let o = '', g = '';
+  // suelo
+  const feet = front ? Math.max(a.aL[1], b.aL[1]) : Math.max(a.a[1], b.a[1]);
+  o += `<line x1="-4" x2="104" y1="${feet + 3}" y2="${feet + 3}" stroke="#22e3ff" stroke-opacity=".35" stroke-width=".8"/>`;
+  if (fig === 'bench' || fig === 'frenchpress') o += `<rect x="8" y="${a.hp[1] + 3}" width="58" height="5" rx="2" fill="#1c2a48" stroke="#2f4470" stroke-width=".6"/><line x1="16" x2="16" y1="${a.hp[1] + 8}" y2="${feet + 3}" stroke="#2f4470" stroke-width="2.4"/><line x1="58" x2="58" y1="${a.hp[1] + 8}" y2="${feet + 3}" stroke="#2f4470" stroke-width="2.4"/>`;
+  if (fig === 'thrust') o += `<rect x="2" y="${a.s[1] + 4}" width="26" height="6" rx="2" fill="#1c2a48" stroke="#2f4470" stroke-width=".6"/><rect x="6" y="${a.s[1] + 10}" width="18" height="${feet - a.s[1] - 7}" fill="#16213a"/>`;
+  if (fig === 'pullup' || fig === 'pulldown' || eq === 'barra de dominadas') o += `<line x1="14" x2="86" y1="4" y2="4" stroke="#8aa0c8" stroke-width="2.4" stroke-linecap="round"/>`;
+  // trayectoria del punto que más se mueve
+  const js = [...new Set(seg.flatMap(x => [x[0], x[1]]))].concat('h');
+  const mv = js.map(j => [j, Math.hypot(b[j][0] - a[j][0], b[j][1] - a[j][1])]).sort((x, y) => y[1] - x[1])[0][0];
+  if (Math.hypot(b[mv][0] - a[mv][0], b[mv][1] - a[mv][1]) > 6) o += `<path d="M${a[mv][0]} ${a[mv][1]} L${b[mv][0]} ${b[mv][1]}" stroke="#22e3ff" stroke-width="1" stroke-dasharray="2.5 2" marker-start="url(#mgA)" marker-end="url(#mgA)" opacity=".8"/>`;
+  if (front) {
+    const T = ['sL', 'sR', 'hR', 'hL'].map(P);
+    g += L('hL', 'kL', 9, skin) + L('kL', 'aL', 7, skin) + L('hR', 'kR', 9, skin) + L('kR', 'aR', 7, skin);
+    g += `<path d="M${T.map(p => p.join(' ')).join('L')}Z" fill="url(#mgT)" stroke="#9fe9ff" stroke-width=".6" stroke-linejoin="round"/>`;
+    g += L('sL', 'eL', 6.5, skin) + L('eL', 'wL', 5.5, skin) + L('sR', 'eR', 6.5, skin) + L('eR', 'wR', 5.5, skin);
+    const hd = P('h'), nk = [(P('sL')[0] + P('sR')[0]) / 2, (P('sL')[1] + P('sR')[1]) / 2];
+    g += `<line x1="${nk[0]}" y1="${nk[1]}" x2="${hd[0]}" y2="${hd[1]}" stroke="${skin}" stroke-width="4.5" stroke-linecap="round"/><circle cx="${hd[0]}" cy="${hd[1]}" r="6.2" fill="url(#mgH)" stroke="#9fe9ff" stroke-width=".6"/>`;
+    const wl = P('wL'), wr = P('wR');
+    if (eq === 'barra') g += `<line x1="${wl[0] - 12}" y1="${wl[1]}" x2="${wr[0] + 12}" y2="${wr[1]}" stroke="#cfd8ea" stroke-width="1.8" stroke-linecap="round"/><rect x="${wl[0] - 13}" y="${wl[1] - 7}" width="3.4" height="14" rx="1" fill="#c6ff3d"/><rect x="${wr[0] + 9.6}" y="${wr[1] - 7}" width="3.4" height="14" rx="1" fill="#c6ff3d"/>`;
+    else if (eq === 'mancuernas') for (const w of [wl, wr]) g += `<rect x="${w[0] - 4.5}" y="${w[1] - 1.5}" width="9" height="3" rx="1" fill="#cfd8ea"/><rect x="${w[0] - 6}" y="${w[1] - 3.5}" width="2.6" height="7" rx="1" fill="#c6ff3d"/><rect x="${w[0] + 3.4}" y="${w[1] - 3.5}" width="2.6" height="7" rx="1" fill="#c6ff3d"/>`;
+    else if (eq === 'polea') g += `<line x1="${(wl[0] + wr[0]) / 2}" y1="${wl[1]}" x2="50" y2="0" stroke="#8aa0c8" stroke-width=".8"/><line x1="${wl[0]}" y1="${wl[1]}" x2="${wr[0]}" y2="${wr[1]}" stroke="#cfd8ea" stroke-width="1.6"/>`;
+    else if (eq === 'kettlebell') { const c = [(wl[0] + wr[0]) / 2, (wl[1] + wr[1]) / 2 + 6]; g += `<circle cx="${c[0]}" cy="${c[1]}" r="5" fill="#ffb020"/><path d="M${c[0] - 3} ${c[1] - 4} Q${c[0]} ${c[1] - 10} ${c[0] + 3} ${c[1] - 4}" fill="none" stroke="#ffb020" stroke-width="1.6"/>`; }
+  } else {
+    const off = P => P; // lado lejano: misma pose, más oscuro y desplazado
+    const Lf = (p, q, w) => { const A = P(p), B = P(q); return `<line x1="${A[0] + 1.6}" y1="${A[1] - .8}" x2="${B[0] + 1.6}" y2="${B[1] - .8}" stroke="${far}" stroke-width="${w}" stroke-linecap="round"/>`; };
+    g += Lf('hp', 'k', 9) + Lf('k', 'a', 7) + Lf('s', 'e', 6.5) + Lf('e', 'w', 5.5);
+    if (a.k2) g += L('hp', 'k2', 9, far) + L('k2', 'a2', 7, far);
+    g += L('hp', 'k', 9.5, skin) + L('k', 'a', 7.5, skin);
+    const an = P('a'), kn = P('k'), dir = an[0] >= P('hp')[0] - 30 ? 1 : 1; g += `<line x1="${an[0]}" y1="${an[1]}" x2="${an[0] + 5 * dir}" y2="${an[1]}" stroke="${skin}" stroke-width="4" stroke-linecap="round"/>`;
+    g += L('s', 'hp', 13, 'url(#mgT)');
+    const hd = P('h'), sh = P('s');
+    g += `<line x1="${sh[0]}" y1="${sh[1]}" x2="${hd[0]}" y2="${hd[1]}" stroke="${skin}" stroke-width="4.5" stroke-linecap="round"/><circle cx="${hd[0]}" cy="${hd[1]}" r="6.2" fill="url(#mgH)" stroke="#9fe9ff" stroke-width=".6"/>`;
+    g += L('s', 'e', 7, skin) + L('e', 'w', 6, skin);
+    const w = P('w');
+    if (eq === 'barra' && !['pushup', 'dip', 'plank', 'pike'].includes(fig)) g += `<circle cx="${w[0]}" cy="${w[1]}" r="9" fill="rgba(198,255,61,.18)" stroke="#c6ff3d" stroke-width="2"/><circle cx="${w[0]}" cy="${w[1]}" r="1.6" fill="#cfd8ea"/>`;
+    else if (eq === 'mancuernas') g += `<rect x="${w[0] - 4}" y="${w[1] - 2.6}" width="8" height="5.2" rx="2" fill="#c6ff3d"/>`;
+    else if (eq === 'kettlebell') g += `<circle cx="${w[0]}" cy="${w[1] + 5}" r="4.6" fill="#ffb020"/><path d="M${w[0] - 2.6} ${w[1] + 1.6} Q${w[0]} ${w[1] - 3} ${w[0] + 2.6} ${w[1] + 1.6}" fill="none" stroke="#ffb020" stroke-width="1.5"/>`;
+    else if (eq === 'polea') { const anc = ['pushdown', 'pulldown', 'pullup'].includes(fig) ? [w[0], 0] : fig === 'cablerow' ? [104, w[1]] : [w[0] + 30, feet]; g += `<line x1="${w[0]}" y1="${w[1]}" x2="${anc[0]}" y2="${anc[1]}" stroke="#8aa0c8" stroke-width=".8"/><circle cx="${w[0]}" cy="${w[1]}" r="2" fill="#cfd8ea"/>`; }
+  }
+  return o + `<g>${g}</g>`;
+}
+function maniSVG(ex) {
+  return `<svg class="mani" viewBox="-4 -4 108 104" data-mani="${ex.id}" aria-hidden="true"><defs>
+    <linearGradient id="mgS" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100"><stop offset="0" stop-color="#7fe8ff"/><stop offset="1" stop-color="#3b8fd6"/></linearGradient>
+    <linearGradient id="mgT" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="30" y2="100"><stop offset="0" stop-color="#9ff2ff"/><stop offset="1" stop-color="#2d6fb8"/></linearGradient>
+    <radialGradient id="mgH" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#c8f7ff"/><stop offset="1" stop-color="#4aa6e0"/></radialGradient>
+    <marker id="mgA" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L6 3L0 6z" fill="#22e3ff"/></marker></defs>
+    <g class="mg">${maniInner(ex, 0)}</g></svg>`;
+}
+function animateManis(t) {
+  const k = window.__maniK ?? (1 - Math.cos(t / 1700)) / 2;
+  for (const svg of document.querySelectorAll('[data-view]:not([hidden]) svg[data-mani]')) {
+    const ex = EX(svg.dataset.mani); svg.querySelector('.mg').innerHTML = maniInner(ex, k);
+    const lb = svg.parentNode.querySelector('.dph'), ph = ex.phases; if (lb) lb.textContent = ex.mode === 'hold' ? ph[2] : k < 0.1 ? ph[0] : k > 0.9 ? ph[2] : Math.sin(t / 1700) > 0 ? ph[1] : ph[3];
+  }
+  requestAnimationFrame(animateManis);
+}
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(animateManis);
