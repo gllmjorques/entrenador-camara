@@ -1,3 +1,4 @@
+import { EXTRA_MUSCLES } from './exercises-extra.js';
 // Grupos musculares, qué trabaja cada ejercicio, estándares de fuerza para los rangos y logros.
 export const MUSCLES = [
   { id: 'pecho', name: 'Pecho', side: 'f' }, { id: 'hombros', name: 'Hombros', side: 'fb' }, { id: 'biceps', name: 'Bíceps', side: 'f' },
@@ -82,6 +83,15 @@ export const EX_MUSCLES = {
   'flexiones-diamante': M('triceps pecho', 'hombros'), 'flexiones-inclinadas': M('pecho', 'triceps'), 'flexiones-declinadas': M('pecho hombros', 'triceps'), 'fondos-banco': M('triceps', 'pecho hombros'),
   'flexiones-pino': M('hombros triceps', 'trapecio'), 'elevacion-piernas': M('abdomen'), 'rodillas-pecho': M('abdomen'), 'colgado': M('antebrazo', 'espalda'), 'hollow': M('abdomen'), 'sentadilla-isometrica': M('cuadriceps', 'gluteo'),
 };
+Object.assign(EX_MUSCLES, EXTRA_MUSCLES, {
+  'fl-tuck': M('espalda', 'abdomen hombros'), 'fl-tuck-avanzado': M('espalda abdomen', 'hombros'), 'fl-una-pierna': M('espalda abdomen', 'hombros'), 'fl-straddle': M('espalda abdomen', 'hombros gluteo'),
+  'planche-lean': M('hombros', 'abdomen pecho'), 'planche-tuck': M('hombros', 'abdomen pecho triceps'), 'planche-tuck-avanzado': M('hombros abdomen', 'pecho triceps'), 'planche-straddle': M('hombros abdomen', 'pecho triceps gluteo'),
+  'lsit-tuck': M('abdomen', 'triceps'), 'lsit-una-pierna': M('abdomen', 'triceps cuadriceps'), 'v-sit': M('abdomen', 'triceps hombros'),
+  'pino-pared-pecho': M('hombros', 'abdomen triceps trapecio'), 'pino-pared-espalda': M('hombros', 'abdomen triceps'), 'flexiones-pino-pared': M('hombros triceps', 'trapecio abdomen'),
+  'pistol-cajon': M('cuadriceps gluteo'), 'pistol-asistido': M('cuadriceps gluteo'), 'muscle-up-negativo': M('espalda pecho triceps', 'biceps'), 'muscle-up-banda': M('espalda pecho triceps', 'biceps'),
+  'dominada-pecho': M('espalda biceps', 'trapecio'), 'dominada-arquero': M('espalda biceps', 'antebrazo'), 'dominada-l': M('espalda abdomen', 'biceps'),
+  'flexion-arquero': M('pecho triceps', 'hombros'), 'flexion-pseudo-planche': M('hombros pecho', 'triceps abdomen'), 'fondos-anillas': M('pecho triceps', 'hombros'), 'dragon-flag': M('abdomen', 'lumbar gluteo'),
+});
 
 // Estándares para los rangos. kind 'bw': 1RM estimado / peso corporal; 'reps': reps en una serie; 'hold': segundos aguantados.
 // Umbrales de Bronce, Plata, Oro, Platino y Élite.

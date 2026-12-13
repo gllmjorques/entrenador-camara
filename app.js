@@ -321,7 +321,7 @@ function renderList() {
     const last = hist.filter(h => h.ex === e.id).at(-1), dc = DISC(e.disc[0]).color;
     const lastTxt = last ? (e.mode === 'hold' ? `${last.reps} ${last.reps === 1 ? 'intento' : 'intentos'}` : `${last.weight ? last.weight + ' kg × ' : ''}${last.reps} reps`) : 'Sin registros';
     return `<button class="row" data-id="${e.id}">${exFig(e, dc)}
-      <span><b>${esc(e.name)}</b><span class="m">${e.disc.map(id => `<i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${DISC(id).color};margin-right:3px"></i>`).join('')} ${esc(e.group)} · ${esc(e.muscles)}</span><span class="m2">${esc(e.equip)} · ${esc(e.level)} · ${esc(lastTxt)}</span></span>
+      <span><b>${esc(e.name)}</b><span class="m">${e.disc.map(id => `<i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${DISC(id).color};margin-right:3px"></i>`).join('')} ${esc(e.group)} · ${esc(e.muscles)}</span><span class="m2">${esc(e.equip)} · ${esc(e.level)} · ${esc(lastTxt)}</span>${e.nocam ? '<span class="nctag">sin cámara</span>' : ''}</span>
       <span class="c3 m">${esc(e.equip)}<br>${esc(e.level)} ${lvBars(e.level)}</span>
       <span class="c4 m">${esc(lastTxt)}${last ? `<br><span style="color:var(--dim)">${esc(last.date)}</span>` : ''}</span>
       <span class="sc" style="color:${last ? scoreCol(last.avg) : 'var(--dim)'}">${last ? last.avg : '–'}</span>
@@ -430,7 +430,7 @@ function setRows(it, e, hold) {
     <span class="pv">${s.prev ? `${s.prev.kg ? kgf(s.prev.kg) + ' × ' : ''}${s.prev.reps}` : '—'}</span>
     <input inputmode="decimal" aria-label="Kilos serie ${j + 1}" data-f="kg" value="${s.kg ?? ''}" placeholder="${hold ? '—' : e.loaded ? 'kg' : '0'}" ${hold ? 'disabled' : ''}>
     <input inputmode="numeric" aria-label="${hold ? 'Segundos' : 'Repeticiones'} serie ${j + 1}" data-f="reps" value="${s.reps ?? ''}" placeholder="${hold ? parseInt(it.reps) : s.target}">
-    <button class="tq" data-cam="${j}" aria-label="Grabar serie ${j + 1} con la cámara" style="${s.score != null ? `color:${scoreCol(s.score)};border-style:solid` : ''}">${s.score != null ? s.score : ICON.cam}</button>
+    ${e.nocam ? '<span class="tq nc" title="Sin cámara: apunta kilos y reps"></span>' : `<button class="tq" data-cam="${j}" aria-label="Grabar serie ${j + 1} con la cámara" style="${s.score != null ? `color:${scoreCol(s.score)};border-style:solid` : ''}">${s.score != null ? s.score : ICON.cam}</button>`}
     <button class="ck" data-ck="${j}" aria-label="Marcar serie ${j + 1} como hecha" aria-pressed="${s.done}">${ICON.check}</button></div>`).join('');
 }
 function renderWorkout() {
@@ -581,7 +581,7 @@ function renderPicker() {
   $('pkMus').innerHTML = musSel('pkMus', pickMus);
   const q = fold($('pkQ').value.trim());
   const list = EXERCISES.filter(e => (pickDisc === 'all' || e.disc.includes(pickDisc)) && eqMatch(e, pickEq) && musMatch(e, pickMus) && (!q || fold(e.name + ' ' + e.muscles + ' ' + e.group).includes(q)));
-  $('pkList').innerHTML = list.length ? list.map(e => `<label class="pkrow"><input type="checkbox" value="${e.id}" ${pickSel.has(e.id) ? 'checked' : ''}>${exFig(e, DISC(e.disc[0]).color)}<span><b>${esc(e.name)}</b><small>${esc(e.group)} · ${esc(e.equip)} · ${esc(e.level)}</small></span><i class="pkck">${ICON.check}</i></label>`).join('') : '<p class="emptyc">Nada coincide con la búsqueda.</p>';
+  $('pkList').innerHTML = list.length ? list.map(e => `<label class="pkrow"><input type="checkbox" value="${e.id}" ${pickSel.has(e.id) ? 'checked' : ''}>${exFig(e, DISC(e.disc[0]).color)}<span><b>${esc(e.name)}</b><small>${esc(e.group)} · ${esc(e.equip)} · ${esc(e.level)}${e.nocam ? ' · sin cámara' : ''}</small></span><i class="pkck">${ICON.check}</i></label>`).join('') : '<p class="emptyc">Nada coincide con la búsqueda.</p>';
   $('pkAdd').textContent = pickSel.size ? `Añadir ${pickSel.size} ${pickSel.size === 1 ? 'ejercicio' : 'ejercicios'}` : 'Elige ejercicios';
   $('pkAdd').disabled = !pickSel.size;
 }
@@ -779,6 +779,7 @@ function openExercise(id, ctx = null) {
   $('exName').textContent = ex.name;
   $('camHint').innerHTML = setupGuide(ex);
   $('tips').innerHTML = ex.tips.map(t => `<li>${esc(t)}</li>`).join('');
+  $('session').classList.toggle('nocam', !!ex.nocam);
   renderDemo(ex);
   const w = ctx?.kg ?? store.get('w.' + id, null);
   $('weight').value = w ?? ''; $('weight').closest('label').hidden = !ex.loaded || ex.mode === 'hold';
@@ -794,7 +795,7 @@ function resetSet() {
   const ex = S.ex; S.blk = { i: 0, base: 0, part: 0, t0: Date.now(), done: false }; clearTimeout(S.blkT); hideRepPause(); setTimeout(updBlkHud, 0);
   S.eng = ex.mode === 'hold' ? new HoldEngine(ex) : new RepEngine(ex);
   S.ready = S.mode !== 'live'; S.setupT0 = performance.now(); S.okRun = 0; S.badSince = 0; S.q = { n: 0, ok: 0, fails: {}, tips: {} }; S.uiTick = 0; $('setupBox').hidden = true; S.reps = []; S.hist = []; S.trail = []; S.frames = 0; S.posed = 0; S.prevPt = null; S.v = 0; S.lastCue = null;
-  $('exMeta').textContent = `vista ${ex.view} · ${ex.group.toLowerCase()} · sin reps aún`;
+  $('exMeta').textContent = ex.nocam ? `${ex.group} · ${ex.equip} · ${ex.level} · ${ex.muscles}` : `vista ${ex.view} · ${ex.group.toLowerCase()} · sin reps aún`;
   $('lastScore').textContent = '–'; $('lastScore').style.color = '';
   $('tabs').innerHTML = ex.phases.map(p => `<span>${esc(p)}</span>`).join('');
   $('reps').innerHTML = [1, 2, 3].map(i => `<div class="rep"><small>rep ${i}</small><div class="num" style="color:var(--dim)">–</div><div class="bars">${ex.checks.map(() => '<i></i>').join('')}</div></div>`).join('');
@@ -1508,17 +1509,18 @@ function printReport({ rec, prs, ml }) {
 
 /* ---------- Demo del ejercicio ---------- */
 function renderDemo(ex) {
-  const d = $('demo'), off = store.get('demoOff', false), m = EX_MUSCLES[ex.id] || { p: [], s: [] }, col = DISC(ex.disc[0]).color, hold = ex.mode === 'hold';
+  const d = $('demo'), off = !ex.nocam && store.get('demoOff', false), m = EX_MUSCLES[ex.id] || { p: [], s: [] }, col = DISC(ex.disc[0]).color, hold = ex.mode === 'hold';
   const lv = Object.fromEntries(MUSCLES.map(x => [x.id, m.p.includes(x.id) ? 1 : m.s.includes(x.id) ? 0.45 : 0]));
-  const fig = maniSVG(ex);
+  const fig = ex.nodemo ? '' : maniSVG(ex);
   const yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent('cómo hacer ' + ex.name + ' técnica');
   d.className = 'demo' + (off ? ' off' : '');
-  d.innerHTML = `<div class="dh"><h3>Cómo se hace</h3><button type="button" id="demoTg">${off ? 'Ver demo' : 'Ocultar'}</button></div>
-    <div class="dg"><div class="dfig"><span class="dph">${esc(ex.phases[0])}</span>${fig}<span class="dtempo">${hold ? `Aguanta ${ex.target} s` : 'Ritmo: 2 s en cada fase'}</span></div></div>
+  d.innerHTML = `<div class="dh"><h3>Cómo se hace</h3>${ex.nocam ? '' : `<button type="button" id="demoTg">${off ? 'Ver demo' : 'Ocultar'}</button>`}</div>
+    ${ex.nocam ? `<p class="dnocam">${ICON.cam}<span>Este ejercicio no se analiza con cámara. Síguelo con la demo y apunta ${ex.mode === 'hold' ? 'los segundos' : 'kilos y reps'} en tu entreno.</span></p>` : ''}
+    ${ex.nodemo ? '' : `<div class="dg"><div class="dfig"><span class="dph">${esc(ex.phases[0])}</span>${fig}<span class="dtempo">${hold ? `Aguanta ${ex.target} s` : 'Ritmo: 2 s en cada fase'}</span></div></div>`}
     <div class="drow"><div class="dmus">${bodyOf(lv, k => lv[k] ? (lv[k] === 1 ? '#c6ff3d' : '#c6ff3d66') : null)}<p>${m.p.map(k => esc(MNAME[k])).join(', ')}${m.s.length ? `<br><span style="opacity:.7">y ${m.s.map(k => esc(MNAME[k]).toLowerCase()).join(', ')}</span>` : ''}</p></div>
     <ol>${ex.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>
     <a class="dvid" href="${yt}" target="_blank" rel="noopener">${ICON.play}<span>Ver vídeos de ejemplo en YouTube</span></a>`;
-  $('demoTg').onclick = () => { store.set('demoOff', !off); renderDemo(ex); };
+  if (!ex.nocam) $('demoTg').onclick = () => { store.set('demoOff', !off); renderDemo(ex); };
   $('tips').closest('.sec').hidden = !off;
   startAnim();
 }

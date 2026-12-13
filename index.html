@@ -685,6 +685,10 @@ dialog.sm{width:min(720px,96vw)}
 .mtile{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--line);background:var(--s1);border-radius:14px;padding:8px 6px 8px;color:var(--mute);font:inherit;font-size:13px;cursor:pointer;min-height:96px}
 .mtile svg{width:100%;max-width:74px;aspect-ratio:1/1;border-radius:10px;background:#070a12}
 .mtile[aria-pressed=true]{border-color:var(--cy);color:var(--cy);background:rgba(198,255,61,.08)}
+#session.nocam .chead .big,#session.nocam #stage,#session.nocam .controls,#session.nocam #setup,#session.nocam .con>:not(.chead){display:none!important}
+.dnocam{display:flex;gap:8px;align-items:flex-start;margin:4px 0 10px;padding:9px 11px;border-radius:10px;background:#22e3ff14;border:1px solid #22e3ff40;color:var(--ink);font-size:13px;line-height:1.4}.dnocam svg{width:16px;height:16px;flex:none;margin-top:1px;opacity:.6}
+.nctag{display:inline-block;margin-top:3px;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);border:1px solid var(--line,#ffffff22);border-radius:6px;padding:1px 6px}
+.tq.nc{visibility:hidden}
 </style>
 </head>
 <body>

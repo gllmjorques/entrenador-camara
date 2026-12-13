@@ -1,3 +1,4 @@
+import { EXTRA, STRETCH } from './exercises-extra.js';
 // Biblioteca de ejercicios. Cada ejercicio sale de una plantilla de movimiento que define
 // la señal que marca el recorrido, cuándo cuenta una rep y qué comprobaciones puntúan.
 // Landmarks BlazePose (33 puntos) en píxeles; distancias en cm estimando el tronco en TORSO_CM.
@@ -260,6 +261,8 @@ export const DISCIPLINES = [
   { id: 'hipertrofia', name: 'Hipertrofia', color: '#ff3d7f', desc: 'Máquinas, poleas, mancuernas y barra: rango completo y control.', fig: 'curl' },
   { id: 'fuerza', name: 'Fuerza', color: '#8f7cff', desc: 'Sentadilla, banca, peso muerto y press: series pesadas con técnica.', fig: 'squat' },
   { id: 'kettlebell', name: 'Kettlebell', color: '#ffb020', desc: 'Swing, cargada, arrancada, press y goblet con pesa rusa: potencia y cadera explosiva.', fig: 'rdl' },
+  { id: 'movilidad', name: 'Movilidad', color: '#4de8b0', desc: 'Estiramientos y movilidad para calentar y recuperar. Sin cámara.', fig: 'plank' },
+  { id: 'atletico', name: 'Pliometría y cardio', color: '#ff5a5a', desc: 'Saltos, lanzamientos y cardio para potencia y condición física. Sin cámara.', fig: 'squat' },
 ];
 
 const X = (tpl, info) => ({ ...tpl, ...info, fig: info.fig || tpl.fig });
@@ -496,6 +499,39 @@ VAR('extension-cuadriceps', { id: 'aductores-maquina', name: 'Aductores en máqu
 VAR('sentadilla-hack', { id: 'sentadilla-pendulo', name: 'Sentadilla péndulo', level: 'Intermedio', muscles: 'Cuádriceps, glúteo', tips: ['Pies a media plataforma', 'Baja profundo con la espalda pegada', 'Sube sin bloquear del todo las rodillas'] });
 VAR('extension-cuadriceps', { id: 'patada-gluteo-polea', name: 'Patada de glúteo en polea', equip: 'polea', level: 'Principiante', group: 'Glúteo', muscles: 'Glúteo', camera: 'Cámara de perfil, cuerpo entero visible.', tips: ['Tobillera en la polea baja', 'Lleva la pierna atrás sin arquear la lumbar', 'Aprieta el glúteo arriba'] });
 VAR('gemelos-pie', { id: 'gemelos-prensa', name: 'Gemelos en prensa', equip: 'máquina', level: 'Principiante', muscles: 'Gemelos', tips: ['Solo la punta de los pies en la plataforma', 'Rodillas casi rectas', 'Estira abajo y sube del todo'] });
+
+// Progresiones de skills de calistenia (con cámara)
+const CAL = (base, info, drop = []) => { const b = EXERCISES.find(e => e.id === base); if (b) EXERCISES.push({ ...b, disc: ['calistenia'], ...info, checks: b.checks.filter(c => !drop.includes(c.id)) }); };
+CAL('front-lever', { id: 'fl-tuck', name: 'Front lever tuck', level: 'Intermedio', target: 15, tips: ['Rodillas pegadas al pecho', 'Brazos rectos y escápulas abajo', 'Espalda horizontal, mira al techo'] });
+CAL('front-lever', { id: 'fl-tuck-avanzado', name: 'Front lever tuck avanzado', level: 'Avanzado', target: 12, tips: ['Espalda plana, cadera abierta a 90°', 'Brazos rectos', 'Rodillas lejos del pecho'] });
+CAL('front-lever', { id: 'fl-una-pierna', name: 'Front lever a una pierna', level: 'Avanzado', target: 10, tips: ['Una pierna estirada, la otra recogida', 'Cadera alineada con el tronco', 'Alterna la pierna en cada serie'] });
+CAL('front-lever', { id: 'fl-straddle', name: 'Front lever straddle', level: 'Avanzado', target: 8, tips: ['Piernas abiertas y estiradas', 'Cuerpo en línea horizontal', 'Aprieta glúteo y abdomen'] });
+CAL('planche', { id: 'planche-lean', name: 'Planche lean (inclinación)', level: 'Principiante', target: 20, tips: ['En plancha alta, lleva los hombros por delante de las manos', 'Brazos bloqueados', 'Dedos girados hacia fuera si molesta la muñeca'] });
+CAL('planche', { id: 'planche-tuck', name: 'Planche tuck', level: 'Intermedio', target: 12, tips: ['Rodillas al pecho, pies en el aire', 'Espalda redondeada y hombros adelante', 'Brazos bloqueados'] });
+CAL('planche', { id: 'planche-tuck-avanzado', name: 'Planche tuck avanzado', level: 'Avanzado', target: 10, tips: ['Espalda plana y cadera a la altura de los hombros', 'Rodillas lejos del pecho', 'Mucha protracción escapular'] });
+CAL('planche', { id: 'planche-straddle', name: 'Planche straddle', level: 'Avanzado', target: 6, tips: ['Piernas abiertas y estiradas', 'Cadera a la altura de los hombros', 'Hombros muy por delante de las manos'] });
+CAL('l-sit', { id: 'lsit-tuck', name: 'L-sit tuck (recogido)', level: 'Principiante', target: 20, tips: ['Rodillas recogidas al pecho', 'Hombros abajo, brazos bloqueados', 'Pies sin tocar el suelo'] }, ['knee']);
+CAL('l-sit', { id: 'lsit-una-pierna', name: 'L-sit a una pierna', level: 'Intermedio', target: 15, tips: ['Una pierna estirada, la otra recogida', 'Alterna en cada serie', 'Empuja el suelo con las manos'] }, ['knee']);
+CAL('l-sit', { id: 'v-sit', name: 'V-sit', level: 'Avanzado', target: 8, tips: ['Piernas por encima de la horizontal', 'Hombros detrás de las manos', 'Rodillas estiradas y puntas extendidas'] }, ['hip']);
+CAL('pino', { id: 'pino-pared-pecho', name: 'Pino contra la pared (pecho a la pared)', level: 'Intermedio', target: 30, tips: ['Sube andando por la pared', 'Manos a un palmo de la pared', 'Cuerpo recto, mirada entre las manos'] });
+CAL('pino', { id: 'pino-pared-espalda', name: 'Pino contra la pared (espalda a la pared)', level: 'Principiante', target: 30, tips: ['Patada controlada hasta apoyar talones', 'Empuja el suelo, hombros abiertos', 'Despega un talón para practicar equilibrio'] });
+CAL('pike-pushup', { id: 'flexiones-pino-pared', name: 'Flexiones en pino contra la pared', level: 'Avanzado', tips: ['Baja hasta tocar suelo con la cabeza (o un cojín)', 'Codos a 45°, no abiertos', 'Empuja hasta bloquear brazos'] });
+CAL('pistol', { id: 'pistol-cajon', name: 'Pistol a cajón', level: 'Intermedio', tips: ['Baja a una pierna hasta sentarte en el cajón', 'Levántate sin impulso', 'Baja la altura del cajón poco a poco'] });
+CAL('pistol', { id: 'pistol-asistido', name: 'Pistol asistido (con apoyo)', level: 'Principiante', tips: ['Agárrate a un marco o una banda', 'Ayúdate lo mínimo con los brazos', 'Talón apoyado todo el recorrido'] });
+CAL('muscle-up', { id: 'muscle-up-negativo', name: 'Muscle-up negativo', level: 'Intermedio', tips: ['Empieza arriba de la barra (salta)', 'Baja en 3-5 s pasando la transición', 'Termina en dominada abajo, lento'] });
+CAL('muscle-up', { id: 'muscle-up-banda', name: 'Muscle-up con banda', level: 'Intermedio', tips: ['Banda en la barra bajo las rodillas o pies', 'Tirón explosivo a la cadera', 'Codos rápidos por encima de la barra'] });
+CAL('dominadas', { id: 'dominada-pecho', name: 'Dominada explosiva al pecho', level: 'Intermedio', tips: ['Tira fuerte hasta tocar con el pecho', 'Ligero arco, mirada arriba', 'Base para el muscle-up'] });
+CAL('dominadas', { id: 'dominada-arquero', name: 'Dominada arquero', level: 'Avanzado', tips: ['Agarre muy abierto', 'Sube hacia una mano, el otro brazo estirado', 'Alterna lado en cada rep'] });
+CAL('dominadas', { id: 'dominada-l', name: 'Dominada en L', level: 'Avanzado', tips: ['Piernas a la horizontal todo el rato', 'Sube la barbilla por encima de la barra', 'Sin balanceo'] });
+CAL('flexiones', { id: 'flexion-arquero', name: 'Flexión arquero', level: 'Intermedio', tips: ['Manos muy abiertas', 'Baja hacia una mano, el otro brazo estirado', 'Alterna lado en cada rep'] });
+CAL('flexiones', { id: 'flexion-pseudo-planche', name: 'Flexión pseudo planche', level: 'Avanzado', tips: ['Manos a la altura de la cintura, dedos hacia fuera', 'Hombros por delante de las manos', 'Mantén la inclinación al subir'] });
+CAL('fondos', { id: 'fondos-anillas', name: 'Fondos en anillas', equip: 'anillas', level: 'Avanzado', tips: ['Anillas pegadas al cuerpo', 'Baja hasta hombro por debajo del codo', 'Gira las anillas hacia fuera arriba'] });
+CAL('elevacion-piernas', { id: 'dragon-flag', name: 'Dragon flag', equip: 'banco', level: 'Avanzado', tips: ['Agárrate detrás de la cabeza', 'Cuerpo recto de hombros a pies', 'Baja lento sin doblar la cadera'] });
+
+// Biblioteca ampliada (free-exercise-db, sin cámara): hereda figura y fases del ejercicio base más parecido
+for (const [base, info] of EXTRA) VAR(base, { ...info, nocam: true, checks: [], show: [] });
+const PL = EXERCISES.find(e => e.id === 'plancha');
+for (const o of STRETCH) EXERCISES.push({ ...PL, ...o, disc: ['movilidad'], equip: 'peso corporal', loaded: false, target: 30, nocam: true, nodemo: true, checks: [], show: [], phases: ['Preparado', 'Estirando', 'Aguantando', 'Fin'] });
 
 export const FIGURES = {
   squat: [S([48, 12], [48, 22], [58, 30], [66, 30], [46, 52], [50, 71], [48, 90]), S([56, 32], [54, 41], [64, 46], [72, 46], [32, 64], [58, 66], [48, 90])],
