@@ -355,6 +355,50 @@ $('q').addEventListener('input', e => { query = e.target.value; renderList(); })
 $('grid').addEventListener('click', e => { if (e.target.closest('[data-morenc]')) { showNC = !showNC; return renderList(); } const c = e.target.closest('.row'); if (c) openExercise(c.dataset.id); });
 
 /* ---------- Progreso ---------- */
+// Evolución de pesos por ejercicio
+let kgSel = store.get('kgSel', null);
+function kgLog(wos, hist) {
+  const L = {};
+  const add = (ex, d, kg, reps) => {
+    if (!kg || !reps || !EX(ex)) return; const v = e1rm(kg, reps), a = (L[ex] ??= []), x = a.find(y => y.d === d);
+    if (!x) a.push({ d, kg, reps, v, top: kg, n: 1 });
+    else { x.n++; x.top = Math.max(x.top, kg); if (v > x.v) Object.assign(x, { kg, reps, v }); }
+  };
+  wos.forEach(w => w.sets.forEach(s => add(s.ex, w.d, s.kg, s.reps)));
+  hist.forEach(h => add(h.ex, h.d, h.weight, h.reps));
+  for (const a of Object.values(L)) a.sort((x, y) => (x.d < y.d ? -1 : 1));
+  return L;
+}
+function renderKgEvo(wos, hist) {
+  const L = kgLog(wos, hist), ids = Object.keys(L).sort((a, b) => L[b].length - L[a].length || (L[b].at(-1).d > L[a].at(-1).d ? 1 : -1));
+  if (!ids.length) { $('kgEvo').innerHTML = '<p class="note">Aún no hay pesos registrados. Apunta los kg de cada serie en el entreno (o el peso al analizar con cámara) y aquí verás cómo evolucionan.</p>'; return; }
+  if (!L[kgSel]) kgSel = ids[0];
+  const a = L[kgSel], rec = a.reduce((m, x) => (x.v > m.v ? x : m)), topKg = Math.max(...a.map(x => x.top)), last = a.at(-1), first = a[0];
+  const dp = first.v ? Math.round((last.v / first.v - 1) * 100) : 0, fd = d => new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  // gráfica
+  const W = 600, H = 200, pl = 38, pr = 12, pt = 12, pb = 26, vs = a.flatMap(x => [x.v, x.top]);
+  let lo = Math.min(...vs), hi = Math.max(...vs); if (hi - lo < 5) { lo -= 2.5; hi += 2.5; } const pad = (hi - lo) * 0.12; lo = Math.max(0, lo - pad); hi += pad;
+  const t0 = +new Date(first.d), t1 = +new Date(last.d), X = d => (a.length < 2 ? (pl + W - pr) / 2 : pl + ((+new Date(d) - t0) / (t1 - t0 || 1)) * (W - pl - pr)), Y = v => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
+  const ticks = [0, 0.5, 1].map(f => lo + (hi - lo) * f);
+  const line = a.map(x => `${X(x.d).toFixed(1)},${Y(x.v).toFixed(1)}`).join(' ');
+  const area = a.length > 1 ? `M${X(first.d).toFixed(1)},${H - pb} L${line.replace(/ /g, ' L')} L${X(last.d).toFixed(1)},${H - pb} Z` : '';
+  const svg = `<svg class="kgc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución del 1RM estimado de ${esc(EX(kgSel).name)}">
+    <defs><linearGradient id="kgA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--data)" stop-opacity=".28"/><stop offset="1" stop-color="var(--data)" stop-opacity="0"/></linearGradient></defs>
+    ${ticks.map(v => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line)" stroke-dasharray="3 4"/><text x="${pl - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--mute)">${Math.round(v)}</text>`).join('')}
+    <text x="${pl}" y="${H - 6}" font-size="11" fill="var(--mute)">${fd(first.d)}</text>${a.length > 1 ? `<text x="${W - pr}" y="${H - 6}" text-anchor="end" font-size="11" fill="var(--mute)">${fd(last.d)}</text>` : ''}
+    ${area ? `<path d="${area}" fill="url(#kgA)"/>` : ''}<polyline points="${line}" fill="none" stroke="var(--data)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" style="filter:drop-shadow(0 0 4px var(--data))"/>
+    ${a.map(x => `<circle cx="${X(x.d).toFixed(1)}" cy="${Y(x.top).toFixed(1)}" r="4" fill="var(--cy)"><title>${fd(x.d)}: ${kgf(x.top)} kg</title></circle><circle cx="${X(x.d).toFixed(1)}" cy="${Y(x.v).toFixed(1)}" r="3" fill="var(--bg,#0a0d14)" stroke="var(--data)" stroke-width="2"><title>${fd(x.d)}: 1RM est. ${Math.round(x.v)} kg (${kgf(x.kg)} × ${x.reps})</title></circle>`).join('')}
+    ${`<circle cx="${X(rec.d).toFixed(1)}" cy="${Y(rec.v).toFixed(1)}" r="8" fill="none" stroke="var(--cy)" stroke-width="1.5"/>`}
+  </svg>`;
+  const rows = a.slice(-6).reverse().map(x => `<tr><td>${fd(x.d)}</td><td class="n">${kgf(x.kg)} kg × ${x.reps}</td><td class="n" style="text-align:right">${Math.round(x.v)} kg</td></tr>`).join('');
+  $('kgEvo').innerHTML = `<select class="kgsel" id="kgSelIn" aria-label="Ejercicio">${ids.map(id => `<option value="${id}" ${id === kgSel ? 'selected' : ''}>${esc(EX(id).name)} · ${L[id].length} ${L[id].length === 1 ? 'sesión' : 'sesiones'}</option>`).join('')}</select>
+    <div class="kgk"><div><small>Peso máximo</small><b>${kgf(topKg)} kg</b></div><div><small>1RM estimado</small><b>${Math.round(rec.v)} kg</b></div><div><small>Última sesión</small><b>${kgf(last.kg)}×${last.reps}</b></div><div class="${dp < 0 ? 'dn' : ''}"><small>Desde el inicio</small><b>${a.length > 1 ? (dp > 0 ? '+' : '') + dp + ' %' : '—'}</b></div></div>
+    ${svg}<div class="kgleg"><span><i style="background:var(--data)"></i>1RM estimado</span><span><i style="background:var(--cy)"></i>Peso más alto del día</span><span>◯ récord</span></div>
+    <table><thead><tr><th>Fecha</th><th>Mejor serie</th><th style="text-align:right">1RM est.</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+document.addEventListener('change', e => { if (e.target.id === 'kgSelIn') { kgSel = e.target.value; store.set('kgSel', kgSel); renderKgEvo(workouts(), store.get('hist', [])); } });
+document.addEventListener('click', e => { const tr = e.target.closest('#records tr[data-kgex]'); if (!tr) return; kgSel = tr.dataset.kgex; store.set('kgSel', kgSel); renderKgEvo(workouts(), store.get('hist', [])); $('kgPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+
 function renderProgress() {
   const wos = workouts(), hist = store.get('hist', []), days = activeDays();
   const m0 = monday(), wkKey = d => isoDay(monday(new Date(d + 'T12:00')));
@@ -378,7 +422,8 @@ function renderProgress() {
   const best = {};
   wos.forEach(w => w.sets.forEach(s => { if (!s.kg || !s.reps) return; const v = e1rm(s.kg, s.reps); if (!best[s.ex] || v > best[s.ex].v) best[s.ex] = { v, kg: s.kg, reps: s.reps, d: w.d }; }));
   const recs = Object.entries(best).sort((a, b) => b[1].v - a[1].v).slice(0, 8);
-  $('records').innerHTML = recs.length ? `<table><thead><tr><th>Ejercicio</th><th>Mejor serie</th><th style="text-align:right">1RM est.</th></tr></thead><tbody>${recs.map(([id, r]) => `<tr><td>${esc(EX(id)?.name || id)}</td><td class="n">${kgf(r.kg)} kg × ${r.reps}</td><td class="n" style="text-align:right;font-family:'Barlow Condensed';font-size:22px;font-weight:700;color:var(--amb)">${kgf(Math.round(r.v))} kg</td></tr>`).join('')}</tbody></table>` : '<p class="note">Completa series con peso en un entreno y aparecerán tus récords.</p>';
+  $('records').innerHTML = recs.length ? `<table><thead><tr><th>Ejercicio</th><th>Mejor serie</th><th style="text-align:right">1RM est.</th></tr></thead><tbody>${recs.map(([id, r]) => `<tr data-kgex="${id}"><td>${esc(EX(id)?.name || id)}</td><td class="n">${kgf(r.kg)} kg × ${r.reps}</td><td class="n" style="text-align:right;font-family:'Barlow Condensed';font-size:22px;font-weight:700;color:var(--amb)">${kgf(Math.round(r.v))} kg</td></tr>`).join('')}</tbody></table>` : '<p class="note">Completa series con peso en un entreno y aparecerán tus récords.</p>';
+  renderKgEvo(wos, hist);
   // técnica por disciplina
   $('techDisc').innerHTML = DISCIPLINES.map(d => { const hs = hist.filter(h => EX(h.ex)?.disc.includes(d.id)); const a = hs.length ? Math.round(hs.reduce((s, h) => s + h.avg, 0) / hs.length) : null;
     return `<div class="dbar"><span>${esc(d.name)}</span><span class="tr"><i style="width:${a ?? 0}%;background:${d.color};box-shadow:0 0 10px ${d.color}"></i></span><span class="num" style="color:${a != null ? scoreCol(a) : 'var(--dim)'}">${a ?? '–'}</span></div>`; }).join('') + '<p class="note">Sale de las series grabadas con la cámara.</p>';
