@@ -1525,79 +1525,131 @@ function renderDemo(ex) {
   startAnim();
 }
 
-/* ---------- Maniquí de la demo ---------- */
-function maniInner(ex, k) {
-  const { poses: [a, b], seg } = figPoses(ex.fig), front = !a.s;
-  const P = n => [a[n][0] + (b[n][0] - a[n][0]) * k, a[n][1] + (b[n][1] - a[n][1]) * k];
-  const eq = ex.equip, fig = ex.fig, f1 = v => Math.round(v * 10) / 10;
-  // pieza anatómica: segmento que se estrecha (y opcionalmente con barriga muscular) entre A y B
-  const limb = (A, B, ra, rb, bulge = 0) => {
-    const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
-    const m = [A[0] + dx * .35, A[1] + dy * .35], rm = Math.max(ra, rb) * (1 + bulge);
-    const C = (p, r) => `M${f1(p[0] - r)} ${f1(p[1])}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
-    return [`M${f1(A[0] + nx * ra)} ${f1(A[1] + ny * ra)} Q${f1(m[0] + nx * rm * 1.08)} ${f1(m[1] + ny * rm * 1.08)} ${f1(B[0] + nx * rb)} ${f1(B[1] + ny * rb)} L${f1(B[0] - nx * rb)} ${f1(B[1] - ny * rb)} Q${f1(m[0] - nx * rm * 1.08)} ${f1(m[1] - ny * rm * 1.08)} ${f1(A[0] - nx * ra)} ${f1(A[1] - ny * ra)}Z`, C(A, ra), C(B, rb)];
-  };
-  const parts = [], farParts = [];
-  const feet = front ? Math.max(a.aL[1], b.aL[1]) : Math.max(a.a[1], b.a[1]);
-  let o = `<ellipse cx="${front ? 50 : P('a')[0] + 2}" cy="${feet + 3}" rx="${front ? 20 : 14}" ry="1.6" fill="#22e3ff" opacity=".18"/><line x1="-4" x2="104" y1="${feet + 3}" y2="${feet + 3}" stroke="#22e3ff" stroke-opacity=".35" stroke-width=".8"/>`;
-  if (fig === 'bench' || fig === 'frenchpress') o += `<rect x="8" y="${a.hp[1] + 3}" width="58" height="5" rx="2" fill="#1c2a48" stroke="#2f4470" stroke-width=".6"/><line x1="16" x2="16" y1="${a.hp[1] + 8}" y2="${feet + 3}" stroke="#2f4470" stroke-width="2.4"/><line x1="58" x2="58" y1="${a.hp[1] + 8}" y2="${feet + 3}" stroke="#2f4470" stroke-width="2.4"/>`;
-  if (fig === 'thrust') o += `<rect x="2" y="${a.s[1] + 4}" width="26" height="6" rx="2" fill="#1c2a48" stroke="#2f4470" stroke-width=".6"/><rect x="6" y="${a.s[1] + 10}" width="18" height="${feet - a.s[1] - 7}" fill="#16213a"/>`;
-  if (fig === 'pullup' || fig === 'pulldown' || eq === 'barra de dominadas') o += `<line x1="14" x2="86" y1="4" y2="4" stroke="#8aa0c8" stroke-width="2.4" stroke-linecap="round"/>`;
-  const js = [...new Set(seg.flatMap(x => [x[0], x[1]]))].concat('h');
-  const mv = js.map(j => [j, Math.hypot(b[j][0] - a[j][0], b[j][1] - a[j][1])]).sort((x, y) => y[1] - x[1])[0][0];
-  if (Math.hypot(b[mv][0] - a[mv][0], b[mv][1] - a[mv][1]) > 6) o += `<path d="M${a[mv][0]} ${a[mv][1]} L${b[mv][0]} ${b[mv][1]}" stroke="#22e3ff" stroke-width="1" stroke-dasharray="2.5 2" marker-start="url(#mgA)" marker-end="url(#mgA)" opacity=".8"/>`;
-  let eqg = '';
+/* ---------- Maniquí 3D de la demo ---------- */
+// Ángulo de cámara por figura: 0 = de frente, 90 = de perfil. ex.ang lo sobreescribe.
+const MANI_ANG = { squat: 35, ohs: 30, swing: 50, rdl: 50, deadlift: 45, pull: 50, press: 25, raise: 20, pullup: 20, pulldown: 25, bench: 55, curl: 30, pushdown: 35, frenchpress: 60,
+  row: 55, cablerow: 60, invrow: 60, pushup: 55, dip: 40, pike: 60, lunge: 40, pistol: 45, legpress: 65, legext: 65, legcurl: 65, thrust: 60, bridge: 60, plank: 55, lsit: 55,
+  handstand: 45, frontlever: 60, planche: 55, muscleup: 45, snatch: 50, clean: 50, calf: 40, legraise: 55, jerk: 45 };
+const KB2 = ['swing', 'squat', 'rdl', 'deadlift', 'legraise'];
+const maniCache = {};
+// Esqueleto 3D [lateral, vertical, adelante] a partir de la pose 2D (perfil o frente)
+function mani3D(p, front, fig, eq) {
+  const J = {};
   if (front) {
-    const sL = P('sL'), sR = P('sR'), hL = P('hL'), hR = P('hR'), hd = P('h');
-    const mid = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-    // piernas y brazos
-    parts.push(limb(hL, P('kL'), 4.6, 3.1, .12), limb(P('kL'), P('aL'), 3.1, 1.9, .25), limb(hR, P('kR'), 4.6, 3.1, .12), limb(P('kR'), P('aR'), 3.1, 1.9, .25));
-    // tronco: hombros anchos, cintura estrecha, cadera
-    const wl = mid(sL, hL, .62), wr = mid(sR, hR, .62), cl = mid(sL, hL, .25), cr = mid(sR, hR, .25);
-    parts.push(`M${f1(sL[0] - 2)} ${f1(sL[1] - 1)} Q${f1((sL[0] + sR[0]) / 2)} ${f1(sL[1] - 4)} ${f1(sR[0] + 2)} ${f1(sR[1] - 1)} Q${f1(cr[0] + 2.5)} ${f1(cr[1])} ${f1(wr[0] - .5)} ${f1(wr[1])} Q${f1(hR[0] + 2.5)} ${f1(hR[1] - 2)} ${f1(hR[0] + 1.5)} ${f1(hR[1] + 2)} L${f1(hL[0] - 1.5)} ${f1(hL[1] + 2)} Q${f1(hL[0] - 2.5)} ${f1(hL[1] - 2)} ${f1(wl[0] + .5)} ${f1(wl[1])} Q${f1(cl[0] - 2.5)} ${f1(cl[1])} ${f1(sL[0] - 2)} ${f1(sL[1] - 1)}Z`);
-    parts.push(limb(sL, P('eL'), 3.2, 2.4, .2), limb(P('eL'), P('wL'), 2.4, 1.6, .2), limb(sR, P('eR'), 3.2, 2.4, .2), limb(P('eR'), P('wR'), 2.4, 1.6, .2));
-    const nk = mid(sL, sR, .5); parts.push(limb(nk, hd, 2.2, 2, 0));
-    parts.push(`M${hd[0] - 4.6} ${hd[1]}a4.6 5.4 0 1 0 9.2 0a4.6 5.4 0 1 0 -9.2 0Z`);
-    for (const w of ['wL', 'wR']) { const q = P(w); parts.push(`M${q[0] - 1.9} ${q[1]}a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0 -3.8 0Z`); }
-    const wl2 = P('wL'), wr2 = P('wR');
-    if (eq === 'barra') eqg += `<line x1="${wl2[0] - 12}" y1="${wl2[1]}" x2="${wr2[0] + 12}" y2="${wr2[1]}" stroke="#cfd8ea" stroke-width="1.8" stroke-linecap="round"/><rect x="${wl2[0] - 13}" y="${wl2[1] - 7}" width="3.4" height="14" rx="1" fill="#c6ff3d"/><rect x="${wr2[0] + 9.6}" y="${wr2[1] - 7}" width="3.4" height="14" rx="1" fill="#c6ff3d"/>`;
-    else if (eq === 'mancuernas') for (const w of [wl2, wr2]) eqg += `<rect x="${w[0] - 4.5}" y="${w[1] - 1.5}" width="9" height="3" rx="1" fill="#cfd8ea"/><rect x="${w[0] - 6}" y="${w[1] - 3.5}" width="2.6" height="7" rx="1" fill="#c6ff3d"/><rect x="${w[0] + 3.4}" y="${w[1] - 3.5}" width="2.6" height="7" rx="1" fill="#c6ff3d"/>`;
-    else if (eq === 'polea') eqg += `<line x1="${(wl2[0] + wr2[0]) / 2}" y1="${wl2[1]}" x2="50" y2="-4" stroke="#8aa0c8" stroke-width=".8"/><line x1="${wl2[0]}" y1="${wl2[1]}" x2="${wr2[0]}" y2="${wr2[1]}" stroke="#cfd8ea" stroke-width="1.6"/>`;
-    else if (eq === 'kettlebell') { const c = [(wl2[0] + wr2[0]) / 2, (wl2[1] + wr2[1]) / 2 + 6]; eqg += `<circle cx="${c[0]}" cy="${c[1]}" r="5" fill="#ffb020"/><path d="M${c[0] - 3} ${c[1] - 4} Q${c[0]} ${c[1] - 10} ${c[0] + 3} ${c[1] - 4}" fill="none" stroke="#ffb020" stroke-width="1.6"/>`; }
+    const v = (q, f = 0) => [q[0] - 50, q[1], f];
+    for (const s of ['L', 'R']) { J['s' + s] = v(p['s' + s]); J['e' + s] = v(p['e' + s], 1); J['w' + s] = v(p['w' + s], 2); J['h' + s] = v(p['h' + s]); J['k' + s] = v(p['k' + s], 1); J['a' + s] = v(p['a' + s]); }
+    J.h = v(p.h, .5);
   } else {
-    const sh = P('s'), hp = P('hp'), hd = P('h'), kn = P('k'), an = P('a'), el = P('e'), wr = P('w');
-    const ux0 = hp[0] - sh[0], uy0 = hp[1] - sh[1], L = Math.hypot(ux0, uy0) || 1, ux = ux0 / L, uy = uy0 / L, nx = uy, ny = -ux; // n = hacia delante (pecho)
-    const at = (t, d) => [sh[0] + ux0 * t + nx * d, sh[1] + uy0 * t + ny * d];
-    // lado lejano (más oscuro, desplazado)
-    const off = p => [p[0] + 1.4, p[1] - .9];
-    farParts.push(limb(off(hp), off(kn), 4.4, 3, .1), limb(off(kn), off(an), 3, 1.8, .25), limb(off(sh), off(el), 3, 2.3, .2), limb(off(el), off(wr), 2.3, 1.5, .2));
-    if (a.k2) { farParts.push(limb(hp, P('k2'), 4.4, 3, .1), limb(P('k2'), P('a2'), 3, 1.8, .25)); }
-    // pierna cercana y pie
-    parts.push(limb(hp, kn, 4.9, 3.2, .12), limb(kn, an, 3.2, 2, .28));
-    const fd = Math.sign(nx) || 1; // los pies apuntan hacia delante
-    parts.push(limb(an, [an[0] + 5.5 * (Math.abs(nx) > .3 ? fd : 1), an[1] + .6], 1.9, 1.3, 0));
-    // tronco con pecho, cintura y glúteo
-    const T = [at(0, 5.6), at(.3, 6.6), at(.66, 4.3), at(1, 4.6), at(1.06, 0), at(1, -6.2), at(.7, -4.4), at(.3, -5.4), at(0, -4.6)];
-    parts.push(`M${f1(T[0][0])} ${f1(T[0][1])} Q${f1(T[1][0])} ${f1(T[1][1])} ${f1(T[2][0])} ${f1(T[2][1])} Q${f1(T[3][0])} ${f1(T[3][1])} ${f1(T[4][0])} ${f1(T[4][1])} Q${f1(T[5][0])} ${f1(T[5][1])} ${f1(T[6][0])} ${f1(T[6][1])} Q${f1(T[7][0])} ${f1(T[7][1])} ${f1(T[8][0])} ${f1(T[8][1])} Q${f1(sh[0] - ux * 2.5)} ${f1(sh[1] - uy * 2.5)} ${f1(T[0][0])} ${f1(T[0][1])}Z`);
-    // cuello y cabeza
-    parts.push(limb(at(-.02, .4), hd, 2.3, 2, 0));
-    parts.push(`M${hd[0] - 4.6} ${hd[1]}a4.6 5.2 0 1 0 9.2 0a4.6 5.2 0 1 0 -9.2 0Z`);
-    // brazo cercano
-    parts.push(limb(sh, el, 3.3, 2.5, .22), limb(el, wr, 2.5, 1.7, .2), `M${wr[0] - 2} ${wr[1]}a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z`);
-    if (eq === 'barra' && !['pushup', 'dip', 'plank', 'pike'].includes(fig)) eqg += `<circle cx="${wr[0]}" cy="${wr[1]}" r="9" fill="rgba(198,255,61,.18)" stroke="#c6ff3d" stroke-width="2"/><circle cx="${wr[0]}" cy="${wr[1]}" r="1.6" fill="#cfd8ea"/>`;
-    else if (eq === 'mancuernas') eqg += `<rect x="${wr[0] - 4}" y="${wr[1] - 2.6}" width="8" height="5.2" rx="2" fill="#c6ff3d"/>`;
-    else if (eq === 'kettlebell') eqg += `<circle cx="${wr[0]}" cy="${wr[1] + 5}" r="4.6" fill="#ffb020"/><path d="M${wr[0] - 2.6} ${wr[1] + 1.6} Q${wr[0]} ${wr[1] - 3} ${wr[0] + 2.6} ${wr[1] + 1.6}" fill="none" stroke="#ffb020" stroke-width="1.5"/>`;
-    else if (eq === 'polea') { const anc = ['pushdown', 'pulldown', 'pullup'].includes(fig) ? [wr[0], -4] : fig === 'cablerow' ? [104, wr[1]] : [wr[0] + 30, feet]; eqg += `<line x1="${wr[0]}" y1="${wr[1]}" x2="${anc[0]}" y2="${anc[1]}" stroke="#8aa0c8" stroke-width=".8"/>`; }
+    const two = eq === 'kettlebell' && KB2.includes(fig), barW = eq === 'barra' && !['pushup', 'dip', 'plank', 'pike'].includes(fig);
+    const v = (q, l) => [l, q[1], q[0] - 50];
+    J.h = v(p.h, 0);
+    for (const [s, sg] of [['L', -1], ['R', 1]]) {
+      J['s' + s] = v(p.s, 7.2 * sg); J['e' + s] = v(p.e, (two ? 6 : barW ? 9 : 8) * sg); J['w' + s] = v(p.w, (two ? 1.8 : barW ? 10 : 7.4) * sg);
+      J['h' + s] = v(p.hp, 4.6 * sg); J['k' + s] = v(p.k, 5 * sg); J['a' + s] = v(p.a, 4.6 * sg);
+    }
+    if (p.k2) { J.kR = v(p.k2, 5); J.aR = v(p.a2, 4.6); }
+    if (fig === 'pistol') { const hp = p.hp; J.kR = [5, hp[1] + 1, hp[0] - 50 + 17]; J.aR = [5, hp[1] + 2, hp[0] - 50 + 34]; }
   }
-  const each = arr => arr.flat().map(d => `<path d="${d}"/>`).join('');
-  return o + (farParts.length ? `<g fill="#2b3b62" stroke="#4b6aa8" stroke-width=".5" stroke-opacity=".6">${each(farParts)}</g><g fill="#2b3b62">${each(farParts)}</g>` : '')
-    + `<g fill="none" stroke="#9fe9ff" stroke-width="1.4" stroke-opacity=".8" stroke-linejoin="round">${each(parts)}</g><g fill="url(#mgS)" filter="url(#mgG)">${each(parts)}</g>` + eqg;
+  return J;
+}
+function maniInner(ex, k) {
+  const { poses: [pa, pb] } = figPoses(ex.fig), front = !pa.s, fig = ex.fig, eq = ex.equip;
+  const th = (ex.ang ?? MANI_ANG[fig] ?? 40) * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), f1 = v => Math.round(v * 10) / 10;
+  const A = mani3D(pa, front, fig, eq), B = mani3D(pb, front, fig, eq);
+  const prj = q => { const d = q[2] * cs - q[0] * sn; return [50 + q[0] * cs + q[2] * sn, q[1] + d * .18, d]; };
+  let fit = maniCache[ex.id];
+  if (!fit) {
+    const ps = [A, B].flatMap(J => Object.values(J).map(prj)), xs = ps.map(p => p[0]), ys = ps.map(p => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys) - 6, y1 = Math.max(...ys) + 4;
+    fit = maniCache[ex.id] = { xc: (x0 + x1) / 2, yc: (y0 + y1) / 2, sc: Math.min(1.3, 90 / (y1 - y0), 84 / (x1 - x0 + 10)) };
+  }
+  const P3 = n => A[n].map((v, i) => v + (B[n][i] - v) * k);
+  const pr = q => { const r = prj(q); return [50 + (r[0] - fit.xc) * fit.sc, 47 + (r[1] - fit.yc) * fit.sc, r[2]]; };
+  const J = {}; for (const n in A) J[n] = pr(P3(n));
+  const items = [], add = (d, svg) => items.push([d, svg]);
+  const z = fit.sc, C = (p, r0, ry0 = r0) => { const r = r0 * z, ry = ry0 * z; return `M${f1(p[0] - r)} ${f1(p[1])}a${f1(r)} ${f1(ry)} 0 1 0 ${f1(2 * r)} 0a${f1(r)} ${f1(ry)} 0 1 0 ${f1(-2 * r)} 0Z`; };
+  const limbD = (a, b, ra0, rb0, bulge = 0) => {
+    const ra = ra0 * z, rb = rb0 * z;
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, m = [a[0] + dx * .35, a[1] + dy * .35], rm = Math.max(ra, rb) * (1 + bulge) * 1.08;
+    return `M${f1(a[0] + nx * ra)} ${f1(a[1] + ny * ra)} Q${f1(m[0] + nx * rm)} ${f1(m[1] + ny * rm)} ${f1(b[0] + nx * rb)} ${f1(b[1] + ny * rb)} L${f1(b[0] - nx * rb)} ${f1(b[1] - ny * rb)} Q${f1(m[0] - nx * rm)} ${f1(m[1] - ny * rm)} ${f1(a[0] - nx * ra)} ${f1(a[1] - ny * ra)}Z|${C(a, ra0 * .97)} ${C(b, rb0 * .97)}`;
+  };
+  const sil = [];
+  const mid3 = (p, q) => p.map((v, i) => (v + q[i]) / 2);
+  const pel = mid3(P3('hL'), P3('hR')), nek = mid3(P3('sL'), P3('sR'));
+  // tronco: secciones elípticas a lo largo de la columna, proyectadas y unidas por su contorno
+  const U0 = nek.map((v, i) => v - pel[i]), UL = Math.hypot(...U0) || 1, U = U0.map(v => v / UL);
+  let F = [0, U[2], -U[1]]; const FL = Math.hypot(...F) || 1; F = F.map(v => v / FL);
+  const lv = [[0, 5.4, 3.9, -.6], [.14, 5.8, 4.6, -1.1], [.4, 4.6, 3.4, 0], [.66, 6.3, 4.6, .9], [.88, 7.4, 4, .5], [1, 6.6, 3, 0]];
+  const pN = pr(nek), pP = pr(pel), ax = [pN[0] - pP[0], pN[1] - pP[1]], axL = Math.hypot(...ax) || 1, nS = [-ax[1] / axL, ax[0] / axL];
+  const Lt = [], Rt = [];
+  for (const [t, rl, rf, of] of lv) {
+    const c = pel.map((v, i) => v + U0[i] * t + F[i] * of), pc = pr(c); let lo = [1e9], hi = [-1e9];
+    for (let i = 0; i < 18; i++) { const f = i / 18 * Math.PI * 2, q = pr([c[0] + rl * Math.cos(f), c[1] + F[1] * rf * Math.sin(f), c[2] + F[2] * rf * Math.sin(f)]), s = (q[0] - pc[0]) * nS[0] + (q[1] - pc[1]) * nS[1]; if (s < lo[0]) lo = [s, q]; if (s > hi[0]) hi = [s, q]; }
+    Lt.push(lo[1]); Rt.push(hi[1]);
+  }
+  const ring = [...Rt, ...Lt.reverse()], mp = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  let tor = `M${f1(mp(ring.at(-1), ring[0])[0])} ${f1(mp(ring.at(-1), ring[0])[1])}`;
+  ring.forEach((p, i) => { const m = mp(p, ring[(i + 1) % ring.length]); tor += ` Q${f1(p[0])} ${f1(p[1])} ${f1(m[0])} ${f1(m[1])}`; });
+  tor += 'Z'; const dT = pr(mid3(pel, nek))[2];
+  // capas por profundidad: lejos (oscuro), tronco, cerca (claro)
+  const tone = d => d < dT - 1.5 ? 'url(#mgF)' : d > dT + 1.5 ? 'url(#mgN)' : 'url(#mgS)';
+  const part = (d, path, fill) => { const [q, j] = path.split('|'), f = fill || tone(d); sil.push(q + (j || '')); add(d, `<path d="${q}" fill="${f}" stroke="#07101f" stroke-width=".7"/>${j ? `<path d="${j}" fill="${f}"/>` : ''}`); };
+  part(dT, tor, 'url(#mgS)');
+  for (const s of ['L', 'R']) {
+    const S = J['s' + s], E = J['e' + s], W = J['w' + s], H = J['h' + s], K = J['k' + s], An = J['a' + s];
+    part((H[2] + K[2]) / 2, limbD(H, K, 4.7, 3.2, .12)); part((K[2] + An[2]) / 2, limbD(K, An, 3.2, 2, .26));
+    const kn = P3('k' + s), an3 = P3('a' + s), sh = [an3[0] - kn[0], an3[1] - kn[1], an3[2] - kn[2]], sl = Math.hypot(sh[1], sh[2]) || 1;
+    const toe = pr([an3[0] + (s === 'L' ? -.6 : .6), an3[1] - sh[2] / sl * 5.5 + 1, an3[2] + sh[1] / sl * 5.5]);
+    part(An[2] + .2, limbD(An, toe, 1.9, 1.3));
+    part(S[2] + .3, C(S, 3.7)); part((S[2] + E[2]) / 2 + .2, limbD(S, E, 3.2, 2.4, .22)); part((E[2] + W[2]) / 2 + .2, limbD(E, W, 2.4, 1.6, .2)); part(W[2] + .3, C(W, 2));
+  }
+  const hd = J.h, nb = pr(nek); part(dT + .1, limbD([nb[0], nb[1]], hd, 2.3, 2)); part(hd[2] + .5, C(hd, 4.6, 5.3), 'url(#mgH)');
+  // material en 3D
+  const wL = P3('wL'), wR = P3('wR'), wm = mid3(wL, wR), feetY = Math.max(A.aL[1], B.aL[1], A.aR[1], B.aR[1]);
+  const plate = (q, r, col) => { const p = pr(q); add(p[2], `<ellipse cx="${f1(p[0])}" cy="${f1(p[1])}" rx="${f1(Math.max(1, r * sn) * z)}" ry="${f1(r * z)}" fill="${col}" stroke="#07101f" stroke-width=".6"/>`); };
+  const seg3 = (p, q, w, col, d) => { const a = pr(p), b = pr(q); add(d ?? (a[2] + b[2]) / 2, `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`); };
+  if (eq === 'barra' && !['pushup', 'dip', 'plank', 'pike'].includes(fig)) {
+    const at = l => [l, wm[1], wm[2]]; seg3(at(-17), at(17), 1.5, '#cfd8ea'); plate(at(-14), 7.5, '#c6ff3d'); plate(at(14), 7.5, '#c6ff3d');
+  } else if (eq === 'mancuernas') for (const w of [wL, wR]) { seg3([w[0] - 3.2, w[1], w[2]], [w[0] + 3.2, w[1], w[2]], 1.4, '#cfd8ea'); plate([w[0] - 3, w[1], w[2]], 2.8, '#c6ff3d'); plate([w[0] + 3, w[1], w[2]], 2.8, '#c6ff3d'); }
+  else if (eq === 'kettlebell') {
+    const near = J.wL[2] > J.wR[2] ? wL : wR, c = KB2.includes(fig) || front ? wm : near, p = pr([c[0], c[1] + 5, c[2]]), h = pr(c);
+    add(p[2] + .4, `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="${f1(4.6 * z)}" fill="#ffb020" stroke="#07101f" stroke-width=".6"/><path d="M${f1(h[0] - 2.6)} ${f1(h[1] + 1.8)} Q${f1(h[0])} ${f1(h[1] - 2.6)} ${f1(h[0] + 2.6)} ${f1(h[1] + 1.8)}" fill="none" stroke="#ffb020" stroke-width="1.5"/>`);
+  } else if (eq === 'polea') {
+    const anc = ['pushdown', 'pulldown', 'pullup'].includes(fig) ? [wm[0], -4, wm[2]] : fig === 'cablerow' ? [wm[0], wm[1], wm[2] + 48] : [wm[0], feetY, wm[2] + 30];
+    seg3(wm, anc, .8, '#8aa0c8', -50); const q = pr(anc); add(-50, `<circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="2" fill="none" stroke="#8aa0c8" stroke-width=".8"/>`);
+    seg3([wm[0] - 4, wm[1], wm[2]], [wm[0] + 4, wm[1], wm[2]], 1.4, '#cfd8ea', J.wL[2] + .5);
+  }
+  if (fig === 'pullup' || fig === 'pulldown' || fig === 'muscleup' || eq === 'barra de dominadas') { const fy = Math.min(A.wL[1], B.wL[1]) - 1; seg3([-24, fy, wm[2]], [24, fy, wm[2]], 2.2, '#8aa0c8', -40); }
+  // banco y suelo
+  const box = (f0, f1_, l, yT, yB, d = -60) => {
+    const q = [[-l, yT, f0], [l, yT, f0], [l, yT, f1_], [-l, yT, f1_]].map(pr), qb = [[-l, yB, f0], [l, yB, f0], [l, yB, f1_], [-l, yB, f1_]].map(pr);
+    const poly = ps => ps.map(p => `${f1(p[0])},${f1(p[1])}`).join(' ');
+    const sides = [[0, 1], [1, 2], [2, 3], [3, 0]].map(([i, j]) => [i, j, (q[i][2] + q[j][2]) / 2]).sort((a, b) => a[2] - b[2]);
+    add(d, sides.map(([i, j]) => `<polygon points="${poly([q[i], q[j], qb[j], qb[i]])}" fill="#16213a" stroke="#2f4470" stroke-width=".5"/>`).join('') + `<polygon points="${poly(q)}" fill="#1c2a48" stroke="#3d5688" stroke-width=".6"/>`);
+  };
+  if (fig === 'bench' || fig === 'frenchpress') { const yT = pa.hp[1] + 3; box(-42, 16, 6, yT, yT + 4); seg3([0, yT + 4, -34], [0, feetY + 3, -34], 2.2, '#2f4470', -61); seg3([0, yT + 4, 8], [0, feetY + 3, 8], 2.2, '#2f4470', -61); }
+  if (fig === 'thrust') box(-48, -22, 7, pa.s[1] + 4, feetY + 3);
+  const fy = feetY + 3, G = [[-26, fy, -26], [26, fy, -26], [26, fy, 26], [-26, fy, 26]].map(q => { const p = pr(q); return [p[0], p[1]]; });
+  let floor = `<polygon points="${G.map(p => p.map(f1).join(',')).join(' ')}" fill="#22e3ff" fill-opacity=".05" stroke="#22e3ff" stroke-opacity=".28" stroke-width=".5"/>`;
+  for (const t of [-13, 0, 13]) { const a = pr([t, fy, -26]), b = pr([t, fy, 26]), c = pr([-26, fy, t]), d = pr([26, fy, t]); floor += `<path d="M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}M${f1(c[0])} ${f1(c[1])}L${f1(d[0])} ${f1(d[1])}" stroke="#22e3ff" stroke-opacity=".12" stroke-width=".4"/>`; }
+  const sc = pr([pel[0], fy, pel[2]]); floor += `<ellipse cx="${f1(sc[0])}" cy="${f1(sc[1])}" rx="15" ry="3.2" fill="#22e3ff" opacity=".14"/>`;
+  // trayectoria de la articulación que más se mueve (lado cercano)
+  const nearS = pr(P3('sL'))[2] > pr(P3('sR'))[2] ? 'L' : 'R';
+  const mv = ['w', 'e', 'h', 'k', 'a', 's'].map(j => j === 'h' ? 'h' : j + nearS).map(j => [j, Math.hypot(...A[j].map((v, i) => v - B[j][i]))]).sort((x, y) => y[1] - x[1])[0];
+  let arrow = '';
+  if (mv[1] > 6) { const a = pr(A[mv[0]]), b = pr(B[mv[0]]); arrow = `<path d="M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}" stroke="#c6ff3d" stroke-width=".9" stroke-dasharray="2.5 2" marker-start="url(#mgA)" marker-end="url(#mgA)" opacity=".9"/>`; }
+  items.sort((x, y) => x[0] - y[0]);
+  const dots = ['e', 'w', 'k', 'a'].map(j => J[j + nearS]).map(p => `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r=".8" fill="#e8fdff"/>`).join('');
+  return floor + `<g fill="none" stroke="#7fe8ff" stroke-width="1.8" stroke-opacity=".75" stroke-linejoin="round" filter="url(#mgG)">${sil.map(d => `<path d="${d.replace('|', ' ')}"/>`).join('')}</g>`
+    + items.map(x => x[1]).join('') + dots + arrow;
 }
 function maniSVG(ex) {
   return `<svg class="mani" viewBox="-4 -4 108 104" data-mani="${ex.id}" aria-hidden="true"><defs>
     <linearGradient id="mgS" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100"><stop offset="0" stop-color="#7fe8ff"/><stop offset="1" stop-color="#3b8fd6"/></linearGradient>
     <linearGradient id="mgT" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="30" y2="100"><stop offset="0" stop-color="#9ff2ff"/><stop offset="1" stop-color="#2d6fb8"/></linearGradient>
     <radialGradient id="mgH" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#c8f7ff"/><stop offset="1" stop-color="#4aa6e0"/></radialGradient>
+    <linearGradient id="mgN" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100"><stop offset="0" stop-color="#b6f4ff"/><stop offset="1" stop-color="#55b4ee"/></linearGradient>
+    <linearGradient id="mgF" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100"><stop offset="0" stop-color="#2f5a98"/><stop offset="1" stop-color="#1e3766"/></linearGradient>
     <filter id="mgG" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceAlpha" stdDeviation="1.4" result="b"/><feFlood flood-color="#22e3ff" flood-opacity=".45"/><feComposite in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <marker id="mgA" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L6 3L0 6z" fill="#22e3ff"/></marker></defs>
     <g class="mg">${maniInner(ex, 0)}</g></svg>`;
