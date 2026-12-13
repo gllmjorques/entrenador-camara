@@ -167,6 +167,20 @@ const T = {
       ecc(1.5, 0.6),
     ],
   }),
+  // Máquina de aductores/abductores, sentado y de frente: apertura entre rodillas en % de la anchura de cadera
+  hipmachine: o => ({
+    view: 'frontal', camera: 'Cámara de frente a la altura de las rodillas, a unos 2 m: hombros, cadera y rodillas visibles.',
+    start: o.start, end: o.end, concentricFirst: true, need: ['shL', 'shR', 'hipL', 'hipR', 'knL', 'knR'], spd: 'knL', phases: o.phases, fig: o.fig,
+    metrics(P) { const b = both(P), hm = mid(b.hipL, b.hipR), hw = Math.abs(b.hipL.x - b.hipR.x) || 1, dL = Math.abs(b.knL.x - hm.x), dR = Math.abs(b.knR.x - hm.x);
+      return { b, sp: Math.abs(b.knL.x - b.knR.x) / hw * 100, asym: Math.abs(dL - dR) / hw * 100, sway: Math.abs(mid(b.shL, b.shR).x - hm.x) * b.K }; },
+    sig: m => m.sp,
+    show: [['sp', 'Apertura entre rodillas', '%', 'knL'], ['asym', 'Diferencia entre piernas', '%', 'knR'], ['sway', 'Movimiento del tronco', 'cm', 'shL']],
+    checks: o.checks.concat([
+      C('sym', 'Las dos piernas a la vez', 2, R => R.max('asym'), 14, 30, '%', 'Mueve las dos piernas igual, sin adelantar una'),
+      C('sway', 'Tronco quieto', 1, R => R.max('sway'), 3, 7, 'cm', 'Espalda apoyada: no te balancees para mover el peso'),
+      ecc(1.5, 0.6, 'Vuelve más despacio, sin que las placas choquen'),
+    ]),
+  }),
   raise: () => ({
     view: 'frontal', camera: 'Cámara de frente, de rodillas para arriba, brazos abiertos visibles.',
     start: 22, end: 85, concentricFirst: true, need: ['shL', 'shR', 'elL', 'elR', 'hipL', 'hipR'], spd: 'wrL', phases: ['Abajo', 'Subida', 'Arriba', 'Bajada'],
@@ -494,8 +508,16 @@ KB('elevacion-piernas', { id: 'kb-giro-ruso', name: 'Giro ruso con kettlebell', 
 KB('plancha', { id: 'kb-paseo-granjero', name: 'Paseo del granjero con kettlebell', level: 'Principiante', group: 'Cuerpo completo', muscles: 'Antebrazo, trapecio, core, glúteo', camera: 'Cámara de lado, cuerpo entero visible.', tips: ['Una pesa en cada mano, hombros abajo', 'Tronco recto y pasos cortos', 'Cuenta el tiempo caminando'] });
 KB('plancha', { id: 'kb-paseo-maleta', name: 'Paseo con maleta (una kettlebell)', level: 'Principiante', group: 'Core', muscles: 'Oblicuos, antebrazo, trapecio', camera: 'Cámara de frente, cuerpo entero visible.', tips: ['Una sola pesa a un lado', 'No te inclines hacia la pesa', 'Cambia de mano a mitad'] });
 // Más máquinas para pierna
-VAR('extension-cuadriceps', { id: 'abductores-maquina', name: 'Abductores en máquina', fig: 'abduct', nocam: true, checks: [], show: [], equip: 'máquina', group: 'Glúteo', phases: ['Cerrado', 'Abriendo', 'Abierto', 'Cerrando'], level: 'Principiante', muscles: 'Glúteo medio, glúteo', camera: 'Cámara de frente, piernas visibles.', tips: ['Espalda apoyada y cadera fija', 'Abre controlando, pausa de un segundo', 'Sin rebotes al cerrar'] });
-VAR('extension-cuadriceps', { id: 'aductores-maquina', name: 'Aductores en máquina', fig: 'adduct', nocam: true, checks: [], show: [], equip: 'máquina', group: 'Piernas', phases: ['Abierto', 'Cerrando', 'Cerrado', 'Abriendo'], level: 'Principiante', muscles: 'Aductores', camera: 'Cámara de frente, piernas visibles.', tips: ['Espalda apoyada', 'Cierra apretando y vuelve despacio', 'Abre solo hasta donde controles'] });
+EXERCISES.push(X(T.hipmachine({ fig: 'abduct', start: 90, end: 190, phases: ['Cerrado', 'Abriendo', 'Abierto', 'Cerrando'], checks: [
+  C('open', 'Apertura completa', 3, R => R.max('sp'), 220, 170, '%', 'Abre más: lleva las rodillas hacia fuera hasta el tope cómodo'),
+  C('close', 'Vuelta controlada hasta cerrar', 1, R => R.min('sp'), 105, 140, '%', 'Cierra casi del todo antes de la siguiente'),
+  C('hold', 'Pausa abierto', 2, R => R.hold, 0.6, 0.1, 's', 'Aguanta un segundo con las piernas abiertas')] }),
+  { id: 'abductores-maquina', name: 'Abductores en máquina', disc: ['hipertrofia'], group: 'Glúteo', equip: 'máquina', level: 'Principiante', muscles: 'Glúteo medio, glúteo', loaded: true, step: 2.5, tips: ['Espalda apoyada y cadera fija', 'Abre controlando, pausa de un segundo', 'Sin rebotes al cerrar'] }));
+EXERCISES.push(X(T.hipmachine({ fig: 'adduct', start: 190, end: 90, phases: ['Abierto', 'Cerrando', 'Cerrado', 'Abriendo'], checks: [
+  C('close', 'Cierre completo', 3, R => R.min('sp'), 85, 130, '%', 'Cierra más: junta las rodillas hasta tocar las almohadillas'),
+  C('open', 'Estiramiento al abrir', 1, R => R.max('sp'), 178, 140, '%', 'Abre más al volver para estirar los aductores'),
+  C('hold', 'Pausa cerrado', 2, R => R.hold, 0.6, 0.1, 's', 'Aprieta un segundo con las rodillas juntas')] }),
+  { id: 'aductores-maquina', name: 'Aductores en máquina', disc: ['hipertrofia'], group: 'Piernas', equip: 'máquina', level: 'Principiante', muscles: 'Aductores', loaded: true, step: 2.5, tips: ['Espalda apoyada', 'Cierra apretando y vuelve despacio', 'Abre solo hasta donde controles'] }));
 VAR('sentadilla-hack', { id: 'sentadilla-pendulo', name: 'Sentadilla péndulo', level: 'Intermedio', muscles: 'Cuádriceps, glúteo', tips: ['Pies a media plataforma', 'Baja profundo con la espalda pegada', 'Sube sin bloquear del todo las rodillas'] });
 VAR('extension-cuadriceps', { id: 'patada-gluteo-polea', name: 'Patada de glúteo en polea', equip: 'polea', level: 'Principiante', group: 'Glúteo', muscles: 'Glúteo', camera: 'Cámara de perfil, cuerpo entero visible.', tips: ['Tobillera en la polea baja', 'Lleva la pierna atrás sin arquear la lumbar', 'Aprieta el glúteo arriba'] });
 VAR('gemelos-pie', { id: 'gemelos-prensa', name: 'Gemelos en prensa', equip: 'máquina', level: 'Principiante', muscles: 'Gemelos', tips: ['Solo la punta de los pies en la plataforma', 'Rodillas casi rectas', 'Estira abajo y sube del todo'] });
