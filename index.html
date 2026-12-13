@@ -666,6 +666,21 @@ dialog.sm{width:min(720px,96vw)}
 .muspanel .body3d{max-width:210px;margin:0 auto}
 .muspanel .mus{cursor:pointer}.muspanel .mus:hover{stroke:#fff;stroke-width:1.6px}
 .muspanel p{margin:0 0 6px;text-align:center;color:var(--mute);font-size:13px}
+.demo{border:1px solid var(--line);border-radius:18px;background:linear-gradient(160deg,rgba(34,227,255,.06),rgba(198,255,61,.03));padding:12px 14px;margin-bottom:12px}
+.demo .dh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.demo .dh h3{margin:0;font-size:15px;letter-spacing:.04em;text-transform:uppercase;color:var(--data,#22e3ff)}
+.demo .dh button{border:0;background:none;color:var(--mute);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
+.demo .dg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:center;margin-top:8px}
+.demo .dfig{position:relative;background:#070a12;border:1px solid rgba(34,227,255,.18);border-radius:14px;aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden}
+.demo .dfig::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(34,227,255,.16) 1px,transparent 1.2px);background-size:14px 14px}
+.demo .dfig svg.fig{position:relative;width:92%;height:auto}
+.demo .dph{z-index:2;position:absolute;left:8px;top:8px;font:700 13px "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#c6ff3d;background:rgba(0,0,0,.55);padding:2px 8px;border-radius:999px}
+.demo .dtempo{z-index:2;position:absolute;right:8px;bottom:8px;font-size:11px;color:var(--mute)}
+.demo .dmus .body3d{max-width:150px;margin:0 auto}.demo .dmus .flipbar{display:none}
+.demo .dmus p{margin:4px 0 0;text-align:center;font-size:12px;color:var(--mute)}
+.demo ol{margin:10px 0 0;padding-left:20px;font-size:14px}.demo ol li{margin:3px 0}
+.demo .dvid svg{width:14px;height:14px}.demo .dvid{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:var(--cy)}
+.demo.off .dg,.demo.off ol,.demo.off .dvid{display:none}
 </style>
 </head>
 <body>
@@ -780,6 +795,7 @@ dialog.sm{width:min(720px,96vw)}
     <div class="crumb"><button class="btn ghost" id="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg><span id="backLbl">Ejercicios</span></button><span class="note" id="ctxNote"></span></div>
     <div class="layout">
       <div>
+        <section class="demo" id="demo"></section>
         <div class="stage" id="stage">
           <canvas id="out" width="640" height="480"></canvas>
         <div class="blkhud" id="blkHud" hidden></div>

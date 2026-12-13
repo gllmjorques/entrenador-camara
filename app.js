@@ -68,6 +68,8 @@ function animateFigures(t) {
     svg.querySelectorAll('line[data-i]').forEach(l => { const [p, q] = seg[l.dataset.i]; const A = P(p), B = P(q); l.setAttribute('x1', A[0]); l.setAttribute('y1', A[1]); l.setAttribute('x2', B[0]); l.setAttribute('y2', B[1]); });
     svg.querySelectorAll('circle[data-j]').forEach(c => { const p = P(c.dataset.j); c.setAttribute('cx', p[0]); c.setAttribute('cy', p[1]); });
     const h = P('h'), c = svg.querySelector('circle[data-h]'); c.setAttribute('cx', h[0]); c.setAttribute('cy', h[1]);
+    if (svg.dataset.ph) { const ph = svg.dataset.ph.split('|'), lb = svg.parentNode.querySelector('.dph'), up = Math.sin(t / 1100) > 0;
+      if (lb) lb.textContent = svg.dataset.hold ? ph[2] : k < 0.1 ? ph[0] : k > 0.9 ? ph[2] : up ? ph[1] : ph[3]; }
   }
   requestAnimationFrame(animateFigures);
 }
@@ -773,6 +775,7 @@ function openExercise(id, ctx = null) {
   $('exName').textContent = ex.name;
   $('camHint').innerHTML = setupGuide(ex);
   $('tips').innerHTML = ex.tips.map(t => `<li>${esc(t)}</li>`).join('');
+  renderDemo(ex);
   const w = ctx?.kg ?? store.get('w.' + id, null);
   $('weight').value = w ?? ''; $('weight').closest('label').hidden = !ex.loaded || ex.mode === 'hold';
   const hold = ex.mode === 'hold';
@@ -1497,4 +1500,21 @@ function printReport({ rec, prs, ml }) {
     <footer>Generado por REPSCOPE · ${esc(new Date().toLocaleDateString('es-ES'))}</footer>`;
   const title = document.title; document.title = `REPSCOPE ${rec.d} ${rec.name}`;
   setTimeout(() => { window.print(); document.title = title; }, 60);
+}
+
+/* ---------- Demo del ejercicio ---------- */
+function renderDemo(ex) {
+  const d = $('demo'), off = store.get('demoOff', false), m = EX_MUSCLES[ex.id] || { p: [], s: [] }, col = DISC(ex.disc[0]).color, hold = ex.mode === 'hold';
+  const lv = Object.fromEntries(MUSCLES.map(x => [x.id, m.p.includes(x.id) ? 1 : m.s.includes(x.id) ? 0.45 : 0]));
+  const fig = figSVG(ex.fig, col).replace('<svg class="fig"', `<svg class="fig" data-ph="${esc(ex.phases.join('|'))}"${hold ? ' data-hold="1"' : ''}`);
+  const yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent('cómo hacer ' + ex.name + ' técnica');
+  d.className = 'demo' + (off ? ' off' : '');
+  d.innerHTML = `<div class="dh"><h3>Cómo se hace</h3><button type="button" id="demoTg">${off ? 'Ver demo' : 'Ocultar'}</button></div>
+    <div class="dg"><div class="dfig"><span class="dph">${esc(ex.phases[0])}</span>${fig}<span class="dtempo">${hold ? `Aguanta ${ex.target} s` : 'Ritmo: baja 2 s · sube con fuerza'}</span></div>
+    <div class="dmus">${bodyOf(lv, k => lv[k] ? (lv[k] === 1 ? '#c6ff3d' : '#c6ff3d66') : null)}<p>${m.p.map(k => esc(MNAME[k])).join(', ')}${m.s.length ? `<br><span style="opacity:.7">y ${m.s.map(k => esc(MNAME[k]).toLowerCase()).join(', ')}</span>` : ''}</p></div></div>
+    <ol>${ex.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+    <a class="dvid" href="${yt}" target="_blank" rel="noopener">${ICON.play}<span>Ver vídeos de ejemplo en YouTube</span></a>`;
+  $('demoTg').onclick = () => { store.set('demoOff', !off); renderDemo(ex); };
+  $('tips').closest('.sec').hidden = !off;
+  startAnim();
 }
