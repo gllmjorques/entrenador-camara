@@ -1527,55 +1527,76 @@ function renderDemo(ex) {
 function maniInner(ex, k) {
   const { poses: [a, b], seg } = figPoses(ex.fig), front = !a.s;
   const P = n => [a[n][0] + (b[n][0] - a[n][0]) * k, a[n][1] + (b[n][1] - a[n][1]) * k];
-  const L = (p, q, w, c) => { const A = P(p), B = P(q); return `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`; };
-  const skin = 'url(#mgS)', far = '#3a4a70', eq = ex.equip, fig = ex.fig;
-  let o = '', g = '';
-  // suelo
+  const eq = ex.equip, fig = ex.fig, f1 = v => Math.round(v * 10) / 10;
+  // pieza anatómica: segmento que se estrecha (y opcionalmente con barriga muscular) entre A y B
+  const limb = (A, B, ra, rb, bulge = 0) => {
+    const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    const m = [A[0] + dx * .35, A[1] + dy * .35], rm = Math.max(ra, rb) * (1 + bulge);
+    const C = (p, r) => `M${f1(p[0] - r)} ${f1(p[1])}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+    return [`M${f1(A[0] + nx * ra)} ${f1(A[1] + ny * ra)} Q${f1(m[0] + nx * rm * 1.08)} ${f1(m[1] + ny * rm * 1.08)} ${f1(B[0] + nx * rb)} ${f1(B[1] + ny * rb)} L${f1(B[0] - nx * rb)} ${f1(B[1] - ny * rb)} Q${f1(m[0] - nx * rm * 1.08)} ${f1(m[1] - ny * rm * 1.08)} ${f1(A[0] - nx * ra)} ${f1(A[1] - ny * ra)}Z`, C(A, ra), C(B, rb)];
+  };
+  const parts = [], farParts = [];
   const feet = front ? Math.max(a.aL[1], b.aL[1]) : Math.max(a.a[1], b.a[1]);
-  o += `<line x1="-4" x2="104" y1="${feet + 3}" y2="${feet + 3}" stroke="#22e3ff" stroke-opacity=".35" stroke-width=".8"/>`;
+  let o = `<ellipse cx="${front ? 50 : P('a')[0] + 2}" cy="${feet + 3}" rx="${front ? 20 : 14}" ry="1.6" fill="#22e3ff" opacity=".18"/><line x1="-4" x2="104" y1="${feet + 3}" y2="${feet + 3}" stroke="#22e3ff" stroke-opacity=".35" stroke-width=".8"/>`;
   if (fig === 'bench' || fig === 'frenchpress') o += `<rect x="8" y="${a.hp[1] + 3}" width="58" height="5" rx="2" fill="#1c2a48" stroke="#2f4470" stroke-width=".6"/><line x1="16" x2="16" y1="${a.hp[1] + 8}" y2="${feet + 3}" stroke="#2f4470" stroke-width="2.4"/><line x1="58" x2="58" y1="${a.hp[1] + 8}" y2="${feet + 3}" stroke="#2f4470" stroke-width="2.4"/>`;
   if (fig === 'thrust') o += `<rect x="2" y="${a.s[1] + 4}" width="26" height="6" rx="2" fill="#1c2a48" stroke="#2f4470" stroke-width=".6"/><rect x="6" y="${a.s[1] + 10}" width="18" height="${feet - a.s[1] - 7}" fill="#16213a"/>`;
   if (fig === 'pullup' || fig === 'pulldown' || eq === 'barra de dominadas') o += `<line x1="14" x2="86" y1="4" y2="4" stroke="#8aa0c8" stroke-width="2.4" stroke-linecap="round"/>`;
-  // trayectoria del punto que más se mueve
   const js = [...new Set(seg.flatMap(x => [x[0], x[1]]))].concat('h');
   const mv = js.map(j => [j, Math.hypot(b[j][0] - a[j][0], b[j][1] - a[j][1])]).sort((x, y) => y[1] - x[1])[0][0];
   if (Math.hypot(b[mv][0] - a[mv][0], b[mv][1] - a[mv][1]) > 6) o += `<path d="M${a[mv][0]} ${a[mv][1]} L${b[mv][0]} ${b[mv][1]}" stroke="#22e3ff" stroke-width="1" stroke-dasharray="2.5 2" marker-start="url(#mgA)" marker-end="url(#mgA)" opacity=".8"/>`;
+  let eqg = '';
   if (front) {
-    const T = ['sL', 'sR', 'hR', 'hL'].map(P);
-    g += L('hL', 'kL', 9, skin) + L('kL', 'aL', 7, skin) + L('hR', 'kR', 9, skin) + L('kR', 'aR', 7, skin);
-    g += `<path d="M${T.map(p => p.join(' ')).join('L')}Z" fill="url(#mgT)" stroke="#9fe9ff" stroke-width=".6" stroke-linejoin="round"/>`;
-    g += L('sL', 'eL', 6.5, skin) + L('eL', 'wL', 5.5, skin) + L('sR', 'eR', 6.5, skin) + L('eR', 'wR', 5.5, skin);
-    const hd = P('h'), nk = [(P('sL')[0] + P('sR')[0]) / 2, (P('sL')[1] + P('sR')[1]) / 2];
-    g += `<line x1="${nk[0]}" y1="${nk[1]}" x2="${hd[0]}" y2="${hd[1]}" stroke="${skin}" stroke-width="4.5" stroke-linecap="round"/><circle cx="${hd[0]}" cy="${hd[1]}" r="6.2" fill="url(#mgH)" stroke="#9fe9ff" stroke-width=".6"/>`;
-    const wl = P('wL'), wr = P('wR');
-    if (eq === 'barra') g += `<line x1="${wl[0] - 12}" y1="${wl[1]}" x2="${wr[0] + 12}" y2="${wr[1]}" stroke="#cfd8ea" stroke-width="1.8" stroke-linecap="round"/><rect x="${wl[0] - 13}" y="${wl[1] - 7}" width="3.4" height="14" rx="1" fill="#c6ff3d"/><rect x="${wr[0] + 9.6}" y="${wr[1] - 7}" width="3.4" height="14" rx="1" fill="#c6ff3d"/>`;
-    else if (eq === 'mancuernas') for (const w of [wl, wr]) g += `<rect x="${w[0] - 4.5}" y="${w[1] - 1.5}" width="9" height="3" rx="1" fill="#cfd8ea"/><rect x="${w[0] - 6}" y="${w[1] - 3.5}" width="2.6" height="7" rx="1" fill="#c6ff3d"/><rect x="${w[0] + 3.4}" y="${w[1] - 3.5}" width="2.6" height="7" rx="1" fill="#c6ff3d"/>`;
-    else if (eq === 'polea') g += `<line x1="${(wl[0] + wr[0]) / 2}" y1="${wl[1]}" x2="50" y2="0" stroke="#8aa0c8" stroke-width=".8"/><line x1="${wl[0]}" y1="${wl[1]}" x2="${wr[0]}" y2="${wr[1]}" stroke="#cfd8ea" stroke-width="1.6"/>`;
-    else if (eq === 'kettlebell') { const c = [(wl[0] + wr[0]) / 2, (wl[1] + wr[1]) / 2 + 6]; g += `<circle cx="${c[0]}" cy="${c[1]}" r="5" fill="#ffb020"/><path d="M${c[0] - 3} ${c[1] - 4} Q${c[0]} ${c[1] - 10} ${c[0] + 3} ${c[1] - 4}" fill="none" stroke="#ffb020" stroke-width="1.6"/>`; }
+    const sL = P('sL'), sR = P('sR'), hL = P('hL'), hR = P('hR'), hd = P('h');
+    const mid = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    // piernas y brazos
+    parts.push(limb(hL, P('kL'), 4.6, 3.1, .12), limb(P('kL'), P('aL'), 3.1, 1.9, .25), limb(hR, P('kR'), 4.6, 3.1, .12), limb(P('kR'), P('aR'), 3.1, 1.9, .25));
+    // tronco: hombros anchos, cintura estrecha, cadera
+    const wl = mid(sL, hL, .62), wr = mid(sR, hR, .62), cl = mid(sL, hL, .25), cr = mid(sR, hR, .25);
+    parts.push(`M${f1(sL[0] - 2)} ${f1(sL[1] - 1)} Q${f1((sL[0] + sR[0]) / 2)} ${f1(sL[1] - 4)} ${f1(sR[0] + 2)} ${f1(sR[1] - 1)} Q${f1(cr[0] + 2.5)} ${f1(cr[1])} ${f1(wr[0] - .5)} ${f1(wr[1])} Q${f1(hR[0] + 2.5)} ${f1(hR[1] - 2)} ${f1(hR[0] + 1.5)} ${f1(hR[1] + 2)} L${f1(hL[0] - 1.5)} ${f1(hL[1] + 2)} Q${f1(hL[0] - 2.5)} ${f1(hL[1] - 2)} ${f1(wl[0] + .5)} ${f1(wl[1])} Q${f1(cl[0] - 2.5)} ${f1(cl[1])} ${f1(sL[0] - 2)} ${f1(sL[1] - 1)}Z`);
+    parts.push(limb(sL, P('eL'), 3.2, 2.4, .2), limb(P('eL'), P('wL'), 2.4, 1.6, .2), limb(sR, P('eR'), 3.2, 2.4, .2), limb(P('eR'), P('wR'), 2.4, 1.6, .2));
+    const nk = mid(sL, sR, .5); parts.push(limb(nk, hd, 2.2, 2, 0));
+    parts.push(`M${hd[0] - 4.6} ${hd[1]}a4.6 5.4 0 1 0 9.2 0a4.6 5.4 0 1 0 -9.2 0Z`);
+    for (const w of ['wL', 'wR']) { const q = P(w); parts.push(`M${q[0] - 1.9} ${q[1]}a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0 -3.8 0Z`); }
+    const wl2 = P('wL'), wr2 = P('wR');
+    if (eq === 'barra') eqg += `<line x1="${wl2[0] - 12}" y1="${wl2[1]}" x2="${wr2[0] + 12}" y2="${wr2[1]}" stroke="#cfd8ea" stroke-width="1.8" stroke-linecap="round"/><rect x="${wl2[0] - 13}" y="${wl2[1] - 7}" width="3.4" height="14" rx="1" fill="#c6ff3d"/><rect x="${wr2[0] + 9.6}" y="${wr2[1] - 7}" width="3.4" height="14" rx="1" fill="#c6ff3d"/>`;
+    else if (eq === 'mancuernas') for (const w of [wl2, wr2]) eqg += `<rect x="${w[0] - 4.5}" y="${w[1] - 1.5}" width="9" height="3" rx="1" fill="#cfd8ea"/><rect x="${w[0] - 6}" y="${w[1] - 3.5}" width="2.6" height="7" rx="1" fill="#c6ff3d"/><rect x="${w[0] + 3.4}" y="${w[1] - 3.5}" width="2.6" height="7" rx="1" fill="#c6ff3d"/>`;
+    else if (eq === 'polea') eqg += `<line x1="${(wl2[0] + wr2[0]) / 2}" y1="${wl2[1]}" x2="50" y2="-4" stroke="#8aa0c8" stroke-width=".8"/><line x1="${wl2[0]}" y1="${wl2[1]}" x2="${wr2[0]}" y2="${wr2[1]}" stroke="#cfd8ea" stroke-width="1.6"/>`;
+    else if (eq === 'kettlebell') { const c = [(wl2[0] + wr2[0]) / 2, (wl2[1] + wr2[1]) / 2 + 6]; eqg += `<circle cx="${c[0]}" cy="${c[1]}" r="5" fill="#ffb020"/><path d="M${c[0] - 3} ${c[1] - 4} Q${c[0]} ${c[1] - 10} ${c[0] + 3} ${c[1] - 4}" fill="none" stroke="#ffb020" stroke-width="1.6"/>`; }
   } else {
-    const off = P => P; // lado lejano: misma pose, más oscuro y desplazado
-    const Lf = (p, q, w) => { const A = P(p), B = P(q); return `<line x1="${A[0] + 1.6}" y1="${A[1] - .8}" x2="${B[0] + 1.6}" y2="${B[1] - .8}" stroke="${far}" stroke-width="${w}" stroke-linecap="round"/>`; };
-    g += Lf('hp', 'k', 9) + Lf('k', 'a', 7) + Lf('s', 'e', 6.5) + Lf('e', 'w', 5.5);
-    if (a.k2) g += L('hp', 'k2', 9, far) + L('k2', 'a2', 7, far);
-    g += L('hp', 'k', 9.5, skin) + L('k', 'a', 7.5, skin);
-    const an = P('a'), kn = P('k'), dir = an[0] >= P('hp')[0] - 30 ? 1 : 1; g += `<line x1="${an[0]}" y1="${an[1]}" x2="${an[0] + 5 * dir}" y2="${an[1]}" stroke="${skin}" stroke-width="4" stroke-linecap="round"/>`;
-    g += L('s', 'hp', 13, 'url(#mgT)');
-    const hd = P('h'), sh = P('s');
-    g += `<line x1="${sh[0]}" y1="${sh[1]}" x2="${hd[0]}" y2="${hd[1]}" stroke="${skin}" stroke-width="4.5" stroke-linecap="round"/><circle cx="${hd[0]}" cy="${hd[1]}" r="6.2" fill="url(#mgH)" stroke="#9fe9ff" stroke-width=".6"/>`;
-    g += L('s', 'e', 7, skin) + L('e', 'w', 6, skin);
-    const w = P('w');
-    if (eq === 'barra' && !['pushup', 'dip', 'plank', 'pike'].includes(fig)) g += `<circle cx="${w[0]}" cy="${w[1]}" r="9" fill="rgba(198,255,61,.18)" stroke="#c6ff3d" stroke-width="2"/><circle cx="${w[0]}" cy="${w[1]}" r="1.6" fill="#cfd8ea"/>`;
-    else if (eq === 'mancuernas') g += `<rect x="${w[0] - 4}" y="${w[1] - 2.6}" width="8" height="5.2" rx="2" fill="#c6ff3d"/>`;
-    else if (eq === 'kettlebell') g += `<circle cx="${w[0]}" cy="${w[1] + 5}" r="4.6" fill="#ffb020"/><path d="M${w[0] - 2.6} ${w[1] + 1.6} Q${w[0]} ${w[1] - 3} ${w[0] + 2.6} ${w[1] + 1.6}" fill="none" stroke="#ffb020" stroke-width="1.5"/>`;
-    else if (eq === 'polea') { const anc = ['pushdown', 'pulldown', 'pullup'].includes(fig) ? [w[0], 0] : fig === 'cablerow' ? [104, w[1]] : [w[0] + 30, feet]; g += `<line x1="${w[0]}" y1="${w[1]}" x2="${anc[0]}" y2="${anc[1]}" stroke="#8aa0c8" stroke-width=".8"/><circle cx="${w[0]}" cy="${w[1]}" r="2" fill="#cfd8ea"/>`; }
+    const sh = P('s'), hp = P('hp'), hd = P('h'), kn = P('k'), an = P('a'), el = P('e'), wr = P('w');
+    const ux0 = hp[0] - sh[0], uy0 = hp[1] - sh[1], L = Math.hypot(ux0, uy0) || 1, ux = ux0 / L, uy = uy0 / L, nx = uy, ny = -ux; // n = hacia delante (pecho)
+    const at = (t, d) => [sh[0] + ux0 * t + nx * d, sh[1] + uy0 * t + ny * d];
+    // lado lejano (más oscuro, desplazado)
+    const off = p => [p[0] + 1.4, p[1] - .9];
+    farParts.push(limb(off(hp), off(kn), 4.4, 3, .1), limb(off(kn), off(an), 3, 1.8, .25), limb(off(sh), off(el), 3, 2.3, .2), limb(off(el), off(wr), 2.3, 1.5, .2));
+    if (a.k2) { farParts.push(limb(hp, P('k2'), 4.4, 3, .1), limb(P('k2'), P('a2'), 3, 1.8, .25)); }
+    // pierna cercana y pie
+    parts.push(limb(hp, kn, 4.9, 3.2, .12), limb(kn, an, 3.2, 2, .28));
+    const fd = Math.sign(nx) || 1; // los pies apuntan hacia delante
+    parts.push(limb(an, [an[0] + 5.5 * (Math.abs(nx) > .3 ? fd : 1), an[1] + .6], 1.9, 1.3, 0));
+    // tronco con pecho, cintura y glúteo
+    const T = [at(0, 5.6), at(.3, 6.6), at(.66, 4.3), at(1, 4.6), at(1.06, 0), at(1, -6.2), at(.7, -4.4), at(.3, -5.4), at(0, -4.6)];
+    parts.push(`M${f1(T[0][0])} ${f1(T[0][1])} Q${f1(T[1][0])} ${f1(T[1][1])} ${f1(T[2][0])} ${f1(T[2][1])} Q${f1(T[3][0])} ${f1(T[3][1])} ${f1(T[4][0])} ${f1(T[4][1])} Q${f1(T[5][0])} ${f1(T[5][1])} ${f1(T[6][0])} ${f1(T[6][1])} Q${f1(T[7][0])} ${f1(T[7][1])} ${f1(T[8][0])} ${f1(T[8][1])} Q${f1(sh[0] - ux * 2.5)} ${f1(sh[1] - uy * 2.5)} ${f1(T[0][0])} ${f1(T[0][1])}Z`);
+    // cuello y cabeza
+    parts.push(limb(at(-.02, .4), hd, 2.3, 2, 0));
+    parts.push(`M${hd[0] - 4.6} ${hd[1]}a4.6 5.2 0 1 0 9.2 0a4.6 5.2 0 1 0 -9.2 0Z`);
+    // brazo cercano
+    parts.push(limb(sh, el, 3.3, 2.5, .22), limb(el, wr, 2.5, 1.7, .2), `M${wr[0] - 2} ${wr[1]}a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z`);
+    if (eq === 'barra' && !['pushup', 'dip', 'plank', 'pike'].includes(fig)) eqg += `<circle cx="${wr[0]}" cy="${wr[1]}" r="9" fill="rgba(198,255,61,.18)" stroke="#c6ff3d" stroke-width="2"/><circle cx="${wr[0]}" cy="${wr[1]}" r="1.6" fill="#cfd8ea"/>`;
+    else if (eq === 'mancuernas') eqg += `<rect x="${wr[0] - 4}" y="${wr[1] - 2.6}" width="8" height="5.2" rx="2" fill="#c6ff3d"/>`;
+    else if (eq === 'kettlebell') eqg += `<circle cx="${wr[0]}" cy="${wr[1] + 5}" r="4.6" fill="#ffb020"/><path d="M${wr[0] - 2.6} ${wr[1] + 1.6} Q${wr[0]} ${wr[1] - 3} ${wr[0] + 2.6} ${wr[1] + 1.6}" fill="none" stroke="#ffb020" stroke-width="1.5"/>`;
+    else if (eq === 'polea') { const anc = ['pushdown', 'pulldown', 'pullup'].includes(fig) ? [wr[0], -4] : fig === 'cablerow' ? [104, wr[1]] : [wr[0] + 30, feet]; eqg += `<line x1="${wr[0]}" y1="${wr[1]}" x2="${anc[0]}" y2="${anc[1]}" stroke="#8aa0c8" stroke-width=".8"/>`; }
   }
-  return o + `<g>${g}</g>`;
+  const each = arr => arr.flat().map(d => `<path d="${d}"/>`).join('');
+  return o + (farParts.length ? `<g fill="#2b3b62" stroke="#4b6aa8" stroke-width=".5" stroke-opacity=".6">${each(farParts)}</g><g fill="#2b3b62">${each(farParts)}</g>` : '')
+    + `<g fill="none" stroke="#9fe9ff" stroke-width="1.4" stroke-opacity=".8" stroke-linejoin="round">${each(parts)}</g><g fill="url(#mgS)" filter="url(#mgG)">${each(parts)}</g>` + eqg;
 }
 function maniSVG(ex) {
   return `<svg class="mani" viewBox="-4 -4 108 104" data-mani="${ex.id}" aria-hidden="true"><defs>
     <linearGradient id="mgS" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100"><stop offset="0" stop-color="#7fe8ff"/><stop offset="1" stop-color="#3b8fd6"/></linearGradient>
     <linearGradient id="mgT" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="30" y2="100"><stop offset="0" stop-color="#9ff2ff"/><stop offset="1" stop-color="#2d6fb8"/></linearGradient>
     <radialGradient id="mgH" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#c8f7ff"/><stop offset="1" stop-color="#4aa6e0"/></radialGradient>
+    <filter id="mgG" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceAlpha" stdDeviation="1.4" result="b"/><feFlood flood-color="#22e3ff" flood-opacity=".45"/><feComposite in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <marker id="mgA" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L6 3L0 6z" fill="#22e3ff"/></marker></defs>
     <g class="mg">${maniInner(ex, 0)}</g></svg>`;
 }
