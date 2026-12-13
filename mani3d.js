@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
 
 let modelP = null;
-const loadModel = () => modelP ??= new Promise((ok, ko) => new GLTFLoader().load(new URL('./models/xbot.glb', import.meta.url).href, ok, undefined, ko));
+// el .glb; si no se puede servir (vista previa), el mismo modelo embebido en un módulo JS
+const loadModel = () => modelP ??= new Promise((ok, ko) => new GLTFLoader().load(new URL('./models/xbot.glb', import.meta.url).href, ok, undefined, () =>
+  import('./models/xbot_glb.js').then(m => { const b = Uint8Array.from(atob(m.default), c => c.charCodeAt(0)); new GLTFLoader().parse(b.buffer, '', ok, ko); }).catch(ko)));
 
 // Huesos por grupo muscular (para teñir lo que trabaja). front: true = cara delantera
 const MUS_BONES = {
