@@ -743,7 +743,7 @@ function openCalib() { const p = store.get('profile', null) || {}; $('calRes').i
   $('calib').classList.toggle('x', false); $('calib').showModal(); }
 $('prCal').onclick = openCalib;
 $('obCal').onclick = () => { const f = new FormData($('obForm')), b = bodyFields(f), p = store.get('profile', null) || {}; if (b.h) { p.h = b.h; store.set('profile', p); } openCalib(); };
-function calStop() { if (calS?.st) calS.st.getTracks().forEach(t => t.stop()); calS = null; $('calGo').disabled = false; }
+function calStop() { if (calS?.st) calS.st.getTracks().forEach(t => t.stop()); calS = null; $('calGo').disabled = false; $('calCd').hidden = true; }
 $('calClose').onclick = () => $('calib').close();
 $('calib').addEventListener('close', () => { calStop(); if ($('onboard').open) { const p = store.get('profile', null); $('obCalSt').textContent = p?.torsoCm ? `Calibrado: torso de ${kgf(p.torsoCm)} cm.` : ''; } });
 $('calGo').onclick = async () => {
@@ -770,10 +770,18 @@ function calLoop() {
     const P = r?.landmarks?.[0], W = v.videoWidth, H = v.videoHeight; cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
     const smp = calSample(P, W, H);
     if (P) { g.strokeStyle = smp ? '#22e3ff' : '#ffb020'; g.lineWidth = Math.max(2, W / 300); for (const [a, b] of [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]]) { g.beginPath(); g.moveTo(P[a].x * W, P[a].y * H); g.lineTo(P[b].x * W, P[b].y * H); g.stroke(); } }
-    if (smp) calS.samples.push(smp);
+    // cuenta atrás de 5 s con la persona entera y quieta; si se mueve o sale del encuadre, vuelve a empezar
+    const now = performance.now(), still = smp && calS.lastSt && Math.abs(smp.st - calS.lastSt) / calS.lastSt < .035;
+    if (smp) calS.lastSt = calS.lastSt ? calS.lastSt * .7 + smp.st * .3 : smp.st;
+    if (!still) { if (calS.samples.length || calS.t0) { calS.samples = []; calS.t0 = null; } }
+    else if (!calS.t0) calS.t0 = now;
+    const left = calS.t0 ? 5 - (now - calS.t0) / 1000 : null, cd = $('calCd');
+    if (left != null && left > 0) { const s_ = Math.ceil(left); cd.hidden = false; if (cd.textContent !== String(s_)) { cd.textContent = s_; navigator.vibrate?.(40); } }
+    else cd.hidden = true;
+    if (left != null && left <= 0) calS.samples.push(smp);
     const n = calS.samples.length;
-    $('calSt').textContent = smp ? `Midiendo… ${Math.min(100, Math.round(n / 45 * 100))} %` : 'Ponte de frente y que se te vea entero, de la cabeza a los pies';
-    if (n >= 45) return calDone();
+    $('calSt').textContent = !smp ? 'Ponte de frente y que se te vea entero, de la cabeza a los pies' : !still ? 'Quédate quieto…' : left > 0 ? 'No te muevas, empiezo a medir en…' : `Midiendo… ${Math.min(100, Math.round(n / 45 * 100))} %`;
+    if (n >= 45) { cd.hidden = true; navigator.vibrate?.([60, 60, 60]); return calDone(); }
   }
   requestAnimationFrame(calLoop);
 }
