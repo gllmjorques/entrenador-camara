@@ -348,6 +348,27 @@ svg.fig{background:var(--grid),#060912;border-radius:8px;border:1px solid var(--
 .srow.done .ck{background:var(--lime);border-color:var(--lime);color:#0b1200}
 .srow.done .n{color:var(--lime)}
 .srow.done input{background:transparent;border-color:transparent}
+.kgbig{margin-top:12px;display:grid;grid-template-columns:64px 1fr 64px;gap:10px;align-items:center;padding:10px;border-radius:16px;background:linear-gradient(180deg,rgba(198,255,61,.1),rgba(198,255,61,.03));border:1px solid rgba(198,255,61,.35)}
+.kgbig>button{height:64px;border-radius:14px;border:1px solid rgba(198,255,61,.45);background:var(--s2);color:var(--cy);font-family:"Barlow Condensed";font-size:38px;font-weight:700;cursor:pointer;line-height:1}
+.kgbig>button:active{transform:scale(.95);background:rgba(198,255,61,.2)}
+.kgv{text-align:center;display:grid;gap:2px}.kgv small{color:var(--mute);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.kgv span{display:flex;align-items:baseline;justify-content:center;gap:4px}
+.kgv input{width:3.4ch;background:none;border:0;border-bottom:2px dashed rgba(198,255,61,.35);color:var(--cy);font-family:"Barlow Condensed";font-weight:800;font-size:60px;line-height:1;text-align:center;padding:0;font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(198,255,61,.35)}
+.kgv input:focus{outline:none;border-bottom-color:var(--cy)}.kgv input::placeholder{color:rgba(198,255,61,.3)}
+.kgv em{font-style:normal;font-family:"Barlow Condensed";font-weight:700;font-size:22px;color:var(--cy)}
+.kgwarn{color:var(--amb);font-size:12px;font-weight:600}
+.wbig{grid-column:1/-1}.wbig>span{display:grid;grid-template-columns:56px 1fr auto 56px;gap:8px;align-items:center;margin-top:4px}
+.wbig button{height:56px;border-radius:12px;border:1px solid rgba(198,255,61,.45);background:var(--s2);color:var(--cy);font-family:"Barlow Condensed";font-size:32px;font-weight:700;cursor:pointer}
+.wbig input{font-family:"Barlow Condensed";font-weight:800;font-size:44px!important;color:var(--cy);text-align:center;min-height:56px}
+.wbig em{font-style:normal;font-family:"Barlow Condensed";font-weight:700;font-size:20px;color:var(--cy)}
+#kgRev .kgr{padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+#kgRev .kgr b{grid-column:1/-1}
+#kgRev label{display:grid;gap:2px;padding:6px 8px;border-radius:10px;background:var(--s2);border:1px solid var(--line)}
+#kgRev label small{color:var(--mute);font-size:11px}#kgRev label span{display:flex;align-items:baseline;gap:3px}
+#kgRev label input{width:100%;background:none;border:0;color:var(--cy);font-family:"Barlow Condensed";font-weight:800;font-size:28px;padding:0}
+#kgRev label em{font-style:normal;color:var(--mute);font-size:13px}
+#kgRev label.miss{border-color:var(--amb);background:rgba(255,176,32,.08)}
+.kgmiss{color:var(--amb);font-weight:600}
 .exf{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .exf .btn{min-height:42px;font-size:14px;padding:8px 14px}
 .wofoot{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 40px}
@@ -883,7 +904,7 @@ body.enter main [data-view]:not([hidden]) > *:nth-child(n+5){animation-delay:.28
           </div>
         </div>
         <div class="setup" id="setup">
-          <label>Peso (kg)<input id="weight" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0"></label>
+          <label class="wbig">Peso de la serie<span><button type="button" id="wMinus" aria-label="Quitar peso">−</button><input id="weight" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0"><em>kg</em><button type="button" id="wPlus" aria-label="Añadir peso">+</button></span></label>
           <label>Reps mínimas<input id="rmin" type="number" inputmode="numeric" min="1" value="8"></label>
           <label>Reps máximas<input id="rmax" type="number" inputmode="numeric" min="1" value="12"></label>
         </div>
@@ -994,6 +1015,10 @@ body.enter main [data-view]:not([hidden]) > *:nth-child(n+5){animation-delay:.28
 <dialog id="finish" class="sm" aria-labelledby="finTitle">
   <div class="fin" id="finWrap"></div>
   <div class="ractions" style="justify-content:center"><button class="btn big" id="finPdf">Descargar informe PDF</button><button class="btn pri big" id="finOk">Hecho</button></div>
+</dialog>
+<dialog id="kgRev" class="sm" aria-labelledby="kgRevT">
+  <div class="fin"><span class="eyebrow">Antes de terminar</span><h1 id="kgRevT">Revisa los kilos</h1><div id="kgRevBody"></div></div>
+  <div class="ractions" style="justify-content:center"><button class="btn big" id="kgRevBack">Seguir entrenando</button><button class="btn pri big" id="kgRevOk">Guardar y terminar</button></div>
 </dialog>
 <dialog id="calib" class="sm" aria-labelledby="calTitle">
   <div class="calw"><span class="eyebrow">Biometría</span><h1 id="calTitle">Calibra tus proporciones</h1>

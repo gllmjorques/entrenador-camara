@@ -79,8 +79,8 @@ export class Demo3D {
   pose(J, low, ang) {
     if (!this.root) return;
     const B = this.B; for (const b of Object.values(B)) b.quaternion.copy(b.userData.q0);
-    const leg = (J.hL && J.kL && J.aL) ? Math.hypot(...J.hL.map((v, i) => v - J.kL[i])) + Math.hypot(...J.kL.map((v, i) => v - J.aL[i])) : 40;
-    const k = this.legLen / leg, V = q => new THREE.Vector3(q[0] * k, (low - q[1]) * k + .08, q[2] * k), T = {};
+    // escala fija: los dibujos 2D no conservan el largo de pierna en todas las poses
+    const k = this.legLen / 39, V = q => new THREE.Vector3(q[0] * k, (low - q[1]) * k + .08, q[2] * k), T = {};
     for (const n in J) T[n] = V(J[n]);
     const mid = (a, b) => a.clone().add(b).multiplyScalar(.5), pel = mid(T.hL, T.hR), nek = mid(T.sL, T.sR);
     // cadera: posición y orientación (arriba = hacia el cuello, lateral = de cadera izquierda a derecha)
@@ -99,6 +99,21 @@ export class Demo3D {
       this.aim(B[m + 'Leg'], B[m + 'Foot'], T['k' + s], T['a' + s]);
       const a = T['a' + s]; this.aim(B[m + 'Foot'], B[m + 'Toe_End'], a, a.clone().add(new THREE.Vector3(0, -.03, .18)));
     }
+    // apoyo: los pies (o lo que toque el suelo) a ras de suelo; colgado, las manos a la altura de la barra
+    this.root.updateMatrixWorld(true);
+    {
+      const wb = n => B[n].getWorldPosition(new THREE.Vector3());
+      let dy;
+      if (this.hang) dy = this.hang - (wb('LeftHand').y + wb('RightHand').y) / 2;
+      else {
+        let mn = Infinity;
+        for (const [n, o] of [['LeftToe_End', .02], ['RightToe_End', .02], ['LeftFoot', .08], ['RightFoot', .08], ['LeftHand', .03], ['RightHand', .03], ['LeftLeg', .06], ['RightLeg', .06], ['Hips', .1], ['HeadTop_End', .02], ['Head', .1], ['LeftForeArm', .04], ['RightForeArm', .04]]) if (B[n] && !(this.seated && /Hips/.test(n))) mn = Math.min(mn, wb(n).y - o);
+        dy = .005 - mn;
+      }
+      B.Hips.position.copy(B.Hips.parent.worldToLocal(wb('Hips').add(new THREE.Vector3(0, dy, 0))));
+      for (const n in T) T[n].y += dy;
+      this.root.updateMatrixWorld(true);
+    }
     // agarre: la barra va a las manos, salvo en sentadilla trasera, donde descansa en los trapecios
     this.root.updateMatrixWorld(true);
     let hands = [B.LeftHand, B.RightHand].map(b => b.getWorldPosition(new THREE.Vector3()));
@@ -107,7 +122,7 @@ export class Demo3D {
       let c = hands[0].clone().add(hands[1]).multiplyScalar(.5);
       if (this.grip === 'back') c = B.Neck.getWorldPosition(new THREE.Vector3()).add(fwd.clone().multiplyScalar(-.07)).add(up.clone().multiplyScalar(-.05));
       if (this.grip === 'rack') c = B.Neck.getWorldPosition(new THREE.Vector3()).add(fwd.clone().multiplyScalar(.09)).add(up.clone().multiplyScalar(-.06));
-      const gw = this.grip ? .4 : this.fig === 'bench' ? .38 : .24;
+      const gw = this.grip ? .4 : ({ bench: .38, snatch: .42, ohs: .42, press: .26, curl: .2, frenchpress: .12, row: .26, raise: .2, calf: .3, lunge: .4 })[this.fig] ?? .24;
       this.barC = c; this.barLat = lat;
       for (const [m, sg] of [['Left', 1], ['Right', -1]]) {
         const g = c.clone().add(lat.clone().multiplyScalar(sg * gw));
@@ -122,9 +137,13 @@ export class Demo3D {
     this.T = T; this.k = k; this.low = low;
     // cámara
     const th = ang * Math.PI / 180, c = new THREE.Vector3(0, 0, 0);
-    if (!this.camFit) { const ys = Object.values(T).map(v => v.y), xs = Object.values(T).map(v => v.x), zs = Object.values(T).map(v => v.z); this.camFit = { cy: (Math.max(...ys) + .15) / 2, cx: (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2, h: Math.max(...ys) + .35, w: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), this.bar ? 2.2 : 0) + .3 }; this.camFit.cx = this.bar ? 0 : this.camFit.cx; }
+    if (!this.camFit) {
+      const ps = Object.values(B).map(b => b.getWorldPosition(new THREE.Vector3())), ys = ps.map(v => v.y), xs = ps.map(v => v.x), zs = ps.map(v => v.z);
+      const top = Math.max(Math.max(...ys) + .12, ['snatch', 'clean', 'jerk', 'ohs', 'press'].includes(this.fig) ? 2.3 : 0), bot = Math.min(0, ...ys);
+      this.camFit = { cy: (top + bot) / 2, cx: this.bar ? 0 : (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2, h: top - bot + .3, w: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), this.bar ? 2.2 : 0) + .35 };
+    }
     const f = this.camFit; c.set(f.cx, f.cy, f.cz);
-    const dist = Math.max(f.h, f.w * .75) / (2 * Math.tan(this.cam.fov * Math.PI / 360)) * 1.18;
+    const dist = Math.max(f.h, f.w * .95) / (2 * Math.tan(this.cam.fov * Math.PI / 360)) * 1.22 * ({ pike: 1.6, legcurl: 1.3, frenchpress: 1.2, pistol: 1.2 }[this.fig] || 1);
     this.cam.position.set(c.x - Math.sin(th) * dist * .94, c.y + dist * .3, c.z + Math.cos(th) * dist * .94); this.cam.lookAt(c);
   }
   // IK de dos huesos: lleva la mano a g manteniendo el codo hacia el lado del codo del maniquí (pole)
@@ -160,19 +179,82 @@ export class Demo3D {
   }
   propsFor(fig, eq) {
     const key = fig + '|' + eq; if (key === this.propKey) return; this.propKey = key;
-    this.props.clear();
-    const metal = new THREE.MeshStandardMaterial({ color: '#cfd8ea', metalness: .8, roughness: .3 }), plate = new THREE.MeshStandardMaterial({ color: '#c6ff3d', roughness: .4, emissive: '#3d5a00', emissiveIntensity: .4 });
-    if (eq === 'barra') {
+    this.props.clear(); this.bar = null; this.P = {};
+    const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, ...o });
+    const metal = M('#cfd8ea', { metalness: .8, roughness: .3 }), plate = M('#c6ff3d', { roughness: .4, emissive: '#3d5a00', emissiveIntensity: .4 }), dark = M('#1c2a48', { roughness: .7 }), iron = M('#26324a', { metalness: .6, roughness: .35 });
+    const cyl = (r, l, m, seg = 16) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, seg), m), box = (x, y, z, m) => new THREE.Mesh(new THREE.BoxGeometry(x, y, z), m);
+    const add = (k, o) => { this.P[k] = o; this.props.add(o); return o; };
+    const NOBAR = ['pushup', 'dip', 'plank', 'pike', 'pullup', 'muscleup', 'frontlever', 'legraise', 'invrow', 'lsit', 'handstand', 'planche'];
+    if (eq === 'barra' && !NOBAR.includes(fig)) {
       const bar = new THREE.Group();
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, 2.1, 16), metal); shaft.rotation.z = Math.PI / 2; bar.add(shaft);
-      for (const x of [-.82, .82]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.225, .225, .06, 40), plate); p.rotation.z = Math.PI / 2; p.position.x = x; bar.add(p); }
-      bar.userData.bar = true; this.props.add(bar); this.bar = bar;
-    } else this.bar = null;
-    if (fig === 'bench') {
-      const m = new THREE.MeshStandardMaterial({ color: '#1c2a48', roughness: .7 });
-      const top = new THREE.Mesh(new THREE.BoxGeometry(.3, .08, 1.2), m); top.userData.bench = true; this.props.add(top); this.bench = top;
-      for (const z of [-.45, .4]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.05, 1, .05), m); l.userData.leg = z; this.props.add(l); }
-    } else this.bench = null;
+      const shaft = cyl(.014, 2.1, metal); shaft.rotation.z = Math.PI / 2; bar.add(shaft);
+      for (const x of [-.82, .82]) { const p = cyl(.225, .06, plate, 40); p.rotation.z = Math.PI / 2; p.position.x = x; bar.add(p); }
+      this.props.add(bar); this.bar = bar;
+    }
+    // barra fija (dominadas) o baja (remo australiano), con dos postes
+    if (eq === 'barra de dominadas' || eq === 'barra baja' || (['pullup', 'muscleup', 'frontlever'].includes(fig) && eq !== 'máquina') || (fig === 'legraise' && eq === 'barra')) {
+      const g = new THREE.Group(), sh = cyl(.018, 1.5, metal); sh.rotation.z = Math.PI / 2; g.add(sh);
+      for (const x of [-.75, .75]) { const p = box(.06, 1, .06, iron); p.position.x = x; p.userData.post = true; g.add(p); }
+      add('hbar', g);
+    }
+    // paralelas
+    if (eq === 'paralelas' || (['dip', 'lsit'].includes(fig) && eq !== 'máquina' && eq !== 'anillas')) for (const s of ['L', 'R']) {
+      const g = new THREE.Group(), sh = cyl(.022, .9, metal); sh.rotation.x = Math.PI / 2; g.add(sh);
+      for (const z of [-.38, .38]) { const p = box(.05, 1, .05, iron); p.position.z = z; p.userData.post = true; g.add(p); }
+      add('pb' + s, g);
+    }
+    if (eq === 'mancuernas') for (const s of ['L', 'R']) {
+      const g = new THREE.Group(), h = cyl(.016, .15, metal); h.rotation.z = Math.PI / 2; g.add(h);
+      for (const x of [-.1, .1]) { const w = cyl(.05, .06, iron, 20); w.rotation.z = Math.PI / 2; w.position.x = x; g.add(w); const r = cyl(.052, .012, plate, 20); r.rotation.z = Math.PI / 2; r.position.x = x * 1.35; g.add(r); }
+      add('db' + s, g);
+    }
+    if (eq === 'kettlebell') for (const s of ['L', 'R']) {
+      const g = new THREE.Group(), b = new THREE.Mesh(new THREE.SphereGeometry(.1, 24, 16), iron); b.scale.y = .92; g.add(b);
+      const h = new THREE.Mesh(new THREE.TorusGeometry(.055, .012, 8, 24, Math.PI), metal); h.position.y = .1; g.add(h);
+      const band = cyl(.101, .03, plate, 24); band.position.y = .02; g.add(band);
+      add('kb' + s, g);
+    }
+    if (eq === 'polea' || ['pushdown', 'pulldown', 'cablerow'].includes(fig)) {
+      add('cable', cyl(.006, 1, M('#22e3ff', { emissive: '#22e3ff', emissiveIntensity: .8 }), 8));
+      add('pulley', new THREE.Mesh(new THREE.TorusGeometry(.06, .015, 8, 24), iron));
+      const hd = cyl(.014, 1, metal); add('handle', hd);
+    }
+    // banco tumbado / asiento / respaldo
+    const bench = (len, wd = .3) => { const g = new THREE.Group(), t = box(wd, .08, len, dark); g.add(t); for (const z of [-len / 2 + .1, len / 2 - .1]) { const l = box(.05, 1, .05, iron); l.position.z = z; l.userData.post = true; g.add(l); } return g; };
+    if (['bench', 'frenchpress', 'legcurl'].includes(fig)) add('bench', bench(1.2));
+    if (fig === 'thrust') add('shb', bench(1, .34));
+    if (['abduct', 'adduct', 'legext', 'legpress', 'cablerow'].includes(fig)) { add('seat', bench(.42, .44)); if (['abduct', 'adduct', 'legext', 'legpress'].includes(fig)) add('back', box(.44, .62, .07, dark)); }
+    if (fig === 'legpress') add('plat', box(.6, .04, .5, iron));
+  }
+  place() {
+    const B = this.B, P = this.P, wb = n => B[n].getWorldPosition(new THREE.Vector3()), V3 = THREE.Vector3;
+    const Y = new V3(0, 1, 0), floor = (g, top) => { for (const o of g.children) if (o.userData.post) { const h = Math.max(.01, top - .02); o.scale.y = h; o.position.y = -h / 2; } };
+    const orient = (o, dir, ax = new V3(1, 0, 0)) => o.quaternion.setFromUnitVectors(ax, dir.clone().normalize());
+    const yaw = (o, dir) => { o.rotation.set(0, Math.atan2(dir.x, dir.z), 0); };
+    const hL = wb('RightHand'), hR = wb('LeftHand'), hm = hL.clone().add(hR).multiplyScalar(.5);
+    const hips = wb('Hips'), neck = wb('Neck'), up = neck.clone().sub(hips).normalize();
+    const lat = wb('LeftUpLeg').sub(wb('RightUpLeg')).normalize(), fwd = new V3().crossVectors(lat, up).normalize();
+    const palm = (m) => wb(m + 'HandMiddle1').sub(wb(m + 'Hand')), close = hL.distanceTo(hR) < .22;
+    if (P.hbar) { const l = lat.clone().setY(0).normalize(); P.hbar.position.copy(hm).add(new V3(0, .03, 0)); yaw(P.hbar, new V3(-l.z, 0, l.x)); P.hbar.rotateY(Math.PI / 2); floor(P.hbar, P.hbar.position.y); }
+    for (const [s, h] of [['L', hL], ['R', hR]]) {
+      if (P['pb' + s]) { const f = fwd.clone().setY(0).normalize(); P['pb' + s].position.copy(h).add(new V3(0, -.03, 0)); yaw(P['pb' + s], f); floor(P['pb' + s], P['pb' + s].position.y); }
+      const m = s === 'L' ? 'Right' : 'Left', db = P['db' + s], kb = P['kb' + s];
+      if (db) { db.visible = !(close && s === 'R'); db.position.copy(close ? hm : h).add(palm(m).multiplyScalar(close ? .6 : 1)); if (close) orient(db, Y); else orient(db, wb(m + 'HandIndex1').sub(wb(m + 'HandPinky1'))); }
+      if (kb) { kb.visible = !(close && s === 'R'); const dir = (close ? hm.clone().sub(wb('LeftForeArm').add(wb('RightForeArm')).multiplyScalar(.5)) : h.clone().sub(wb(m + 'ForeArm'))).normalize(); kb.position.copy(close ? hm : h).add(dir.clone().multiplyScalar(.15)); kb.quaternion.setFromUnitVectors(Y, dir.clone().negate()); }
+    }
+    if (P.cable) {
+      const f = fwd.clone().setY(0).normalize();
+      const an = this.fig === 'pulldown' ? hm.clone().setY(Math.max(hm.y + .4, 2.3)) : this.fig === 'pushdown' ? hm.clone().add(f.clone().multiplyScalar(.25)).setY(2.2) : this.fig === 'cablerow' ? hm.clone().add(f.clone().multiplyScalar(1.1)) : hm.clone().add(f.clone().multiplyScalar(.55)).setY(.12);
+      const d = an.clone().sub(hm); P.cable.position.copy(hm).add(d.clone().multiplyScalar(.5)); P.cable.scale.y = d.length(); orient(P.cable, d, Y);
+      P.pulley.position.copy(an); yaw(P.pulley, lat);
+      const hd = hR.clone().sub(hL), ln = Math.max(.14, hd.length() + .08); P.handle.position.copy(hm); P.handle.scale.y = ln; orient(P.handle, hd.lengthSq() > 1e-4 ? hd : lat, Y);
+    }
+    const sh = wb('LeftArm').add(wb('RightArm')).multiplyScalar(.5);
+    if (P.bench) { const top = Math.min(hips.y, sh.y) - .13, c = hips.clone().add(sh).multiplyScalar(.5), d = sh.clone().sub(hips).setY(0); P.bench.position.set(c.x, top, c.z); yaw(P.bench, d.lengthSq() > 1e-4 ? d : fwd); floor(P.bench, top); }
+    if (P.shb) { const top = sh.y - .14; P.shb.position.set(sh.x, top, sh.z); yaw(P.shb, lat); floor(P.shb, top); }
+    if (P.seat) { const kn = wb('LeftLeg').add(wb('RightLeg')).multiplyScalar(.5), c = hips.clone().lerp(kn, .3), top = hips.y - .12; P.seat.position.set(c.x, top, c.z); yaw(P.seat, fwd.clone().setY(0)); floor(P.seat, top); }
+    if (P.back) { P.back.position.copy(hips).add(up.clone().multiplyScalar(.33)).add(fwd.clone().multiplyScalar(-.15)); P.back.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(lat, up, fwd)); }
+    if (P.plat) { const ft = wb('LeftToe_End').add(wb('RightToe_End')).multiplyScalar(.5).lerp(wb('LeftFoot').add(wb('RightFoot')).multiplyScalar(.5), .5), n = hips.clone().sub(ft).normalize(); P.plat.position.copy(ft).add(n.clone().multiplyScalar(-.06)); P.plat.quaternion.setFromUnitVectors(Y, n); }
   }
   frame(out, mus) {
     if (!this.root) return false;
@@ -180,23 +262,25 @@ export class Demo3D {
     if (w && (w !== this.w || h !== this.h)) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
     if (out.id !== this.exId) { this.exId = out.id; this.camFit = null; }
     this.grip = out.grip; this.fig = out.fig;
+    const hb = out.eq === 'barra de dominadas' || (['pullup', 'muscleup', 'frontlever'].includes(out.fig) && out.eq !== 'máquina') || (out.fig === 'legraise' && out.eq === 'barra');
+    const pb = out.eq === 'paralelas' || (['dip', 'lsit'].includes(out.fig) && !['máquina', 'anillas'].includes(out.eq));
+    this.hang = hb ? 2.25 : pb ? 1.15 : 0;
+    this.seated = ['abduct', 'adduct', 'legext', 'legpress', 'cablerow'].includes(out.fig);
     this.propsFor(out.fig, out.eq);
     this.pose(out.J, out.low, out.ang);
     this.paint(mus, out.bad || []);
     if (this.bar) { this.bar.position.copy(this.barC); this.bar.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), this.barLat); }
-    if (this.bench) {
-      const t = this.T, y = Math.min(t.hL.y, t.sL.y) - .07, z = (t.hL.z + t.sL.z) / 2 - .05;
-      this.bench.position.set(0, y, z);
-      for (const o of this.props.children) if (o.userData.leg != null) o.position.set(0, (y - .04) / 2, z + o.userData.leg);
-      for (const o of this.props.children) if (o.userData.leg != null) o.scale.y = Math.max(.01, y - .04);
-    }
+    this.place();
     this.r.render(this.scene, this.cam);
     return true;
   }
   // posición en pantalla (px del canvas) de una articulación del maniquí
   screen(n) {
-    const T = this.T; if (!T) return null;
-    const v = (n === 'hip' ? T.hL : T[n]); if (!v) return null;
-    const p = v.clone().project(this.cam); return [(p.x + 1) / 2 * this.w, (1 - p.y) / 2 * this.h];
+    if (!this.B || !this.w) return null;
+    let b = { h: 'Head', hip: 'Hips' }[n];
+    if (!b) { const t = { s: 'Arm', e: 'ForeArm', w: 'Hand', h: 'UpLeg', k: 'Leg', a: 'Foot' }[n[0]]; if (!t) return null; b = (n[1] === 'L' ? 'Right' : 'Left') + t; }
+    if (!this.B[b]) return null;
+    const p = this.B[b].getWorldPosition(new THREE.Vector3()).project(this.cam); return [(p.x + 1) / 2 * this.w, (1 - p.y) / 2 * this.h];
   }
+
 }

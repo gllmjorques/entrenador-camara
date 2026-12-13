@@ -489,6 +489,14 @@ const itemDone = it => it.sets.every(s => s.done);
 function nextPending(wo, except = -1) { const i = wo.items.findIndex((it, k) => k !== except && !itemDone(it)); return i; }
 let clockT = 0;
 const REST_OPTS = [0, 15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300], REPREST_OPTS = [0, 2, 3, 5, 10, 15, 20, 30];
+// Peso de la serie actual, en grande y con +/- (lo que más se olvida apuntar)
+function kgBig(it, i, e) {
+  const j = it.sets.findIndex(s => !s.done), k = j < 0 ? it.sets.length - 1 : j, s = it.sets[k], st = e.step || 2.5;
+  return `<div class="kgbig" data-i="${i}" data-j="${k}"><button type="button" data-kgd="-${st}" aria-label="Quitar ${kgf(st)} kg">−</button>
+    <div class="kgv"><small>${j < 0 ? 'Última serie' : 'Serie ' + (k + 1) + ' de ' + it.sets.length} · peso</small><span><input inputmode="decimal" aria-label="Kilos de la serie ${k + 1}" data-kgbig value="${s.kg ?? ''}" placeholder="0"><em>kg</em></span>${s.kg == null ? '<b class="kgwarn">Apunta el peso</b>' : ''}</div>
+    <button type="button" data-kgd="${st}" aria-label="Añadir ${kgf(st)} kg">+</button></div>`;
+}
+function setKg(i, j, v) { woMutate(wo => { const a = wo.items[i].sets; a[j].kg = v; a.forEach((s, k) => { if (k > j && !s.done) s.kg = v; }); }); renderWorkoutKeepScroll(); }
 function setRows(it, e, hold) {
   return it.sets.map((s, j) => `<div class="srow ${s.done ? 'done' : ''}" role="row" data-j="${j}">
     <span class="n">${j + 1}</span>
@@ -513,6 +521,7 @@ function renderWorkout() {
       <div class="exh">${exFig(e, dc)}<div><b data-open="${cur}">${esc(e.name)}</b><span>${it.sets.length} × ${esc(it.reps)}${hold && !/s$/.test(it.reps) ? ' s' : ''}${it.note ? ' · ' + esc(it.note) : ''}</span>${it.up ? `<br><span class="ovl">${ICON.up}Sobrecarga: +${kgf(e.step || 2.5)} kg respecto a la última vez</span>` : ''}</div><span class="cnt">${d}/${it.sets.length}</span></div>
       <div class="rsel">${schemeCtl(it, cur, hold)}<label>Descanso entre series<select data-rest="${cur}">${REST_OPTS.map(v => `<option value="${v}" ${+it.rest === v ? 'selected' : ''}>${mmss(v)}</option>`).join('')}</select></label>${hold ? '' : `<label>Pausa entre reps<select data-rrest="${cur}">${REPREST_OPTS.map(v => `<option value="${v}" ${(+it.repRest || 0) === v ? 'selected' : ''}>${v ? v + ' s' : 'Sin pausa'}</option>`).join('')}</select></label>`}</div>
       ${it.scheme ? `<div class="blks">${blocksChips(it.scheme)}</div>` : ''}
+      ${noKg ? '' : kgBig(it, cur, e)}
       <div class="sets" role="table" aria-label="Series de ${esc(e.name)}">
         <div class="srow h" role="row"><span>#</span><span>Previa</span><span>${noKg ? (e.loaded ? 'Kg' : 'Lastre') : 'Kg'}</span><span>${hold ? 'Seg' : 'Reps'}</span><span>Téc.</span><span>✓</span></div>
         ${setRows(it, e, hold)}
@@ -541,6 +550,8 @@ $('woList').addEventListener('change', e => {
   if (sc) { const i = +sc.dataset.scheme; if (sc.value === 'custom') { openSchemeEditor(i); sc.value = store.get('wo').items[i].scheme?.type || 'normal'; return; } setScheme(i, sc.value === 'normal' ? null : { type: sc.value, blocks: SCHEMES[sc.value].make() }); return; }
   const rs = e.target.closest('[data-rest],[data-rrest]');
   if (rs) { const i = +(rs.dataset.rest ?? rs.dataset.rrest), v = +rs.value; woMutate(wo => { if (rs.dataset.rest != null) wo.items[i].rest = v; else wo.items[i].repRest = v; }); return; }
+  const kb = e.target.closest('input[data-kgbig]');
+  if (kb) { const w = kb.closest('.kgbig'), v = parseFloat(kb.value.replace(',', '.')); setKg(+w.dataset.i, +w.dataset.j, isNaN(v) ? null : Math.max(0, v)); return; }
   const inp = e.target.closest('input[data-f]'); if (!inp) return;
   const i = +inp.closest('.exc').dataset.i, j = +inp.closest('.srow').dataset.j;
   woMutate(wo => { const v = parseFloat(inp.value.replace(',', '.')); wo.items[i].sets[j][inp.dataset.f] = isNaN(v) ? null : v;
@@ -549,6 +560,8 @@ $('woList').addEventListener('change', e => {
   if (inp.dataset.f === 'kg') renderWorkoutKeepScroll();
 });
 $('woList').addEventListener('click', e => {
+  const kd = e.target.closest('[data-kgd]');
+  if (kd) { const w = kd.closest('.kgbig'), i = +w.dataset.i, j = +w.dataset.j, cur = store.get('wo').items[i].sets[j].kg || 0; setKg(i, j, Math.max(0, Math.round((cur + +kd.dataset.kgd) * 100) / 100)); return; }
   const now = e.target.closest('[data-now]'), mini = e.target.closest('.exmini');
   if (now || mini) { const k = +(now ? now.dataset.now : mini.dataset.i); woMutate(wo => { wo.cur = k; }); renderWorkout(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const exc = e.target.closest('.exc'); if (!exc) return; const i = +exc.dataset.i;
@@ -603,7 +616,24 @@ $('restPlus').onclick = () => { if (rest) { rest.end += 15000; rest.total += 15;
 $('restMinus').onclick = () => { if (rest) rest.end -= 15000; };
 $('woBack').onclick = () => { stopRest(); clearInterval(clockT); go('home'); };
 $('woDiscard').onclick = () => { if ($('woDiscard').dataset.sure) { store.del('wo'); stopRest(); clearInterval(clockT); go('home'); } else { $('woDiscard').dataset.sure = 1; $('woDiscard').textContent = 'Pulsa otra vez para descartar'; setTimeout(() => { delete $('woDiscard').dataset.sure; $('woDiscard').textContent = 'Descartar'; }, 3000); } };
-$('woFinish').onclick = finishWorkout;
+$('woFinish').onclick = () => reviewKg();
+// Antes de cerrar: revisar los kg de cada serie hecha (series ascendentes, pesos olvidados)
+function reviewKg() {
+  const wo = store.get('wo', null); if (!wo) return;
+  const items = wo.items.map((it, i) => ({ it, i, e: EX(it.ex) })).filter(({ it, e }) => e.loaded && e.mode !== 'hold' && !isHoldTarget(it.reps) && it.sets.some(s => s.done));
+  if (!items.length) return finishWorkout();
+  const miss = items.reduce((a, { it }) => a + it.sets.filter(s => s.done && !s.kg).length, 0);
+  $('kgRevBody').innerHTML = `${miss ? `<p class="kgmiss">${miss === 1 ? 'Hay 1 serie sin peso' : `Hay ${miss} series sin peso`}. Apúntalo para que cuente en tu progreso.</p>` : '<p class="note">Comprueba que los kilos de cada serie son los que hiciste. Si subiste de peso en cada serie, cámbialo aquí.</p>'}
+    ${items.map(({ it, i, e }) => `<div class="kgr"><b>${esc(e.name)}</b>${it.sets.map((s, j) => s.done ? `<label class="${s.kg ? '' : 'miss'}"><small>Serie ${j + 1}${s.reps ? ' · ' + s.reps + ' reps' : ''}</small><span><input inputmode="decimal" data-ri="${i}" data-rj="${j}" value="${s.kg ?? ''}" placeholder="kg" aria-label="Kilos ${esc(e.name)} serie ${j + 1}"><em>kg</em></span></label>` : '').join('')}</div>`).join('')}`;
+  $('kgRev').showModal();
+}
+$('kgRevBody').addEventListener('input', e => { const inp = e.target.closest('input[data-ri]'); if (!inp) return; inp.closest('label').classList.toggle('miss', !(parseFloat(inp.value.replace(',', '.')) > 0)); });
+$('kgRevOk').onclick = () => {
+  if (!store.get('wo', null)) return;
+  woMutate(w => $('kgRevBody').querySelectorAll('input[data-ri]').forEach(inp => { const v = parseFloat(inp.value.replace(',', '.')); w.items[+inp.dataset.ri].sets[+inp.dataset.rj].kg = isNaN(v) ? null : Math.max(0, v); }));
+  $('kgRev').close(); finishWorkout();
+};
+$('kgRevBack').onclick = () => { $('kgRev').close(); renderWorkoutKeepScroll(); };
 function finishWorkout() {
   const wo = store.get('wo', null); if (!wo) return;
   const sets = wo.items.flatMap(it => it.sets.filter(s => s.done).map(s => ({ ex: it.ex, kg: s.kg || 0, reps: s.reps || 0, score: s.score, ...(s.fix ? { fix: s.fix } : {}) })));
@@ -1023,6 +1053,7 @@ const setVoice = () => { $('voiceBtn').textContent = S.voice ? 'Voz activada' : 
 $('voiceBtn').onclick = () => { S.voice = !S.voice; store.set('voice', S.voice); setVoice(); }; setVoice();
 $('endBtn').onclick = () => endSet();
 $('weight').onchange = () => store.set('w.' + S.ex.id, +$('weight').value || null);
+for (const [b, sg] of [['wMinus', -1], ['wPlus', 1]]) $(b).onclick = () => { const v = Math.max(0, Math.round(((+$('weight').value || 0) + sg * (S.ex?.step || 2.5)) * 100) / 100); $('weight').value = v; $('weight').onchange(); };
 
 function loop() {
   if (!S.running) return;
@@ -1664,17 +1695,16 @@ function printReport({ rec, prs, ml }) {
 function renderDemo(ex) {
   const d = $('demo'), off = !ex.nocam && store.get('demoOff', false), m = EX_MUSCLES[ex.id] || { p: [], s: [] }, col = DISC(ex.disc[0]).color, hold = ex.mode === 'hold';
   const lv = Object.fromEntries(MUSCLES.map(x => [x.id, m.p.includes(x.id) ? 1 : m.s.includes(x.id) ? 0.45 : 0]));
-  const fig = ex.nodemo ? '' : maniSVG(ex), can3d = !ex.nodemo && DEMO3D.has(ex.fig), use3d = can3d && store.get('demo3d', true);
+  const fig = ex.nodemo ? '' : maniSVG(ex), use3d = !ex.nodemo;
   const yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent('cómo hacer ' + ex.name + ' técnica');
   d.className = 'demo' + (off ? ' off' : '');
-  d.innerHTML = `<div class="dh"><h3>Cómo se hace</h3><span style="display:flex;gap:8px">${can3d && !off ? `<button type="button" id="d3Tg">${use3d ? 'Ver clásico' : 'Ver en 3D'}</button>` : ''}${ex.nocam ? '' : `<button type="button" id="demoTg">${off ? 'Ver demo' : 'Ocultar'}</button>`}</span></div>
+  d.innerHTML = `<div class="dh"><h3>Cómo se hace</h3><span style="display:flex;gap:8px">${ex.nocam ? '' : `<button type="button" id="demoTg">${off ? 'Ver demo' : 'Ocultar'}</button>`}</span></div>
     ${ex.nocam ? `<p class="dnocam">${ICON.cam}<span>Este ejercicio no se analiza con cámara. Síguelo con la demo y apunta ${ex.mode === 'hold' ? 'los segundos' : 'kilos y reps'} en tu entreno.</span></p>` : ''}
     ${ex.nodemo ? '' : `<div class="dg"><div class="dfig${use3d ? ' m3d' : ''}"><span class="dph">${esc(ex.phases[0])}</span>${fig}${use3d ? '<canvas class="d3c"></canvas><svg class="d3cue"></svg><span class="d3load">Cargando 3D…</span>' : ''}<span class="dtempo">${hold ? `Aguanta ${ex.target} s` : 'Ritmo: 2 s en cada fase'}</span></div></div>`}
     <div class="drow"><div class="dmus">${bodyOf(lv, k => lv[k] ? (lv[k] === 1 ? '#c6ff3d' : '#c6ff3d66') : null)}<p>${m.p.map(k => esc(MNAME[k])).join(', ')}${m.s.length ? `<br><span style="opacity:.7">y ${m.s.map(k => esc(MNAME[k]).toLowerCase()).join(', ')}</span>` : ''}</p></div>
     <ol>${ex.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>
     <a class="dvid" href="${yt}" target="_blank" rel="noopener">${ICON.play}<span>Ver vídeos de ejemplo en YouTube</span></a>`;
   if (!ex.nocam) $('demoTg').onclick = () => { store.set('demoOff', !off); renderDemo(ex); };
-  if ($('d3Tg')) $('d3Tg').onclick = () => { store.set('demo3d', !use3d); renderDemo(ex); };
   $('tips').closest('.sec').hidden = !off;
   startAnim();
 }
@@ -1686,8 +1716,7 @@ const MANI_ANG = { squat: 35, ohs: 30, swing: 115, rdl: 50, deadlift: 125, pull:
   handstand: 45, frontlever: 60, planche: 55, muscleup: 55, snatch: 75, clean: 75, calf: 40, legraise: 55, jerk: 70, adduct: 25, abduct: 25 };
 const SEAT3 = (kx, ax) => { const j = { h: [0, 22, -4] }; for (const [s, g] of [['L', -1], ['R', 1]]) Object.assign(j, { ['s' + s]: [7.2 * g, 32, -5], ['e' + s]: [10 * g, 46, -3], ['w' + s]: [11 * g, 58, 1], ['h' + s]: [4.6 * g, 60, 0], ['k' + s]: [kx * g, 61, 18], ['a' + s]: [ax * g, 78, 21] }); return { j3: j }; };
 const MANI_3D = { adduct: [SEAT3(17, 18), SEAT3(5.5, 5.5)], abduct: [SEAT3(5.5, 5.5), SEAT3(17, 18)] };
-// Demo 3D con humanoide real (en prueba en estos movimientos)
-const DEMO3D = new Set(['squat', 'bench', 'deadlift']);
+// Demo 3D con humanoide real (el maniquí SVG queda solo de reserva si el móvil no tiene WebGL)
 const BAD3D = { torso: ['Hips', 'Spine', 'Spine1', 'Spine2'] };
 const badBones = js => js.flatMap(j => { if (BAD3D[j]) return BAD3D[j]; const m = j.endsWith('L') ? 'Right' : 'Left', b = j[0]; return { k: ['UpLeg', 'Leg'], e: ['Arm', 'ForeArm'], s: ['Shoulder', 'Arm'], h: ['UpLeg'], a: ['Leg', 'Foot'], w: ['ForeArm', 'Hand'] }[b]?.map(x => m + x) || []; });
 let d3 = null, d3Mod = null;
@@ -1699,10 +1728,10 @@ function draw3D(box, ex, k, ph, err) {
     d3 = { cv, inst: null }; d3Mod.then(m => { if (d3.cv === cv && m) d3.inst = new m.Demo3D(cv); }); return;
   }
   if (!d3.inst) return;
-  const out = {}; maniInner(ex, k, { ph, err, out }); out.bad = badBones(out.bad);
+  window.__d3 = d3.inst;   const out = {}; maniInner(ex, k, { ph, err, out }); out.bad = badBones(out.bad);
   if (!d3.inst.frame(out, EX_MUSCLES[ex.id] || { p: [], s: [] })) return;
   box.querySelector('.d3load')?.remove();
-  const sv = box.querySelector('.d3cue'), w = d3.inst.w, h = d3.inst.h; sv.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const sv = box.querySelector('.d3cue'), w = d3.inst.w, h = d3.inst.h; if (!w || !h) return; sv.setAttribute('viewBox', `0 0 ${w} ${h}`);
   const c = out.cue, p = c && d3.inst.screen(c.j);
   if (!p) { sv.innerHTML = ''; return; }
   const fs = 13, tw = c.t.length * fs * .55 + 16, th = fs + 12, rt = p[0] >= w / 2, bx = rt ? Math.min(w - tw - 6, p[0] + 30) : Math.max(6, p[0] - 30 - tw), by = Math.max(34, Math.min(h - th - 30, p[1] - 44)), ex_ = rt ? bx : bx + tw;
