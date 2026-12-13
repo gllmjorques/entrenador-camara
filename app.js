@@ -1692,7 +1692,7 @@ function maniInner(ex, k, opt = {}) {
   // tronco: secciones elípticas a lo largo de la columna, proyectadas y unidas por su contorno
   const U0 = nek.map((v, i) => v - pel[i]), UL = Math.hypot(...U0) || 1, U = U0.map(v => v / UL);
   let F = [0, U[2], -U[1]]; const FL = Math.hypot(...F) || 1; F = F.map(v => v / FL);
-  const lv = [[0, 5.4, 3.9, -.6], [.14, 5.8, 4.6, -1.1], [.4, 4.6, 3.4, 0], [.66, 6.3, 4.6, .9], [.88, 7.4, 4, .5], [1, 6.6, 3, 0]];
+  const lv = [[0, 4.9, 3.5, -.6], [.14, 5.1, 4.1, -1.1], [.4, 4.1, 3.1, 0], [.66, 6.7, 4.7, 1], [.88, 8.1, 4.2, .6], [1, 7.1, 3, 0]];
   const pN = pr(nek), pP = pr(pel), ax = [pN[0] - pP[0], pN[1] - pP[1]], axL = Math.hypot(...ax) || 1, nS = [-ax[1] / axL, ax[0] / axL];
   const Lt = [], Rt = [];
   for (const [t, rl, rf, of] of lv) {
@@ -1732,19 +1732,19 @@ function maniInner(ex, k, opt = {}) {
   patch(tPt(.94, 0, -1), Xv, U, 3.6, 1.3, Fm, dT + .05, 'trapecio');
   for (const s of ['L', 'R']) {
     const S = J['s' + s], E = J['e' + s], W = J['w' + s], H = J['h' + s], K = J['k' + s], An = J['a' + s];
-    part((H[2] + K[2]) / 2, limbD(H, K, 4.7, 3.2, .12), null, ['h' + s, 'k' + s]); part((K[2] + An[2]) / 2, limbD(K, An, 3.2, 2, .26), null, ['k' + s, 'a' + s]);
+    part((H[2] + K[2]) / 2, limbD(H, K, 3.9, 2.5, .2), null, ['h' + s, 'k' + s]); part((K[2] + An[2]) / 2, limbD(K, An, 2.5, 1.45, .38), null, ['k' + s, 'a' + s]);
     { const H3 = P3('h' + s), K3 = P3('k' + s), A3 = P3('a' + s), S3 = P3('s' + s), E3 = P3('e' + s), W3 = P3('w' + s), sg = s === 'L' ? -1 : 1, dth = (H[2] + K[2]) / 2;
       const ham = sideOf(H3, K3, A3, [0, 0, -1]), calf = sideOf(A3, K3, H3, [0, 0, -1]), bic = sideOf(S3, E3, W3, [0, 0, 1]);
-      limbM(H3, K3, ham.map(v => -v), 4, .32, .6, 'cuadriceps', dth); limbM(H3, K3, ham, 4, .3, .55, 'isquios', dth);
-      limbM(H3, K3, perp([-sg, 0, 0], nrm(ad3(K3, H3, -1))), 3.8, .26, .45, 'aductores', dth, .35);
-      limbM(K3, A3, calf, 2.8, .22, .62, 'gemelos', (K[2] + An[2]) / 2, .3);
-      const dua = (S[2] + E[2]) / 2 + .2; limbM(S3, E3, bic, 2.8, .3, .6, 'biceps', dua); limbM(S3, E3, bic.map(v => -v), 2.8, .3, .6, 'triceps', dua);
+      limbM(H3, K3, ham.map(v => -v), 3.3, .32, .6, 'cuadriceps', dth); limbM(H3, K3, ham, 3.3, .3, .55, 'isquios', dth);
+      limbM(H3, K3, perp([-sg, 0, 0], nrm(ad3(K3, H3, -1))), 3.1, .26, .45, 'aductores', dth, .35);
+      limbM(K3, A3, calf, 2.3, .22, .62, 'gemelos', (K[2] + An[2]) / 2, .3);
+      const dua = (S[2] + E[2]) / 2 + .2; limbM(S3, E3, bic, 3.1, .3, .62, 'biceps', dua); limbM(S3, E3, bic.map(v => -v), 3.1, .3, .62, 'triceps', dua);
       limbM(E3, W3, perp(bic, nrm(ad3(W3, E3, -1))), 2.1, .28, .55, 'antebrazo', (E[2] + W[2]) / 2 + .2, .32); }
     const kn = P3('k' + s), an3 = P3('a' + s), sh = [an3[0] - kn[0], an3[1] - kn[1], an3[2] - kn[2]], sl = Math.hypot(sh[1], sh[2]) || 1;
     const toe = pr([an3[0] + (s === 'L' ? -.6 : .6), an3[1] - sh[2] / sl * 5.5 + 1, an3[2] + sh[1] / sl * 5.5]);
     part(An[2] + .2, limbD(An, toe, 1.9, 1.3));
-    part(S[2] + .3, C(S, 3.7), null, ['s' + s]); { const lvd = mlev('hombros'); if (lvd) add(S[2] + .32, `<path d="${C(S, 3)}" fill="#c6ff3d" fill-opacity="${lvd === 2 ? .8 : .35}" stroke="#eaffb0" stroke-opacity=".6" stroke-width=".35"/>`); }
-    part((S[2] + E[2]) / 2 + .2, limbD(S, E, 3.2, 2.4, .22), null, ['s' + s, 'e' + s]); part((E[2] + W[2]) / 2 + .2, limbD(E, W, 2.4, 1.6, .2), null, ['e' + s, 'w' + s]); part(W[2] + .3, C(W, 2), null, ['w' + s]);
+    part(S[2] + .3, C(S, 4.1), null, ['s' + s]); { const lvd = mlev('hombros'); if (lvd) add(S[2] + .32, `<path d="${C(S, 3.4)}" fill="#c6ff3d" fill-opacity="${lvd === 2 ? .8 : .35}" stroke="#eaffb0" stroke-opacity=".6" stroke-width=".35"/>`); }
+    part((S[2] + E[2]) / 2 + .2, limbD(S, E, 3.5, 2.4, .34), null, ['s' + s, 'e' + s]); part((E[2] + W[2]) / 2 + .2, limbD(E, W, 2.5, 1.5, .3), null, ['e' + s, 'w' + s]); part(W[2] + .3, C(W, 2), null, ['w' + s]);
   }
   const hd = J.h, nb = pr(nek); part(Math.min(dT + .1, hd[2] + .3), limbD([nb[0], nb[1]], hd, 2.3, 2)); part(hd[2] + .5, C(hd, 4.6, 5.3), 'url(#mgH)');
   // material en 3D
