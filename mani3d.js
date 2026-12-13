@@ -117,7 +117,9 @@ export class Demo3D {
       this.aim(B[m + 'ForeArm'], B[m + 'Hand'], T['e' + s], T['w' + s]);
       this.aim(B[m + 'UpLeg'], B[m + 'Leg'], T['h' + s], T['k' + s]);
       this.aim(B[m + 'Leg'], B[m + 'Foot'], T['k' + s], T['a' + s]);
-      const a = T['a' + s]; this.aim(B[m + 'Foot'], B[m + 'Toe_End'], a, a.clone().add(new THREE.Vector3(0, -.03, .18)));
+      // pie: hacia delante de pie; con la pierna tumbada (flexiones, plancha), punta apoyada en el suelo
+      const a = T['a' + s], dl = a.clone().sub(T['k' + s]).normalize();
+      this.aim(B[m + 'Foot'], B[m + 'Toe_End'], a, this.hang ? a.clone().add(dl.clone().multiplyScalar(.18)) : Math.abs(dl.y) < .55 ? a.clone().add(new THREE.Vector3(0, -.16, 0)).add(dl.multiplyScalar(.06)) : a.clone().add(new THREE.Vector3(0, -.03, .18)));
     }
     // apoyo: los pies (o lo que toque el suelo) a ras de suelo; colgado, las manos a la altura de la barra
     this.root.updateMatrixWorld(true);
