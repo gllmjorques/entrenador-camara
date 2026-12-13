@@ -39,6 +39,10 @@ const ICON = {
 /* ---------- Figuras animadas ---------- */
 const FP = (h, sL, sR, eL, eR, wL, wR, hL, hR, kL, kR, aL, aR) => ({ h, sL, sR, eL, eR, wL, wR, hL, hR, kL, kR, aL, aR });
 const FRONT = {
+  ad: [FP([50, 22], [41, 32], [59, 32], [35, 44], [65, 44], [34, 56], [66, 56], [45, 58], [55, 58], [28, 62], [72, 62], [30, 80], [70, 80]),
+       FP([50, 22], [41, 32], [59, 32], [35, 44], [65, 44], [34, 56], [66, 56], [45, 58], [55, 58], [44, 62], [56, 62], [44, 80], [56, 80])],
+  ab: [FP([50, 22], [41, 32], [59, 32], [35, 44], [65, 44], [34, 56], [66, 56], [45, 58], [55, 58], [44, 62], [56, 62], [44, 80], [56, 80]),
+       FP([50, 22], [41, 32], [59, 32], [35, 44], [65, 44], [34, 56], [66, 56], [45, 58], [55, 58], [28, 62], [72, 62], [30, 80], [70, 80])],
   press: [FP([50, 14], [40, 26], [60, 26], [28, 28], [72, 28], [28, 16], [72, 16], [44, 54], [56, 54], [44, 72], [56, 72], [44, 90], [56, 90]),
           FP([50, 14], [40, 26], [60, 26], [36, 14], [64, 14], [42, 3], [58, 3], [44, 54], [56, 54], [44, 72], [56, 72], [44, 90], [56, 90])],
   raise: [FP([50, 14], [40, 26], [60, 26], [37, 40], [63, 40], [36, 52], [64, 52], [44, 54], [56, 54], [44, 72], [56, 72], [44, 90], [56, 90]),
@@ -1535,7 +1539,10 @@ function renderDemo(ex) {
 // Ángulo de cámara por figura: 0 = de frente, 90 = de perfil. ex.ang lo sobreescribe.
 const MANI_ANG = { squat: 35, ohs: 30, swing: 70, rdl: 50, deadlift: 45, pull: 70, press: 25, raise: 20, pullup: 20, pulldown: 25, bench: 55, curl: 30, pushdown: 35, frenchpress: 60,
   row: 55, cablerow: 60, invrow: 60, pushup: 55, dip: 40, pike: 60, lunge: 40, pistol: 45, legpress: 65, legext: 65, legcurl: 65, thrust: 60, bridge: 60, plank: 55, lsit: 55,
-  handstand: 45, frontlever: 60, planche: 55, muscleup: 55, snatch: 75, clean: 75, calf: 40, legraise: 55, jerk: 70 };
+  handstand: 45, frontlever: 60, planche: 55, muscleup: 55, snatch: 75, clean: 75, calf: 40, legraise: 55, jerk: 70, adduct: 25, abduct: 25 };
+const SEAT3 = (kx, ax) => { const j = { h: [0, 22, -4] }; for (const [s, g] of [['L', -1], ['R', 1]]) Object.assign(j, { ['s' + s]: [7.2 * g, 32, -5], ['e' + s]: [10 * g, 46, -3], ['w' + s]: [11 * g, 58, 1], ['h' + s]: [4.6 * g, 60, 0], ['k' + s]: [kx * g, 61, 18], ['a' + s]: [ax * g, 78, 21] }); return { j3: j }; };
+const MANI_3D = { adduct: [SEAT3(17, 18), SEAT3(5.5, 5.5)], abduct: [SEAT3(5.5, 5.5), SEAT3(17, 18)] };
+const MANI_PITCH = { adduct: .55, abduct: .55 };
 const KB2 = ['swing', 'squat', 'rdl', 'deadlift', 'legraise'];
 // Levantamientos técnicos: secuencia de fotogramas (perfil, mirando a +x) para que la barra siga su trayectoria real
 const KS = (h, s, e, w, hp, k, a, k2, a2) => k2 ? { h, s, e, w, hp, k, a, k2, a2 } : { h, s, e, w, hp, k, a };
@@ -1558,6 +1565,7 @@ const MANI_KEYS = {
 const maniCache = {};
 // Esqueleto 3D [lateral, vertical, adelante] a partir de la pose 2D (perfil o frente)
 function mani3D(p, front, fig, eq, grip) {
+  if (p.j3) return Object.fromEntries(Object.entries(p.j3).map(([k, v]) => [k, [...v]]));
   const J = {};
   if (front) {
     const v = (q, f = 0) => [q[0] - 50, q[1], f];
@@ -1581,11 +1589,11 @@ function maniInner(ex, k) {
   const fig = ex.fig, eq = ex.equip, KF = MANI_KEYS[fig];
   let pa, pb, kk = k;
   if (KF) { const n = KF.keys.length - 1, x = Math.min(k, .9999) * n, i = Math.floor(x), u = x - i; pa = KF.keys[i]; pb = KF.keys[i + 1]; kk = u * u * (3 - 2 * u); }
-  else [pa, pb] = figPoses(fig).poses;
+  else [pa, pb] = MANI_3D[fig] || figPoses(fig).poses;
   const front = !pa.s, grip = fig === 'squat' ? (eq === 'barra' ? (/frontal|zercher/.test(ex.id) ? 'rack' : 'back') : (eq === 'kettlebell' || /goblet|plie|copa/.test(ex.id) ? 'goblet' : null)) : null;
   const th = (ex.ang ?? MANI_ANG[fig] ?? 40) * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), f1 = v => Math.round(v * 10) / 10;
   const A = mani3D(pa, front, fig, eq, grip), B = mani3D(pb, front, fig, eq, grip);
-  const prj = q => { const d = q[2] * cs - q[0] * sn; return [50 + q[0] * cs + q[2] * sn, q[1] + d * .18, d]; };
+  const pitch = MANI_PITCH[fig] ?? .18, prj = q => { const d = q[2] * cs - q[0] * sn; return [50 + q[0] * cs + q[2] * sn, q[1] + d * pitch, d]; };
   let fit = maniCache[ex.id];
   if (!fit) {
     const ps = (KF ? KF.keys.map(p => mani3D(p, false, fig, eq)) : [A, B]).flatMap(J => Object.values(J).map(prj)), xs = ps.map(p => p[0]), ys = ps.map(p => p[1]);
@@ -1632,7 +1640,7 @@ function maniInner(ex, k) {
     part(An[2] + .2, limbD(An, toe, 1.9, 1.3));
     part(S[2] + .3, C(S, 3.7)); part((S[2] + E[2]) / 2 + .2, limbD(S, E, 3.2, 2.4, .22)); part((E[2] + W[2]) / 2 + .2, limbD(E, W, 2.4, 1.6, .2)); part(W[2] + .3, C(W, 2));
   }
-  const hd = J.h, nb = pr(nek); part(dT + .1, limbD([nb[0], nb[1]], hd, 2.3, 2)); part(hd[2] + .5, C(hd, 4.6, 5.3), 'url(#mgH)');
+  const hd = J.h, nb = pr(nek); part(Math.min(dT + .1, hd[2] + .3), limbD([nb[0], nb[1]], hd, 2.3, 2)); part(hd[2] + .5, C(hd, 4.6, 5.3), 'url(#mgH)');
   // material en 3D
   const wL = P3('wL'), wR = P3('wR'), wm = mid3(wL, wR), feetY = fit.low;
   const plate = (q, r, col) => { const p = pr(q); add(p[2], `<ellipse cx="${f1(p[0])}" cy="${f1(p[1])}" rx="${f1(Math.max(1, r * sn) * z)}" ry="${f1(r * z)}" fill="${col}" fill-opacity=".45" stroke="${col}" stroke-width="1"/>`); };
@@ -1661,6 +1669,10 @@ function maniInner(ex, k) {
   if (fig === 'bench' || fig === 'frenchpress') { const yT = pa.hp[1] + 3; box(-42, 16, 6, yT, yT + 4); seg3([0, yT + 4, -34], [0, feetY + 3, -34], 2.2, '#2f4470', -61); seg3([0, yT + 4, 8], [0, feetY + 3, 8], 2.2, '#2f4470', -61); }
   if (fig === 'thrust') box(-48, -22, 7, pa.s[1] + 4, feetY + 3);
   const X0 = q => q[0] - 50;
+  if (MANI_3D[fig]) {
+    box(-6, 10, 8, 62.5, feetY + 3); box(-10, -6.5, 7.5, 28, 62.5, -59);
+    for (const s of ['L', 'R']) { const kq = P3('k' + s), g = s === 'L' ? -1 : 1, side = fig === 'abduct' ? 1 : -1, c = pr([kq[0] + g * side * 3.4, kq[1] - .5, kq[2] - 2]); add(c[2], `<rect x="${f1(c[0] - 2.2 * z)}" y="${f1(c[1] - 3.2 * z)}" width="${f1(4.4 * z)}" height="${f1(6.4 * z)}" rx="${f1(1.6 * z)}" fill="#c6ff3d" fill-opacity=".55" stroke="#c6ff3d" stroke-width=".7"/>`); }
+  }
   if (fig === 'legext') box(X0(pa.hp) - 10, X0(pa.k) + 1, 6, pa.hp[1] + 4, feetY + 3);
   if (fig === 'legcurl') box(Math.min(X0(pa.s), X0(pa.k)) - 4, Math.max(X0(pa.s), X0(pa.k)) + 2, 6, Math.max(pa.hp[1], pa.s[1]) + 3, feetY + 3);
   if (fig === 'legpress') box(Math.min(X0(pa.s), X0(pa.hp)) - 2, X0(pa.hp) + 6, 6, pa.hp[1] + 4, feetY + 3);
