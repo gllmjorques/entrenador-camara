@@ -1055,7 +1055,7 @@ function begin() {
   out.width = vid.videoWidth || 640; out.height = vid.videoHeight || 480;
   out.style.display = 'block'; $('emptyStage').hidden = true;
   $('flipBtn').hidden = S.mode !== 'live';
-  S.running = true; resetSet(); S.smooth = null; S.spine = null; S.lastVT = -1; $('endBtn').disabled = false; liveUI(true);
+  S.running = true; resetSet(); S.smooth = null; S.spine = null; S.angV = {}; S.lastVT = -1; $('endBtn').disabled = false; liveUI(true);
   if (S.mode === 'live') showSetup(null); else showCue('Analizando vídeo…', true, 3000);
   requestAnimationFrame(loop);
 }
@@ -1112,7 +1112,7 @@ function frame(raw, t, mask) {
   if (S.prevPt && t > S.prevPt.t) { const vy = -(pt.y - S.prevPt.y) * parts.K / 100 / (t - S.prevPt.t); S.v += (vy - S.v) * 0.35; }
   S.prevPt = { x: pt.x, y: pt.y, t };
   S.trail.push({ x: pt.x, y: pt.y }); if (S.trail.length > 90) S.trail.shift();
-  drawTrail(); drawSkeleton(P); if (ex.spine && S.spine) drawSpine(S.spine); drawMarkers(m, mirror);
+  drawTrail(); drawSkeleton(P); if (ex.spine && S.spine) drawSpine(S.spine); drawMarkers(m, mirror, t);
   ctx.restore();
   const q = setupCheck(P, W, H, ex, vis);
   if (!S.ready) {
@@ -1164,9 +1164,53 @@ function drawTrail() {
   const c = tr.at(-1); ctx.strokeStyle = COL.cy; ctx.lineWidth = s * 1.2;
   ctx.beginPath(); ctx.arc(c.x, c.y, s * 6, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(c.x, c.y, s * 3.5, 0, 7); ctx.stroke();
 }
-function drawMarkers(m, mirror) {
-  const parts = m.s || m.b, s = U();
-  S.ex.show.forEach(([k, , , j], i) => {
+// Ángulos sobre el cuerpo: arco en la articulación con su valor y velocidad angular (°/s); en ejercicios de frente, los dos lados y su diferencia
+const NB = { kn: ['hip', 'an'], hip: ['sh', 'kn'], el: ['sh', 'wr'], sh: ['hip', 'el'], an: ['kn', 'ft'] };
+const angAt = (p, a, c) => { const v1 = Math.atan2(a.y - p.y, a.x - p.x), v2 = Math.atan2(c.y - p.y, c.x - p.x); let d = Math.abs(v1 - v2) * 180 / Math.PI; return d > 180 ? 360 - d : d; };
+function angVel(key, v, t) { const o = S.angV[key]; if (o && t > o.t) { const w = (v - o.v) / (t - o.t); S.angV[key] = { v, t, w: o.w + (w - o.w) * .3 }; } else S.angV[key] = { v, t, w: 0 }; return S.angV[key].w; }
+function arcLabel(p, a, c, val, w, col, mirror, ref) {
+  const s = U(), r = s * 15, t1 = Math.atan2(a.y - p.y, a.x - p.x), t2 = Math.atan2(c.y - p.y, c.x - p.x);
+  let d = t2 - t1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  if (ref) { ctx.setLineDash([s * 2, s * 2]); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = s * .8; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(c.x, c.y); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.strokeStyle = col; ctx.lineWidth = s * 1.4; ctx.beginPath(); ctx.arc(p.x, p.y, r, t1, t1 + d, d < 0); ctx.stroke();
+  ctx.beginPath(); ctx.arc(p.x, p.y, s * 2.4, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = s; ctx.strokeStyle = col; ctx.stroke();
+  // etiqueta en la bisectriz, por fuera del arco
+  const bi = t1 + d / 2 + Math.PI, cl = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), lx = cl(p.x + Math.cos(bi) * r * 1.9, s * 16, out.width - s * 16), ly = cl(p.y + Math.sin(bi) * r * 1.9, s * 12, out.height - s * 12);
+  ctx.save(); ctx.translate(lx, ly); if (mirror) ctx.scale(-1, 1);
+  const big = `${Math.round(val)}°`, small = w != null && Math.abs(w) >= 5 ? `${w > 0 ? '+' : '−'}${Math.round(Math.abs(w))} °/s` : '';
+  ctx.font = `800 ${Math.round(s * 11)}px "Barlow Condensed", sans-serif`; const bw = ctx.measureText(big).width;
+  ctx.font = `600 ${Math.round(s * 6.5)}px "Barlow Condensed", sans-serif`; const sw = small ? ctx.measureText(small).width : 0;
+  const W2 = Math.max(bw, sw) + s * 6, H2 = small ? s * 19 : s * 13;
+  ctx.fillStyle = 'rgba(7,10,18,.82)'; ctx.beginPath(); ctx.roundRect(-W2 / 2, -H2 / 2, W2, H2, s * 3); ctx.fill();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col;
+  ctx.font = `800 ${Math.round(s * 11)}px "Barlow Condensed", sans-serif`; ctx.fillText(big, 0, small ? -s * 3 : s * .5);
+  if (small) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = `600 ${Math.round(s * 6.5)}px "Barlow Condensed", sans-serif`; ctx.fillText(small, 0, s * 5.5); }
+  ctx.restore();
+}
+function drawMarkers(m, mirror, t = 0) {
+  const parts = m.s || m.b, s = U(), done = new Set(), cols = [COL.cy, '#b28cff', COL.ok];
+  S.angV ??= {};
+  S.ex.show.forEach(([k, , u, j], i) => {
+    const base = j.replace(/[LR]$/, ''), nb = NB[base], col = cols[Math.min(i, 2)];
+    if (u === '°' && nb && !done.has(base)) {
+      if (m.b) {
+        // de frente: cada lado con su ángulo; arriba, la diferencia entre ambos
+        const vals = [];
+        for (const sd of ['L', 'R']) { const p = parts[base + sd], a = parts[nb[0] + sd], c = parts[nb[1] + sd]; if (!p || !a || !c || Math.min(p.v, a.v, c.v) < .35) continue; const v = angAt(p, a, c); vals.push({ v, p }); arcLabel(p, a, c, v, i === 0 ? angVel(k + sd, v, t) : null, sd === 'L' ? COL.cy : '#b28cff', mirror); }
+        if (vals.length === 2 && i === 0) { const mx = (vals[0].p.x + vals[1].p.x) / 2, my = Math.max(s * 10, Math.min(vals[0].p.y, vals[1].p.y) - s * 22), txt = `Dif. ${Math.abs(vals[0].v - vals[1].v).toFixed(1)}°`;
+          ctx.save(); ctx.translate(mx, my); if (mirror) ctx.scale(-1, 1); ctx.font = `800 ${Math.round(s * 9)}px "Barlow Condensed", sans-serif`; const w = ctx.measureText(txt).width + s * 10; ctx.fillStyle = COL.ok; ctx.beginPath(); ctx.roundRect(-w / 2, -s * 7, w, s * 14, s * 7); ctx.fill(); ctx.fillStyle = '#0b1200'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 0, s * .6); ctx.restore(); }
+        done.add(base); return;
+      }
+      const p = parts[base], a = parts[nb[0]], c = parts[nb[1]];
+      if (p && a && c && Math.min(p.v, a.v, c.v) >= .35) {
+        const v = angAt(p, a, c);
+        if (Math.abs(v - m[k]) < 12) { arcLabel(p, a, c, m[k], i === 0 ? angVel(k, m[k], t) : null, col, mirror); done.add(base); return; }
+        // inclinación respecto a la vertical (tronco): arco entre el segmento y una vertical discontinua
+        const up = { x: a.x, y: a.y }, vert = { x: p.x, y: p.y + (a.y < p.y ? -1 : 1) * Math.hypot(a.x - p.x, a.y - p.y) };
+        if (Math.abs(angAt(p, up, vert) - m[k]) < 12) { arcLabel(p, up, vert, m[k], null, col, mirror, true); done.add(base); return; }
+      }
+    }
+    // resto de medidas: número en la articulación, como antes
     const p = parts[j]; if (!p || p.v < 0.35) return;
     const x = p.x + s * 14, y = p.y - s * 2;
     ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = s * 0.7; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(x, y); ctx.stroke();
@@ -1174,7 +1218,6 @@ function drawMarkers(m, mirror) {
     ctx.save(); ctx.translate(x, y); if (mirror) ctx.scale(-1, 1);
     ctx.fillStyle = i === 0 ? '#fff' : '#0b1200'; ctx.font = `700 ${Math.round(s * 7.5)}px "Barlow Condensed", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(i + 1), 0, s * 0.4);
-    if (i === 0) { const txt = fmt(m[k], S.ex.show[0][2]); ctx.textAlign = 'left'; ctx.font = `700 ${Math.round(s * 10)}px "Barlow Condensed", sans-serif`; const w = ctx.measureText(txt).width; ctx.fillStyle = 'rgba(7,10,18,.85)'; ctx.fillRect(s * 8, -s * 7, w + s * 6, s * 14); ctx.fillStyle = COL.cy; ctx.fillText(txt, s * 11, s * 0.5); }
     ctx.restore();
   });
 }
