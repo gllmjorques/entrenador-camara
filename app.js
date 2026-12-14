@@ -1,4 +1,4 @@
-import { EXERCISES, FIGURES, DISCIPLINES, lin, setBodyScale } from './exercises.js';
+import { EXERCISES, FIGURES, DISCIPLINES, lin, setBodyScale, backCurve } from './exercises.js';
 import { PROGRAMS, progPosition, progWeeks, sessionMinutes } from './programs.js';
 import { MUSCLES, EX_MUSCLES, STANDARDS, RANKS, RANK_COL, rankScore, ACHIEVEMENTS, ACH2 } from './muscles.js';
 import { bodySVG, medalSVG, medalBackSVG, heat } from './visuals.js';
@@ -820,6 +820,7 @@ function calLoop() {
   if (v.readyState >= 2 && v.currentTime !== calS.vt) {
     calS.vt = v.currentTime; const ts = Math.max(lastTs + 1, performance.now()); lastTs = ts; let r = null;
     try { r = landmarker.detectForVideo(v, ts); } catch (e) { }
+    r?.segmentationMasks?.forEach(k => k.close());
     const P = r?.landmarks?.[0], W = v.videoWidth, H = v.videoHeight; cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
     const smp = calSample(P, W, H);
     if (P) { g.strokeStyle = smp ? '#22e3ff' : '#ffb020'; g.lineWidth = Math.max(2, W / 300); for (const [a, b] of [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]]) { g.beginPath(); g.moveTo(P[a].x * W, P[a].y * H); g.lineTo(P[b].x * W, P[b].y * H); g.stroke(); } }
@@ -880,7 +881,7 @@ async function loadModel() {
   let buf;
   try { const r = await fetch('./models/pose_landmarker_full.task'); if (!r.ok) throw 0; buf = new Uint8Array(await r.arrayBuffer()); }
   catch { const { MODEL_B64 } = await import('./models/pose_model.js'); const s = atob(MODEL_B64); buf = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) buf[i] = s.charCodeAt(i); }
-  const opts = d => ({ baseOptions: { modelAssetBuffer: buf, delegate: d }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+  const opts = d => ({ baseOptions: { modelAssetBuffer: buf, delegate: d }, runningMode: 'VIDEO', numPoses: 1, outputSegmentationMasks: true, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
   try { landmarker = await PoseLandmarker.createFromOptions(files, opts('GPU')); }
   catch { landmarker = await PoseLandmarker.createFromOptions(files, opts('CPU')); }
   $('loader').hidden = true;
@@ -1054,7 +1055,7 @@ function begin() {
   out.width = vid.videoWidth || 640; out.height = vid.videoHeight || 480;
   out.style.display = 'block'; $('emptyStage').hidden = true;
   $('flipBtn').hidden = S.mode !== 'live';
-  S.running = true; resetSet(); S.smooth = null; S.lastVT = -1; $('endBtn').disabled = false; liveUI(true);
+  S.running = true; resetSet(); S.smooth = null; S.spine = null; S.lastVT = -1; $('endBtn').disabled = false; liveUI(true);
   if (S.mode === 'live') showSetup(null); else showCue('Analizando vídeo…', true, 3000);
   requestAnimationFrame(loop);
 }
@@ -1079,12 +1080,16 @@ function loop() {
     let res = null;
     try { res = landmarker.detectForVideo(vid, ts); } catch (e) { console.warn(e); }
     const t = S.mode === 'file' ? vid.currentTime : performance.now() / 1000;
-    frame(res && res.landmarks && res.landmarks[0], t);
+    // silueta para la curvatura de la espalda: solo se lee en los ejercicios que la usan
+    let mask = null; const mk = res?.segmentationMasks?.[0];
+    if (mk && S.ex?.spine) { try { mask = { w: mk.width, h: mk.height, d: mk.getAsFloat32Array() }; } catch (e) { } }
+    res?.segmentationMasks?.forEach(k => k.close());
+    frame(res && res.landmarks && res.landmarks[0], t, mask);
   }
   requestAnimationFrame(loop);
 }
 
-function frame(raw, t) {
+function frame(raw, t, mask) {
   const W = out.width, H = out.height, mirror = S.mode === 'live' && S.facing === 'user';
   S.frames++;
   ctx.save(); if (mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
@@ -1095,6 +1100,11 @@ function frame(raw, t) {
   if (S.smooth) P.forEach((p, i) => { const o = S.smooth[i]; p.x = o.x + (p.x - o.x) * 0.55; p.y = o.y + (p.y - o.y) * 0.55; });
   S.smooth = P;
   const ex = S.ex, m = ex.metrics(P), parts = m.s || m.b;
+  if (ex.spine) {
+    const bc = backCurve(P, mask, W, H);
+    if (bc) { const o = S.spine; S.spine = o ? { ...bc, round: o.round + (bc.round - o.round) * .4, arch: o.arch + (bc.arch - o.arch) * .4 } : bc; m.backRound = S.spine.round; m.backArch = S.spine.arch; }
+    else S.spine = null;
+  }
   const vis = Math.min(...ex.need.map(k => parts[k] ? parts[k].v : 1));
   const sig = ex.sig(m);
   // velocidad vertical estimada del punto de referencia (m/s, positiva hacia arriba)
@@ -1102,7 +1112,7 @@ function frame(raw, t) {
   if (S.prevPt && t > S.prevPt.t) { const vy = -(pt.y - S.prevPt.y) * parts.K / 100 / (t - S.prevPt.t); S.v += (vy - S.v) * 0.35; }
   S.prevPt = { x: pt.x, y: pt.y, t };
   S.trail.push({ x: pt.x, y: pt.y }); if (S.trail.length > 90) S.trail.shift();
-  drawTrail(); drawSkeleton(P); drawMarkers(m, mirror);
+  drawTrail(); drawSkeleton(P); if (ex.spine && S.spine) drawSpine(S.spine); drawMarkers(m, mirror);
   ctx.restore();
   const q = setupCheck(P, W, H, ex, vis);
   if (!S.ready) {
@@ -1126,6 +1136,15 @@ function lost(t) {
   if (t - S.lostSince > 1.2) { showCue('No te veo bien. ' + S.ex.camera, false, 2500); S.lostSince = t + 2; }
 }
 const U = () => Math.max(2, out.width / 260);
+// puntos de la espalda: verde neutra, ámbar empieza a curvarse, rosa redondeada o arqueada de más
+function drawSpine(sp) {
+  const s = U(), pts = sp.pts.map((p, i) => p && { ...p, d: sp.dev[i] }).filter(Boolean);
+  const col = d => { const a = Math.max(d > 0 ? d / 4 : -d / 4, 0); return a < 1 ? COL.ok : a < 1.8 ? '#ffb020' : COL.bad; };
+  ctx.lineWidth = s * 1.2; ctx.strokeStyle = 'rgba(34,227,255,.55)'; ctx.setLineDash([s * 2, s * 2]);
+  ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts.at(-1).x, pts.at(-1).y); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.strokeStyle = '#22e3ff'; ctx.lineWidth = s * 1.6; ctx.stroke();
+  for (const p of pts) { ctx.beginPath(); ctx.arc(p.x, p.y, s * 2.6, 0, 7); ctx.fillStyle = col(p.d); ctx.fill(); ctx.lineWidth = s; ctx.strokeStyle = '#0a0d14'; ctx.stroke(); }
+}
 function drawSkeleton(P) {
   const s = U(); ctx.lineCap = 'round';
   for (const [a, b, limb] of CONN) {

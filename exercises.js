@@ -32,6 +32,37 @@ function both(P) {
   return o;
 }
 const C = (id, label, w, m, g, b, u, cue) => ({ id, label, w, m, g, b, u, cue });
+
+// Curvatura de la espalda con la silueta (máscara de segmentación) en vista de perfil.
+// MediaPipe no da puntos de la columna: se busca el borde de la espalda en 11 alturas entre hombro y cadera
+// y se mide cuánto se separa de la recta que une sus extremos. + = espalda redondeada (hacia atrás), − = zona lumbar arqueada.
+export function backCurve(P, mask, W, H) {
+  if (!mask) return null;
+  const s = sideOf(P); if (s.sh.v < .5 || s.hip.v < .5) return null;
+  const ear = s.ear, dirX = Math.sign((s.nose.x - (ear?.x ?? s.sh.x)) || (s.ft.x - s.an.x) || 1);
+  const ax = s.hip.x - s.sh.x, ay = s.hip.y - s.sh.y, L = Math.hypot(ax, ay); if (L < 20) return null;
+  let nx = -ay / L, ny = ax / L; if (nx * dirX > 0) { nx = -nx; ny = -ny; } // normal hacia la espalda
+  const { w: mw, h: mh, d } = mask, at = (x, y) => { const i = Math.round(y * mh / H) * mw + Math.round(x * mw / W); return x < 0 || y < 0 || x >= W || y >= H ? 0 : d[i] || 0; };
+  const pts = [];
+  for (let i = 0; i <= 10; i++) {
+    const t = .2 + i * .07, bx = s.sh.x + ax * t, by = s.sh.y + ay * t;
+    if (at(bx, by) < .5) { pts.push(null); continue; }
+    let k = 0; const mx = L * .7, st = Math.max(1, W / mw);
+    while (k < mx && at(bx + nx * k, by + ny * k) >= .5) k += st;
+    pts.push(k >= mx ? null : { x: bx + nx * k, y: by + ny * k });
+  }
+  const a = pts.find(Boolean), b = [...pts].reverse().find(Boolean); if (!a || !b || a === b || pts.filter(Boolean).length < 7) return null;
+  const cx = b.x - a.x, cy = b.y - a.y, cl = Math.hypot(cx, cy) || 1;
+  let ux = -cy / cl, uy = cx / cl; if (ux * nx + uy * ny < 0) { ux = -ux; uy = -uy; } // normal de la cuerda, también hacia la espalda
+  const dev = pts.map(p => p ? ((p.x - a.x) * ux + (p.y - a.y) * uy) * s.K : null);
+  const v = dev.filter(x => x != null);
+  return { pts, dev, round: Math.max(0, ...v), arch: Math.max(0, ...v.map(x => -x)) };
+}
+// comprobaciones de espalda (solo cuentan si hay silueta; si no, no penalizan)
+const backChecks = (rg = 4, rb = 8, ag = 4, ab = 8) => [
+  C('backRound', 'Espalda neutra (no redondeada)', 2, R => R.max('backRound'), rg, rb, 'cm', 'Espalda redondeada: saca pecho y bloquea la zona lumbar'),
+  C('backArch', 'Zona lumbar sin arquear de más', 1, R => R.max('backArch'), ag, ab, 'cm', 'Arqueas demasiado la zona lumbar: aprieta abdomen y glúteo'),
+];
 const ecc = (g = 1.2, b = 0.5, cue = 'Baja más despacio, controlando el peso') => C('ecc', 'Tiempo de bajada', 1, R => R.ecc, g, b, 's', cue);
 const holdC = target => C('dur', 'Tiempo aguantado', 3, R => R.hold, target, Math.max(2, target * 0.3), 's', 'Aguanta más tiempo en la posición');
 
@@ -49,8 +80,10 @@ const T = {
       C('hips', 'Cadera adelanta al pecho al subir', 2, R => R.max('torso', 2) - R.turn('torso'), 6, 15, '°', 'No subas primero la cadera: empuja pecho y cadera a la vez'),
       C('lock', 'Extensión arriba', 1, R => R.max('knee'), 160, 145, '°', 'Termina la rep extendiendo del todo las piernas'),
       ...(o.overhead ? [C('ohlock', 'Codos bloqueados arriba', 2, R => R.min('el'), 165, 145, '°', 'Bloquea los codos: la barra no debe bajar'), C('ohbar', 'Barra sobre el medio del pie', 2, R => R.max('arm'), 8, 20, 'cm', 'Mantén la barra encima de la nuca, sobre el medio del pie')] : []),
+      ...backChecks(),
       ecc(1.5, 0.6, 'Baja más despacio, entre 1,5 y 2 segundos'),
     ],
+    spine: true,
   }),
   knee: o => ({
     view: 'lateral', camera: o.camera ?? 'Cámara de perfil, piernas enteras visibles.',
@@ -77,8 +110,10 @@ const T = {
       ...(o.kneeMin ? [C('knees', 'Rodilla casi fija', 2, R => R.min('knee'), o.kneeMin, o.kneeMin - 25, '°', 'Flexionas mucho la rodilla: es bisagra de cadera, no sentadilla')] : []),
       C('bar', 'Barra pegada a las piernas', 2, R => R.max('bar'), o.barG ?? 12, (o.barG ?? 12) + 15, 'cm', 'Mantén la barra pegada a las piernas, sobre el medio del pie'),
       C('lock', 'Cadera extendida arriba', 1, R => R.max('hipA'), 165, 150, '°', 'Termina arriba extendiendo la cadera y apretando glúteo'),
+      ...backChecks(3.5, 7),
       ecc(o.ecc ?? 1.2, 0.5, 'Baja controlando, sin dejar caer el peso'),
     ],
+    spine: true,
   }),
   hipthrust: () => ({
     view: 'lateral', camera: 'Cámara de perfil, a ras de suelo, de hombros a pies.',
@@ -152,8 +187,10 @@ const T = {
       C('torso', 'Movimiento del tronco', 2, R => R.range('torso'), o.torsoTol ?? 8, (o.torsoTol ?? 8) + 10, '°', 'No uses el tronco: mantén la espalda quieta'),
       o.body ? C('line', 'Cuerpo en línea', 2, R => R.min('line'), 160, 140, '°', 'Cuerpo recto: no dejes caer la cadera') : C('hips', 'Movimiento de cadera', 1, R => Math.max(R.range('hipX'), R.range('hipY')), 4, 10, 'cm', 'Mantén la cadera fija'),
       C('squeeze', 'Pausa en la contracción', 1, R => R.hold, 0.3, 0, 's', 'Aprieta un instante antes de soltar'),
+      ...(o.body ? [] : backChecks()),
       ecc(1.2, 0.5),
     ],
+    spine: !o.body,
   }),
   elbow: o => ({
     view: 'lateral', camera: o.camera ?? 'Cámara de perfil, de rodillas para arriba.',
@@ -236,7 +273,7 @@ const T = {
     metrics(P) { const s = sideOf(P); const mf = (s.an.x + s.ft.x) / 2; const dir = Math.sign((s.ft.x - s.an.x) || 1); return { s, wrs: (s.sh.y - s.wr.y) * s.K, hipA: ang(s.sh, s.hip, s.kn), knee: ang(s.hip, s.kn, s.an), elbow: ang(s.sh, s.el, s.wr), torso: tilt(s.hip, s.sh), bar: Math.abs(s.wr.x - mf) * s.K, armV: tilt(s.sh, s.wr), elH: (s.sh.y - s.el.y) * s.K, shBar: (s.sh.x - s.wr.x) * s.K * dir }; },
     sig: m => m.wrs, fig: o.fig, segments: o.jerk ? jerkSegments : liftSegments,
     show: [['knee', 'Rodilla', '°', 'kn'], ['hipA', 'Cadera', '°', 'hip'], ['bar', 'Barra al medio del pie', 'cm', 'wr'], ['elbow', 'Codo', '°', 'el']],
-    checks: o.checks,
+    checks: [...o.checks, ...backChecks()], spine: true,
   }),
 };
 
@@ -596,3 +633,6 @@ export const FIGURES = {
   legraise: [S([50, 24], [50, 32], [50, 18], [50, 6], [50, 56], [50, 74], [50, 92]), S([50, 24], [50, 32], [50, 18], [50, 6], [50, 56], [68, 54], [86, 52])],
   jerk: [{ ...S([50, 12], [50, 22], [58, 26], [54, 18], [50, 50], [52, 70], [50, 90]), k2: [48, 70], a2: [48, 90] }, { ...S([50, 22], [50, 32], [48, 18], [46, 6], [50, 58], [62, 72], [68, 90]), k2: [40, 76], a2: [28, 90] }],
 };
+
+// curvatura de la espalda en directo, en los ejercicios de perfil que la miden
+for (const e of EXERCISES) if (e.spine && e.show && !e.show.some(r => r[0] === 'backRound')) e.show = [...e.show, ['backRound', 'Espalda redondeada', 'cm', 'sh']];
