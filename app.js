@@ -471,14 +471,18 @@ function suggestion(item) {
 }
 function buildItem(it) {
   const sug = suggestion(it), [lo] = repRange(it.reps);
-  return { ex: it.ex, reps: String(it.reps), rest: it.rest, repRest: +it.repRest || 0, note: it.note || '', up: sug.up, sets: Array.from({ length: it.sets }, (_, i) => ({ kg: sug.kg, reps: null, score: null, done: false, prev: sug.prev[i] ? { kg: sug.prev[i].kg, reps: sug.prev[i].reps } : null, target: lo })) };
+  return { ex: it.ex, reps: String(it.reps), rest: it.rest, repRest: +it.repRest || 0, note: it.note || '', up: sug.up, ...(it.extra ? { extra: it.extra } : {}), sets: Array.from({ length: it.sets }, (_, i) => ({ kg: sug.kg, reps: null, score: null, done: false, prev: sug.prev[i] ? { kg: sug.prev[i].kg, reps: sug.prev[i].reps } : null, target: lo })) };
 }
 function startSession(meta, items) {
   const wo = { ...meta, start: Date.now(), cur: 0, items: items.map(buildItem) };
   store.set('wo', wo); stopRest(); go('workout');
 }
+// ejercicios extra que el usuario guardó en una sesión de programa: { [programa]: { [sesión]: [items] } }
+const progExtras = (pid, sname) => (store.get('progExtras', {})[pid] || {})[sname] || [];
+function setProgExtras(pid, sname, list) { const all = store.get('progExtras', {}); all[pid] = { ...(all[pid] || {}), [sname]: list }; if (!list.length) delete all[pid][sname]; store.set('progExtras', all); }
+const extraDef = it => ({ ex: it.ex, sets: it.sets.length, reps: it.reps, rest: it.rest, repRest: it.repRest || 0, note: it.note || '' });
 function startWorkout(prog, pos) {
-  startSession({ prog: prog.id, progName: prog.name, disc: prog.disc, name: pos.session.name, phase: pos.phase.name, week: pos.week }, pos.session.items);
+  startSession({ prog: prog.id, progName: prog.name, disc: prog.disc, name: pos.session.name, phase: pos.phase.name, week: pos.week }, [...pos.session.items, ...progExtras(prog.id, pos.session.name).map(x => ({ ...x, extra: 'saved' }))]);
 }
 function startCustom(tpl) {
   if (tpl.type === 'amrap') return startAmrap(tpl);
@@ -518,7 +522,7 @@ function renderWorkout() {
     const e = EX(it.ex), hold = e.mode === 'hold' || isHoldTarget(it.reps), noKg = hold || !e.loaded, d = it.sets.filter(s => s.done).length;
     html += `<div class="wosec"><span class="eyebrow">Ahora · ejercicio ${cur + 1} de ${wo.items.length}</span></div>
     <div class="exc now ${itemDone(it) ? 'alldone' : ''}" data-i="${cur}" style="--dc:${dc}">
-      <div class="exh">${exFig(e, dc)}<div><b data-open="${cur}">${esc(e.name)}</b><span>${it.sets.length} × ${esc(it.reps)}${hold && !/s$/.test(it.reps) ? ' s' : ''}${it.note ? ' · ' + esc(it.note) : ''}</span>${it.up ? `<br><span class="ovl">${ICON.up}Sobrecarga: +${kgf(e.step || 2.5)} kg respecto a la última vez</span>` : ''}</div><span class="cnt">${d}/${it.sets.length}</span></div>
+      <div class="exh">${exFig(e, dc)}<div><b data-open="${cur}">${esc(e.name)}</b>${it.extra ? `<em class="xtag">${it.extra === 'saved' ? 'Extra guardado' : 'Extra'}</em>` : ''}<span>${it.sets.length} × ${esc(it.reps)}${hold && !/s$/.test(it.reps) ? ' s' : ''}${it.note ? ' · ' + esc(it.note) : ''}</span>${it.up ? `<br><span class="ovl">${ICON.up}Sobrecarga: +${kgf(e.step || 2.5)} kg respecto a la última vez</span>` : ''}</div><span class="cnt">${d}/${it.sets.length}</span></div>
       <div class="rsel">${schemeCtl(it, cur, hold)}<label>Descanso entre series<select data-rest="${cur}">${REST_OPTS.map(v => `<option value="${v}" ${+it.rest === v ? 'selected' : ''}>${mmss(v)}</option>`).join('')}</select></label>${hold ? '' : `<label>Pausa entre reps<select data-rrest="${cur}">${REPREST_OPTS.map(v => `<option value="${v}" ${(+it.repRest || 0) === v ? 'selected' : ''}>${v ? v + ' s' : 'Sin pausa'}</option>`).join('')}</select></label>`}</div>
       ${it.scheme ? `<div class="blks">${blocksChips(it.scheme)}</div>` : ''}
       ${noKg ? '' : kgBig(it, cur, e)}
@@ -526,11 +530,11 @@ function renderWorkout() {
         <div class="srow h" role="row"><span>#</span><span>Previa</span><span>${noKg ? (e.loaded ? 'Kg' : 'Lastre') : 'Kg'}</span><span>${hold ? 'Seg' : 'Reps'}</span><span>Téc.</span><span>✓</span></div>
         ${setRows(it, e, hold)}
       </div>
-      <div class="exf"><button class="btn pri" data-rec="${cur}">${ICON.cam}Grabar serie con cámara</button>${it.scheme ? `<button class="btn" data-guide="${cur}">Guiar serie sin cámara</button>` : ''}<button class="btn ghost" data-add="${cur}">+ Serie</button>${wo.items.some((x, k) => k !== cur && !itemDone(x)) && !itemDone(it) ? `<button class="btn ghost" data-skip="${cur}">Saltar por ahora</button>` : ''}</div></div>`;
+      <div class="exf"><button class="btn pri" data-rec="${cur}">${ICON.cam}Grabar serie con cámara</button>${it.scheme ? `<button class="btn" data-guide="${cur}">Guiar serie sin cámara</button>` : ''}<button class="btn ghost" data-add="${cur}">+ Serie</button>${wo.items.some((x, k) => k !== cur && !itemDone(x)) && !itemDone(it) ? `<button class="btn ghost" data-skip="${cur}">Saltar por ahora</button>` : ''}${it.extra === 'saved' && wo.prog ? `<button class="btn ghost" data-unsave="${cur}">Quitar del programa</button>` : ''}</div></div>`;
   }
   const pend = wo.items.map((x, k) => ({ x, k })).filter(({ x, k }) => k !== cur && !itemDone(x)), done = wo.items.map((x, k) => ({ x, k })).filter(({ x, k }) => k !== cur && itemDone(x));
   const mini = ({ x, k }, isDone) => { const e = EX(x.ex), d = x.sets.filter(s => s.done).length;
-    return `<div class="exmini ${isDone ? 'ok' : ''}" data-i="${k}">${exFig(e, dc)}<div><b>${esc(e.name)}</b><span>${x.sets.length} × ${esc(x.reps)} · ${d ? d + ' de ' + x.sets.length + ' hechas' : 'pendiente'}</span></div>${isDone ? `<span class="okc">${ICON.check}</span>` : `<button class="btn" data-now="${k}">Hacer ahora</button>`}</div>`; };
+    return `<div class="exmini ${isDone ? 'ok' : ''}" data-i="${k}">${exFig(e, dc)}<div><b>${esc(e.name)}</b>${x.extra ? '<em class="xtag">Extra</em>' : ''}<span>${x.sets.length} × ${esc(x.reps)} · ${d ? d + ' de ' + x.sets.length + ' hechas' : 'pendiente'}</span></div>${isDone ? `<span class="okc">${ICON.check}</span>` : `<button class="btn" data-now="${k}">Hacer ahora</button>`}</div>`; };
   if (pend.length) html += `<div class="wosec"><span class="eyebrow">Siguientes · ${pend.length}</span><span class="note">¿Máquina ocupada? Pulsa «Hacer ahora» en otro y vuelve después.</span></div>${pend.map(p => mini(p)).join('')}`;
   if (done.length) html += `<div class="wosec"><span class="eyebrow" style="color:var(--lime)">Hechos · ${done.length}</span></div>${done.map(p => mini(p, true)).join('')}`;
   html += `<button class="btn ghost addex" id="woAddEx">+ Añadir ejercicio</button>`;
@@ -560,6 +564,10 @@ $('woList').addEventListener('change', e => {
   if (inp.dataset.f === 'kg') renderWorkoutKeepScroll();
 });
 $('woList').addEventListener('click', e => {
+  const un = e.target.closest('[data-unsave]');
+  if (un) { const wo = store.get('wo'), i = +un.dataset.unsave, it = wo.items[i]; let n = 0;
+    setProgExtras(wo.prog, wo.name, progExtras(wo.prog, wo.name).filter(x => x.ex !== it.ex || n++));
+    woMutate(w => { w.items[i].extra = true; }); renderWorkoutKeepScroll(); return; }
   const kd = e.target.closest('[data-kgd]');
   if (kd) { const w = kd.closest('.kgbig'), i = +w.dataset.i, j = +w.dataset.j, cur = store.get('wo').items[i].sets[j].kg || 0; setKg(i, j, Math.max(0, Math.round((cur + +kd.dataset.kgd) * 100) / 100)); return; }
   const now = e.target.closest('[data-now]'), mini = e.target.closest('.exmini');
@@ -649,6 +657,8 @@ function finishWorkout() {
   const rec = { ts: Date.now(), start: wo.start, d: isoDay(), prog: wo.prog, progName: wo.progName, disc: wo.disc, name: wo.name, dur, restMs: tm.rest, activeMs: tm.active, sets, nSets: sets.length, vol: Math.round(vol), tech, ...(wo.type === 'amrap' ? { amrap: amrapScore(wo) } : {}) };
   const all = workouts(); all.push(rec); store.set('workouts', all.slice(-300));
   const act = store.get('active', null); if (act && act.id === wo.prog) { act.done++; store.set('active', act); }
+  pendExtras = wo.prog ? { pid: wo.prog, sname: wo.name, items: wo.items.filter(x => x.extra === true).map(extraDef) } : null;
+  if (pendExtras && !pendExtras.items.length) pendExtras = null;
   store.del('wo'); if (prs.length) store.set('prCount', store.get('prCount', 0) + prs.length);
   const days = activeDays(), fresh = checkAchievements(), ml = muscleLoad(sets, 8), kcal = kcalOf(dur / 60000, !!rec.amrap); if (kcal != null) { rec.kcal = kcal; store.set('workouts', all.slice(-300)); }
   $('finWrap').innerHTML = `<span class="eyebrow">Entreno completado</span><h1>${esc(wo.name)}</h1><p class="note">${esc(wo.progName || '')}</p>
@@ -657,11 +667,17 @@ function finishWorkout() {
     <div><small>Volumen</small><span class="num">${kgf(vol)}</span><span class="u">kg</span></div>${kcal != null ? `<div><small>Calorías</small><span class="num" style="color:var(--amb)">≈${kcal}</span><span class="u">kcal</span></div>` : ''}<div><small>Técnica</small><span class="num" style="color:${tech != null ? scoreCol(tech) : 'var(--dim)'}">${tech ?? '–'}</span><span class="u">${tech != null ? scored.length + ' series grabadas' : 'graba series para medirla'}</span></div></div>
     ${prs.length ? `<h3 style="margin-bottom:6px;color:var(--amb)">${prs.length === 1 ? 'Nuevo récord' : prs.length + ' récords nuevos'}</h3><ul class="prs">${prs.map(p => `<li><span>${esc(EX(p.ex).name)} · ${kgf(p.kg)} kg × ${p.reps}</span><span class="num">+${kgf(Math.round(p.d * 10) / 10)} kg</span></li>`).join('')}</ul>` : ''}
     <h3 style="margin:6px 0 8px">Músculos trabajados hoy</h3><div class="finbody">${bodyOf(ml.rel)}</div><div class="chips" style="justify-content:center;margin-top:8px">${musclesList(ml.raw)}</div>
+    ${pendExtras ? `<div class="xsave" id="xsave"><b>Has añadido ${pendExtras.items.length === 1 ? '1 ejercicio' : pendExtras.items.length + ' ejercicios'} a «${esc(wo.name)}»</b><span>${pendExtras.items.map(x => esc(EX(x.ex).name)).join(' · ')}</span><button class="btn pri" id="xsaveBtn" type="button">Guardar en el programa</button><small>Saldrán siempre en esta sesión. Puedes quitarlos desde el entreno con «Quitar del programa».</small></div>` : ''}
     ${achStrip(fresh)}
     <p style="color:var(--mute)">Racha: <b style="color:var(--amb)">${streakWeeks(days)} ${streakWeeks(days) === 1 ? 'semana' : 'semanas'}</b>. ${act && act.id === wo.prog ? `Llevas ${act.done} entrenos de ${esc(wo.progName)}.` : ''}</p>`;
   lastRec = { rec, prs, ml }; $('finish').showModal();
 }
-let lastRec = null;
+let lastRec = null, pendExtras = null;
+$('finWrap').addEventListener('click', e => {
+  if (!e.target.closest('#xsaveBtn') || !pendExtras) return;
+  const { pid, sname, items } = pendExtras; setProgExtras(pid, sname, [...progExtras(pid, sname), ...items]); pendExtras = null;
+  $('xsave').innerHTML = `<b>${ICON.check} Guardado en el programa</b><span>La próxima vez que toque «${esc(sname)}» aparecerán al final.</span>`;
+});
 $('finPdf').onclick = () => { if (lastRec) printReport(lastRec); };
 $('finOk').onclick = () => { $('finish').close(); go('home'); };
 
@@ -691,7 +707,7 @@ $('pkClose').onclick = () => $('picker').close();
 const defaultItem = id => { const e = EX(id); return { ex: id, sets: 3, reps: e.mode === 'hold' ? e.target + 's' : e.loaded ? '8-12' : '6-12', rest: e.mode === 'hold' ? 60 : e.loaded ? 90 : 90, note: '' }; };
 $('pkAdd').onclick = () => {
   const ids = [...pickSel]; $('picker').close(); if (!ids.length) return;
-  if (pickMode === 'wo') { const wo = woMutate(w => { ids.forEach(id => w.items.push(buildItem(defaultItem(id)))); }); renderWorkout(); }
+  if (pickMode === 'wo') { const wo = woMutate(w => { ids.forEach(id => w.items.push(buildItem({ ...defaultItem(id), extra: true }))); }); renderWorkout(); }
   else { draft.items.push(...ids.map(id => { const d = defaultItem(id); if (draft.type === 'amrap' && !/s$/.test(d.reps)) d.reps = EX(id).loaded ? '10' : '8'; return d; })); renderBuilder(); }
 };
 
