@@ -1749,7 +1749,7 @@ const MANI_KEYS = {
     KS([64, 27], [58, 33], [52, 46], [46, 58], [38, 53], [48, 70], [48, 90]), KS([57, 16], [54, 25], [58, 37], [63, 47], [46, 51], [50, 70], [50, 90]), SW_TOP] },
   snatch: { ph: [0, 0, 1, 1, 1, 2, 2, 3], keys: [...PULL1, KS([43, 19], [41, 28], [35, 19], [49, 24], [40, 58], [54, 72], [48, 90]), KS([45, 27], [43, 36], [39, 26], [47, 15], [38, 64], [57, 72], [48, 90]),
     KS([50, 36], [48, 44], [44, 32], [42, 20], [34, 66], [58, 66], [48, 90]), KS([48, 14], [48, 24], [46, 12], [44, 1], [47, 52], [50, 71], [48, 90])] },
-  clean: { ph: [0, 0, 1, 1, 1, 2, 3], keys: [...PULL1, KS([45, 18], [43, 27], [36, 22], [49, 29], [42, 57], [53, 72], [48, 90]),
+  clean: { ph: [0, 0, 1, 1, 1, 2, 3], keys: [...PULL1, KS([46, 20], [44, 29], [44, 27], [50, 34], [41, 58], [54, 72], [48, 90]),
     KS([51, 33], [48, 42], [60, 44], [53, 39], [34, 66], [58, 66], [48, 90]), KS([49, 13], [48, 22], [58, 25], [53, 19], [46, 52], [50, 71], [48, 90])] },
   jerk: { ph: [0, 1, 1, 2, 3], keys: [KS([50, 12], [50, 22], [58, 26], [54, 18], [50, 50], [52, 70], [50, 90], [48, 70], [48, 90]), KS([50, 18], [50, 28], [58, 32], [54, 24], [50, 56], [58, 72], [50, 90], [56, 72], [48, 90]),
     KS([47, 11], [50, 21], [56, 18], [56, 9], [50, 49], [51, 69], [51, 88], [49, 69], [49, 88]), KS([50, 22], [50, 32], [48, 18], [46, 6], [50, 58], [62, 72], [68, 90], [40, 76], [28, 90]),
@@ -1858,10 +1858,19 @@ const MANI_ERR = {
   clean: { t: 'Barra lejos del cuerpo', j: ['wL', 'wR', 'eL', 'eR'], at: 'w', c: 1, mod: allJ(mvJ(/^w[LR]$/, 0, 0, 5, false), mvJ(/^e[LR]$/, 0, 0, 2.5, false)) },
   jerk: { t: 'Codos bajos en el rack', j: ['eL', 'eR'], at: 'e', c: 1, mod: mvJ(/^e[LR]$/, 0, 3, -2.5, false) },
 };
+// codos del modelo 3D en la cargada: [delante, arriba, fuera] respecto al hombro, por tramo de la animación.
+// En el giro bajo la barra los codos pasan por fuera (no por dentro ni por detrás) y acaban altos y delante en el rack.
+const POLE_PLAN = { clean: [[-.4, -.5, .5], [-.4, -.5, .5], [-.3, -.4, .6], [-.2, 0, .7], [0, .5, .8], [.5, -.2, .5], [.6, -.3, .4], [.6, -.3, .4]] };
+function polePlan(fig, seg, u) {
+  const P = POLE_PLAN[fig]; if (!P || seg < 0) return null;
+  const a = P[Math.min(seg, P.length - 1)], b = P[Math.min(seg + 1, P.length - 1)];
+  return a.map((v, i) => v + (b[i] - v) * u);
+}
 function maniInner(ex, k, opt = {}) {
   const fig = ex.fig, eq = ex.equip, KF = MANI_KEYS[fig];
   let pa, pb, kk = k;
-  if (KF) { const n = KF.keys.length - 1, x = Math.min(k, .9999) * n, i = Math.floor(x), u = x - i; pa = KF.keys[i]; pb = KF.keys[i + 1]; kk = u * u * (3 - 2 * u); }
+  let seg = -1, segU = 0;
+  if (KF) { const n = KF.keys.length - 1, x = Math.min(k, .9999) * n, i = Math.floor(x), u = x - i; pa = KF.keys[i]; pb = KF.keys[i + 1]; kk = u * u * (3 - 2 * u); seg = i; segU = kk; }
   else [pa, pb] = MANI_3D[fig] || figPoses(fig).poses;
   const front = !pa.s, grip = fig === 'squat' ? (eq === 'barra' ? (/frontal|zercher/.test(ex.id) ? 'rack' : 'back') : (eq === 'kettlebell' || /goblet|plie|copa/.test(ex.id) ? 'goblet' : null)) : null;
   const th = (ex.ang ?? MANI_ANG[fig] ?? 40) * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), f1 = v => Math.round(v * 10) / 10;
@@ -2013,7 +2022,7 @@ function maniInner(ex, k, opt = {}) {
   if (opt.out) {
     const c = ER ? [ER.at, '✕ ' + ER.t, '#ff2d55', ER.c || bf > .25] : CU?.[opt.ph] ? [CU[opt.ph][0], CU[opt.ph][1], '#c6ff3d', true] : null;
     const jn = c && (c[0] === 'hip' ? 'h' + nearS : c[0] === 'h' ? 'h' : c[0] + nearS);
-    Object.assign(opt.out, { id: ex.id, fig, eq, grip, low: fit.low, ang: ex.ang ?? MANI_ANG[fig] ?? 40, J: Object.fromEntries(Object.keys(A).map(n => [n, P3(n)])), bad: ER ? ER.j : [], cue: c && c[3] ? { j: jn, t: c[1], col: c[2] } : null });
+    Object.assign(opt.out, { id: ex.id, fig, eq, grip, pole: polePlan(fig, seg, segU), rackW: fig === 'clean' ? (seg >= 5 ? 1 : seg === 4 ? segU : 0) : 0, low: fit.low, ang: ex.ang ?? MANI_ANG[fig] ?? 40, J: Object.fromEntries(Object.keys(A).map(n => [n, P3(n)])), bad: ER ? ER.j : [], cue: c && c[3] ? { j: jn, t: c[1], col: c[2] } : null });
   }
   return (fig === 'muscleup' ? '' : floor) + `<g fill="none" stroke="${ER ? '#ff6d85' : '#7fe8ff'}" stroke-width="1.8" stroke-opacity=".75" stroke-linejoin="round" filter="url(#mgG)">${sil.map(d => `<path d="${d.replace('|', ' ')}"/>`).join('')}</g>`
     + items.map(x => x[1]).join('') + dots + arrow + cue;

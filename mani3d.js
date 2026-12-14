@@ -142,7 +142,10 @@ export class Demo3D {
     if (this.bar) {
       const up = nek.clone().sub(pel).normalize(), lat = T.hR.clone().sub(T.hL).normalize(), fwd = new THREE.Vector3().crossVectors(lat, up).normalize();
       let c = hands[0].clone().add(hands[1]).multiplyScalar(.5);
-      if (this.grip === 'back') c = B.Neck.getWorldPosition(new THREE.Vector3()).add(fwd.clone().multiplyScalar(-.07)).add(up.clone().multiplyScalar(-.05));
+      // cargada: la barra sigue las muñecas del maniquí (posiciones), no la mano del modelo, que se descontrola cuando el codo va de lado
+      if (this.poleP) c = T.wL.clone().add(T.wR).multiplyScalar(.5);
+      if (this.rackW) c.lerp(B.Neck.getWorldPosition(new THREE.Vector3()).add(fwd.clone().multiplyScalar(.09)).add(up.clone().multiplyScalar(-.06)), this.rackW);
+      if (this.grip === 'back') c = B.Neck.getWorldPosition(new THREE.Vector3()).add(fwd.clone().multiplyScalar(-.13)).add(up.clone().multiplyScalar(-.03));
       if (this.grip === 'rack') c = B.Neck.getWorldPosition(new THREE.Vector3()).add(fwd.clone().multiplyScalar(.09)).add(up.clone().multiplyScalar(-.06));
       const gw = this.grip === 'rack' ? .23 : this.grip ? .4 : ({ bench: .38, snatch: .42, ohs: .42, press: .26, curl: .2, frenchpress: .12, row: .26, raise: .2, calf: .3, lunge: .4 })[this.fig] ?? .24;
       this.barC = c; this.barLat = lat;
@@ -150,13 +153,25 @@ export class Demo3D {
         const g = c.clone().add(lat.clone().multiplyScalar(sg * gw));
         const sh = B[m + 'Arm'].getWorldPosition(new THREE.Vector3());
         // rack: codos altos y hacia delante; trasera: codos abajo y atrás; si no, el codo del maniquí
-        const pole = this.grip === 'rack' ? sh.clone().add(fwd.clone().multiplyScalar(.3)).add(up.clone().multiplyScalar(-.6)) : this.grip === 'back' ? sh.clone().add(up.clone().multiplyScalar(-.5)).add(fwd.clone().multiplyScalar(-.15)) : T['e' + (m === 'Left' ? 'R' : 'L')];
+        const pole = this.poleP ? sh.clone().add(fwd.clone().multiplyScalar(this.poleP[0])).add(up.clone().multiplyScalar(this.poleP[1])).add(lat.clone().multiplyScalar(sg * this.poleP[2])) : this.grip === 'rack' ? sh.clone().add(fwd.clone().multiplyScalar(.3)).add(up.clone().multiplyScalar(-.6)) : this.grip === 'back' ? sh.clone().add(up.clone().multiplyScalar(-.5)).add(fwd.clone().multiplyScalar(-.15)) : T['e' + (m === 'Left' ? 'R' : 'L')];
         const fb = fwd.clone().multiplyScalar(-.7).add(lat.clone().multiplyScalar(sg * .5)).add(up.clone().multiplyScalar(-.5));
-        this.ik(B[m + 'Arm'], B[m + 'ForeArm'], B[m + 'Hand'], g, pole, fb);
+        this.ik(B[m + 'Arm'], B[m + 'ForeArm'], B[m + 'Hand'], g, pole, this.poleP ? null : fb);
         // segunda pasada: que la palma (no la muñeca) quede sobre la barra
         this.root.updateMatrixWorld(true);
         const pv = B[m + 'HandMiddle1'].getWorldPosition(new THREE.Vector3()).sub(B[m + 'Hand'].getWorldPosition(new THREE.Vector3())).multiplyScalar(.8);
-        this.ik(B[m + 'Arm'], B[m + 'ForeArm'], B[m + 'Hand'], g.clone().sub(pv), pole, fb);
+        this.ik(B[m + 'Arm'], B[m + 'ForeArm'], B[m + 'Hand'], g.clone().sub(pv), pole, this.poleP ? null : fb);
+      }
+      this.root.updateMatrixWorld(true);
+    } else if (this.poleP) {
+      // cargada con kettlebell o mancuernas: cada mano va a la muñeca del maniquí, con los codos por fuera en el giro y delante en el rack
+      const up = nek.clone().sub(pel).normalize(), lat = T.hR.clone().sub(T.hL).normalize(), fwd = new THREE.Vector3().crossVectors(lat, up).normalize();
+      const rk = B.Neck.getWorldPosition(new THREE.Vector3()).add(fwd.clone().multiplyScalar(.12)).add(up.clone().multiplyScalar(-.1));
+      for (const [m, sg, s] of [['Left', 1, 'R'], ['Right', -1, 'L']]) {
+        const g = T['w' + s].clone();
+        if (this.rackW) g.lerp(rk.clone().add(lat.clone().multiplyScalar(sg * .17)), this.rackW);
+        const sh = B[m + 'Arm'].getWorldPosition(new THREE.Vector3());
+        const pole = sh.clone().add(fwd.clone().multiplyScalar(this.poleP[0])).add(up.clone().multiplyScalar(this.poleP[1])).add(lat.clone().multiplyScalar(sg * this.poleP[2]));
+        this.ik(B[m + 'Arm'], B[m + 'ForeArm'], B[m + 'Hand'], g, pole);
       }
       this.root.updateMatrixWorld(true);
     }
@@ -312,7 +327,7 @@ export class Demo3D {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (w && (w !== this.w || h !== this.h)) { this.w = w; this.h = h; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
     if (out.id !== this.exId) { this.exId = out.id; this.camFit = null; }
-    this.grip = out.grip; this.fig = out.fig;
+    this.grip = out.grip; this.fig = out.fig; this.poleP = out.pole; this.rackW = out.rackW || 0;
     const hb = out.eq === 'barra de dominadas' || (['pullup', 'muscleup', 'frontlever'].includes(out.fig) && out.eq !== 'máquina') || (out.fig === 'legraise' && out.eq === 'barra');
     const pb = out.eq === 'paralelas' || (['dip', 'lsit'].includes(out.fig) && !['máquina', 'anillas'].includes(out.eq));
     this.hang = hb ? 2.25 : pb ? 1.15 : 0;
