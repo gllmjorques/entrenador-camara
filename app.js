@@ -399,6 +399,49 @@ function renderKgEvo(wos, hist) {
 document.addEventListener('change', e => { if (e.target.id === 'kgSelIn') { kgSel = e.target.value; store.set('kgSel', kgSel); renderKgEvo(workouts(), store.get('hist', [])); } });
 document.addEventListener('click', e => { const tr = e.target.closest('#records tr[data-kgex]'); if (!tr) return; kgSel = tr.dataset.kgex; store.set('kgSel', kgSel); renderKgEvo(workouts(), store.get('hist', [])); $('kgPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 
+// Comparativa del periodo con el anterior: radar de 6 ejes (cada eje escalado al mayor de los dos periodos) y cifras con su cambio
+let cmpMode = 'm', cmpOff = 0;
+function periodOf(mode, off) {
+  const n = new Date();
+  if (mode === 'm') { const a = new Date(n.getFullYear(), n.getMonth() - off, 1), b = new Date(a.getFullYear(), a.getMonth() + 1, 1), pa = new Date(a.getFullYear(), a.getMonth() - 1, 1); return { a, b, pa, pb: a, title: a.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }), prevName: pa.toLocaleDateString('es-ES', { month: 'long' }) }; }
+  const y = n.getFullYear() - off; return { a: new Date(y, 0, 1), b: new Date(y + 1, 0, 1), pa: new Date(y - 1, 0, 1), pb: new Date(y, 0, 1), title: String(y), prevName: String(y - 1) };
+}
+function periodStats(wos, a, b) {
+  const ws = wos.filter(w => { const t = new Date(w.d + 'T12:00'); return t >= a && t < b; });
+  const sets = ws.flatMap(w => w.sets), best = {};
+  sets.forEach(s => { if (s.kg && s.reps) best[s.ex] = Math.max(best[s.ex] || 0, e1rm(s.kg, s.reps)); });
+  const tech = ws.filter(w => w.tech != null).map(w => w.tech);
+  return { n: ws.length, days: new Set(ws.map(w => w.d)).size, vol: ws.reduce((x, w) => x + (w.vol || 0), 0), sets: sets.length, min: Math.round(ws.reduce((x, w) => x + (w.dur || 0), 0) / 60000), tech: tech.length ? tech.reduce((x, y) => x + y, 0) / tech.length : null, best, ws };
+}
+function renderCompare(wos) {
+  const P = periodOf(cmpMode, cmpOff), C = periodStats(wos, P.a, P.b), Q = periodStats(wos, P.pa, P.pb);
+  // fuerza: media del 1RM estimado en los ejercicios hechos en los dos periodos (si no hay comunes, todos)
+  const common = Object.keys(C.best).filter(k => Q.best[k]), fz = (S, ks) => ks.length ? ks.reduce((x, k) => x + (S.best[k] || 0), 0) / ks.length : 0;
+  const fC = fz(C, common.length ? common : Object.keys(C.best)), fQ = fz(Q, common.length ? common : Object.keys(Q.best));
+  const AX = [['Fuerza', fC, fQ, v => kgf(Math.round(v)) + ' kg', 'media 1RM est.'], ['Volumen', C.vol, Q.vol, v => v >= 10000 ? kgf(Math.round(v / 100) / 10) + ' t' : kgf(Math.round(v)) + ' kg', 'kg levantados'], ['Técnica', C.tech ?? 0, Q.tech ?? 0, v => v ? Math.round(v) + '' : '–', 'nota media'],
+    ['Constancia', C.days, Q.days, v => v + ' días', 'días entrenados'], ['Resistencia', C.min, Q.min, v => v + ' min', 'tiempo entrenando'], ['Series', C.sets, Q.sets, v => v + '', 'series hechas']];
+  $('cmpTitle').textContent = P.title.replace(/^./, c => c.toUpperCase()); $('cmpSub').textContent = cmpMode === 'm' ? 'mes a mes' : 'año a año'; $('cmpNext').disabled = cmpOff === 0;
+  const R = 100, cx = 150, cy = 130, pt = (i, f) => { const a = -Math.PI / 2 + i * Math.PI / 3; return [cx + Math.cos(a) * R * f, cy + Math.sin(a) * R * f]; };
+  const fr = AX.map(([, c, q]) => { const m = Math.max(c, q) * 1.12 || 1; return [Math.max(.04, c / m), Math.max(.04, q / m)]; });
+  const poly = j => fr.map((f, i) => pt(i, f[j]).map(v => v.toFixed(1)).join(',')).join(' ');
+  $('cmpRadar').innerHTML = `<svg viewBox="-46 0 392 268" role="img" aria-label="Radar: ${esc(P.title)} frente a ${esc(P.prevName)}">
+    ${[.25, .5, .75, 1].map(f => `<polygon points="${AX.map((_, i) => pt(i, f).join(',')).join(' ')}" fill="none" stroke="rgba(255,255,255,${f === 1 ? .22 : .08})"/>`).join('')}
+    ${AX.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, 1)[0]}" y2="${pt(i, 1)[1]}" stroke="rgba(255,255,255,.08)"/>`).join('')}
+    <polygon points="${poly(1)}" fill="rgba(255,255,255,.06)" stroke="#9aa6c0" stroke-width="1.6" stroke-dasharray="4 3"/>
+    <polygon points="${poly(0)}" fill="rgba(198,255,61,.16)" stroke="var(--cy)" stroke-width="2.2" style="filter:drop-shadow(0 0 6px rgba(198,255,61,.6))"/>
+    ${AX.map(([l], i) => { const [x, y] = pt(i, 1.2); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="${Math.abs(x - cx) < 5 ? 'middle' : x > cx ? 'start' : 'end'}" fill="#9fb0c8" font-size="11" font-weight="700" letter-spacing=".08em">${l.toUpperCase()}</text>`; }).join('')}
+  </svg><div class="cmpleg"><span><i style="background:var(--cy)"></i>${esc(P.title)}</span><span><i style="background:#9aa6c0"></i>${esc(P.prevName)}</span></div>`;
+  const delta = (c, q) => { if (!q && !c) return '<em class="eq">=</em>'; if (!q) return '<em class="up">nuevo</em>'; const d = Math.round((c - q) / q * 100); return `<em class="${d > 0 ? 'up' : d < 0 ? 'dn' : 'eq'}">${d > 0 ? '▲ +' : d < 0 ? '▼ ' : ''}${d}%</em>`; };
+  $('cmpStats').innerHTML = (C.n || Q.n) ? `<div class="cst">${AX.map(([l, c, q, f, sub]) => `<div><small title="${esc(sub)}">${l}</small><span class="num">${f(c)}</span>${delta(c, q)}</div>`).join('')}</div><p class="note" style="margin-top:8px">Cambio frente a ${esc(P.prevName)}. La fuerza compara el 1RM estimado de los ejercicios que hiciste en los dos periodos.</p>`
+    : `<p class="note">No hay entrenos en ${esc(P.title)} ni en ${esc(P.prevName)}. Cuando entrenes, aquí verás cuánto mejoras.</p>`;
+  // en el año, días entrenados por mes
+  if (cmpMode === 'y') { const y = P.a.getFullYear(), per = Array.from({ length: 12 }, (_, i) => new Set(C.ws.filter(w => new Date(w.d + 'T12:00').getMonth() === i).map(w => w.d)).size), mx = Math.max(1, ...per), nm = new Date();
+    $('cmpBars').innerHTML = `<h3 style="margin:16px 0 0;font-size:16px">Días entrenados por mes</h3><div class="cbars">${per.map((v, i) => `<div class="${y === nm.getFullYear() && i === nm.getMonth() ? 'cur' : ''}" title="${v} días"><i style="height:${Math.round(v / mx * 100)}%"></i><span>${'EFMAMJJASOND'[i]}</span></div>`).join('')}</div>`; }
+  else $('cmpBars').innerHTML = '';
+}
+$('cmpMode').addEventListener('click', e => { const b = e.target.closest('[data-cm]'); if (!b) return; cmpMode = b.dataset.cm; cmpOff = 0; $('cmpMode').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderCompare(workouts()); });
+$('cmpPrev').onclick = () => { cmpOff++; renderCompare(workouts()); };
+$('cmpNext').onclick = () => { cmpOff = Math.max(0, cmpOff - 1); renderCompare(workouts()); };
 function renderProgress() {
   const wos = workouts(), hist = store.get('hist', []), days = activeDays();
   const m0 = monday(), wkKey = d => isoDay(monday(new Date(d + 'T12:00')));
@@ -412,6 +455,7 @@ function renderProgress() {
     <div><small>Racha</small><span class="num" style="color:var(--amb)">${streakWeeks(days)}</span><span class="u">semanas seguidas</span></div>
     <div><small>Volumen esta semana</small><span class="num">${thisVol >= 10000 ? kgf(thisVol / 1000) + 't' : kgf(thisVol)}</span><span class="u">${thisVol >= 10000 ? 'toneladas' : 'kg'}</span></div>
     <div><small>Técnica media</small><span class="num" style="color:${techAvg != null ? scoreCol(techAvg) : 'var(--ink)'}">${techAvg ?? '–'}</span><span class="u">sobre 100</span></div>`;
+  renderCompare(wos);
   $('vchart').innerHTML = weeks.map((w, i) => `<div class="${i === 11 ? 'cur' : ''}" title="${kgf(volBy[w.k] || 0)} kg"><i style="height:${Math.round((volBy[w.k] || 0) / vmax * 100)}%"></i><span>${w.d.getDate()}/${w.d.getMonth() + 1}</span></div>`).join('');
   const now = new Date(), first = new Date(now.getFullYear(), now.getMonth(), 1), nDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), off = (first.getDay() + 6) % 7;
   const woDays = new Set(wos.map(w => w.d));
