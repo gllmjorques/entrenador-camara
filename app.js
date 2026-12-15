@@ -779,15 +779,27 @@ $('woList').addEventListener('click', e => {
 function renderWorkoutKeepScroll() { const y = scrollY; renderWorkout(); scrollTo(0, y); }
 // temporizador de descanso
 let rest = null;
-function startRest(wo, i, j) {
-  const it = wo.items[i]; let next; $('restLbl').textContent = 'Descanso · siguiente';
+function startRest(wo, i, j, reps = null) {
+  const it = wo.items[i]; let next, kind = 'set', total = it.rest;
   const nj = it.sets.findIndex(s => !s.done);
   if (nj >= 0) next = `${EX(it.ex).name} · serie ${nj + 1}`;
-  else { const n = nextPending(wo, i); if (n >= 0) { woMutate(w => { w.cur = n; }); wo.cur = n; } next = n >= 0 ? EX(wo.items[n].ex).name : 'Terminar entreno'; }
+  else { const n = nextPending(wo, i); if (n >= 0) { woMutate(w => { w.cur = n; }); wo.cur = n; kind = 'ex'; total = store.get('restEx', 120); } next = n >= 0 ? EX(wo.items[n].ex).name : 'Terminar entreno'; }
   closeRest(); woMutate(w => { w.restFrom = Date.now(); });
-  rest = { end: Date.now() + it.rest * 1000, total: it.rest, next };
+  runRest(total, next, kind, null, reps, i);
+}
+// Descanso grande (se lee a 3 m): entre series usa el descanso del ejercicio; entre ejercicios, el suyo propio (2 min por defecto).
+// Los ±15 s se recuerdan para la próxima vez. Pitidos en 3-2-1 y al terminar, y voz a los 10 s y al acabar.
+let audioCtx = null;
+function beep(f = 880, ms = 140, vol = .25) { try { audioCtx ??= new (window.AudioContext || window.webkitAudioContext)(); const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = f; g.gain.value = vol; o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + ms / 1000); } catch { } }
+function runRest(total, next, kind, onGo = null, reps = null, item = null) {
+  rest = { end: Date.now() + total * 1000, total, next, kind, onGo, item, said: {} };
+  $('restLbl').textContent = kind === 'ex' ? 'Descanso entre ejercicios · siguiente' : 'Descanso entre series · siguiente';
   $('restBar').classList.remove('over'); $('restSkip').textContent = 'Saltar';
-  $('restNext').textContent = next; $('restBar').hidden = false; tickRest();
+  $('restNext').textContent = next; $('restBar').hidden = false; $('restBar').classList.toggle('big', store.get('restBig', true));
+  const R = reps?.filter(r => r.vpk != null) || [];
+  $('restSum').innerHTML = R.length ? `<div class="rsh"><span><b class="num">${R.length}</b> reps</span><span><b class="num" style="color:${scoreCol(Math.round(R.reduce((a, r) => a + r.score, 0) / R.length))}">${Math.round(R.reduce((a, r) => a + r.score, 0) / R.length)}</b> nota</span><span><b class="num">${R[0].vpk.toFixed(2).replace('.', ',')}</b> → <b class="num">${R.at(-1).vpk.toFixed(2).replace('.', ',')}</b> m/s</span></div>
+    <div class="rsb">${R.map((r, k) => { const mx = Math.max(...R.map(x => x.vpk)) || 1; return `<i style="height:${Math.max(8, r.vpk / mx * 100).toFixed(0)}%;background:${scoreCol(r.score)}"><em>${k + 1}</em></i>`; }).join('')}</div><small>Velocidad de cada rep (color = nota)</small>` : '';
+  tickRest();
 }
 // Suma al descanso acumulado el tramo abierto (desde que acabó la última serie)
 function closeRest() { const w = store.get('wo', null); if (!w?.restFrom) return; woMutate(x => { x.restMs = (x.restMs || 0) + (Date.now() - x.restFrom); x.restFrom = null; }); }
@@ -796,15 +808,18 @@ function tickRest() {
   if (!rest) return;
   const left = (rest.end - Date.now()) / 1000;
   if (left <= 0) {
-    if (!rest.over) { rest.over = true; try { navigator.vibrate?.([200, 100, 200]); } catch { } if (S.voice) speak('Descanso terminado'); $('restBar').classList.add('over'); $('restSkip').textContent = 'Empezar serie'; $('restNext').textContent = 'Tiempo extra · ' + rest.next; }
+    if (!rest.over) { rest.over = true; try { navigator.vibrate?.([200, 100, 200]); } catch { } beep(1320, 420, .35); speakWo('Descanso terminado. Siguiente: ' + rest.next); $('restBar').classList.add('over'); $('restSkip').textContent = 'Empezar serie'; $('restNext').textContent = 'Tiempo extra · ' + rest.next; }
     $('restT').textContent = '+' + mmss(-left); $('restTr').style.width = '100%';
-  } else { $('restT').textContent = mmss(left); $('restTr').style.width = (left / rest.total * 100) + '%'; }
+  } else { $('restT').textContent = mmss(left); $('restTr').style.width = (left / rest.total * 100) + '%'; const s = Math.ceil(left);
+    if (s <= 3 && !rest.said[s]) { rest.said[s] = 1; beep(880, 120); } if (s === 10 && !rest.said[10] && rest.total > 15) { rest.said[10] = 1; speakWo('10 segundos'); } }
   rest.t = setTimeout(tickRest, 250);
 }
 function stopRest() { if (guide) { clearTimeout(guide.t); guide = null; $('restBar').classList.remove('guide'); } if (rest) clearTimeout(rest.t); rest = null; $('restBar').hidden = true; $('restBar').classList.remove('over'); closeRest(); }
-$('restSkip').onclick = () => { if (guide) return guideNext(); stopRest(); };
-$('restPlus').onclick = () => { if (rest) { rest.end += 15000; rest.total += 15; } };
-$('restMinus').onclick = () => { if (rest) rest.end -= 15000; };
+$('restSkip').onclick = () => { if (guide) return guideNext(); const go = rest?.onGo; stopRest(); go?.(); };
+const restSave = () => { if (!rest) return; const t = Math.max(15, Math.round(rest.total)); if (rest.kind === 'ex') store.set('restEx', t); else if (rest.kind === 'free') store.set('restFree', t); else if (rest.item != null && store.get('wo', null)) woMutate(w => { if (w.items[rest.item]) w.items[rest.item].rest = t; }); };
+$('restSize').onclick = () => { const b = !$('restBar').classList.contains('big'); $('restBar').classList.toggle('big', b); store.set('restBig', b); };
+$('restPlus').onclick = () => { if (rest) { rest.end += 15000; rest.total += 15; restSave(); } };
+$('restMinus').onclick = () => { if (rest) { rest.end -= 15000; rest.total = Math.max(15, rest.total - 15); restSave(); } };
 $('woBack').onclick = () => { stopRest(); clearInterval(clockT); go('home'); };
 $('woDiscard').onclick = () => { if ($('woDiscard').dataset.sure) { store.del('wo'); stopRest(); clearInterval(clockT); go('home'); } else { $('woDiscard').dataset.sure = 1; $('woDiscard').textContent = 'Pulsa otra vez para descartar'; setTimeout(() => { delete $('woDiscard').dataset.sure; $('woDiscard').textContent = 'Descartar'; }, 3000); } };
 $('woFinish').onclick = () => reviewKg();
@@ -1198,7 +1213,7 @@ function renderNums(r) {
 }
 function setPhase(i) { [...$('tabs').children].forEach((t, j) => t.classList.toggle('on', j === i)); if (S.ready !== false) { $('hudPhase').textContent = S.ex.phases[i] || ''; $('farPh').textContent = S.ex.phases[i] || ''; } }
 function liveUI(on) {
-  document.body.classList.toggle('live', on); document.body.classList.toggle('far', on && S.far !== false); $('hudFar').setAttribute('aria-pressed', S.far !== false); if (on) { $('farReps').textContent = '0'; $('farScore').textContent = ''; $('farRing').style.borderColor = 'transparent'; $('farRomF').style.height = '0'; } document.body.classList.toggle('setting', on && !S.ready); if (!on) { document.body.classList.remove('info'); $('hudInfo').setAttribute('aria-pressed', 'false'); }
+  document.body.classList.toggle('live', on); document.body.classList.toggle('far', on && S.far !== false); $('hudFar').setAttribute('aria-pressed', S.far !== false); if (on) { $('farReps').textContent = '0'; $('farScore').textContent = ''; $('farRing').style.borderColor = 'transparent'; $('farRomF').style.height = '0'; $('farSpdF').style.height = '0'; $('farSpdF').style.background = ''; $('farVn').textContent = ''; $('farVd').textContent = ''; for (const k of ['farRomP', 'farSpdP']) $(k).style.display = 'none'; S.romPk = 0; S.spdPk = 0; } document.body.classList.toggle('setting', on && !S.ready); if (!on) { document.body.classList.remove('info'); $('hudInfo').setAttribute('aria-pressed', 'false'); }
   if (on) { $('hudName').textContent = S.ex.name; $('hudReps').textContent = '0'; $('hudScore').textContent = '–'; $('hudScore').style.color = ''; $('hudRepsL').textContent = S.ex.mode === 'hold' ? 'intentos' : 'reps'; $('hudPhase').textContent = S.mode === 'live' ? 'Colocación' : 'Analizando'; $('hudFlip').hidden = S.mode !== 'live'; }
 }
 $('hudExit').onclick = () => { stopMedia(); liveUI(false); $('emptyStage').hidden = false; out.style.display = 'none'; };
@@ -1501,9 +1516,23 @@ function farRep(n, score, worst) {
   const r = $('farRing'); r.style.borderColor = c; r.style.color = c; r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop');
   farMsg(worst ? SHORT(worst.label) : '¡Muy bien!', worst ? (score >= 60 ? 'mid' : 'bad') : 'good', worst ? 2600 : 1400, true);
 }
+// barras de lejos: rango (derecha) y velocidad (izquierda). La raya blanca marca el pico de la rep anterior.
+function farSpeed() {
+  if (!S.ex || S.ex.mode === 'hold') return; const ref = Math.max(.5, (S.reps[0]?.vpk || 0) * 1.25), v = Math.max(0, Math.abs(S.v || 0));
+  S.spdPk = Math.max(S.spdPk || 0, v); $('farSpdF').style.height = Math.min(100, v / ref * 100).toFixed(1) + '%';
+}
+function farRepBars(rep) {
+  const mark = (id, f) => { const el = $(id); el.style.display = 'block'; el.style.bottom = `calc(${(Math.min(1, f) * 100).toFixed(1)}% - 2px)`; };
+  mark('farRomP', S.romPk || 0); S.romPk = 0;
+  const ref = Math.max(.5, (S.reps[0]?.vpk || rep.vpk || 0) * 1.25); mark('farSpdP', (rep.vpk || 0) / ref); S.spdPk = 0;
+  const v0 = S.reps[0]?.vpk, drop = v0 > .05 ? (v0 - rep.vpk) / v0 : 0, c = drop > .2 ? COL.bad : drop > .1 ? COL.mid : COL.ok;
+  $('farVn').textContent = (rep.vpk || 0).toFixed(2).replace('.', ','); $('farVn').style.color = c;
+  $('farVd').textContent = S.reps.length > 1 ? (drop > .02 ? `▼ ${Math.round(drop * 100)} %` : '▲ =') : ''; $('farVd').style.color = c;
+  $('farSpdF').style.background = c;
+}
 function farRom(sig) {
   const ex = S.ex; if (!ex || ex.mode === 'hold' || ex.start == null || ex.end == null || !isFinite(sig)) return;
-  const f = Math.max(0, Math.min(1, (sig - ex.start) / (ex.end - ex.start))), el = $('farRomF'); el.style.height = (f * 100).toFixed(1) + '%'; el.classList.toggle('full', f >= .86);
+  const f = Math.max(0, Math.min(1, (sig - ex.start) / (ex.end - ex.start))), el = $('farRomF'); S.romPk = Math.max(S.romPk || 0, f); farSpeed(); el.style.height = (f * 100).toFixed(1) + '%'; el.classList.toggle('full', f >= .86);
 }
 S.far = store.get('far', true);
 $('hudFar').onclick = () => { S.far = !S.far; store.set('far', S.far); document.body.classList.toggle('far', S.far && document.body.classList.contains('live')); $('hudFar').setAttribute('aria-pressed', S.far); };
@@ -1529,7 +1558,7 @@ function onRep(rep) {
   $('exMeta').textContent = `vista ${ex.view} · ${unit} ${n}`;
   const worst = rep.checks.filter(c => c.s < 0.7).sort((a, b) => a.s * a.w - b.s * b.w)[0];
   const U1 = unit[0].toUpperCase() + unit.slice(1), extra = ex.mode === 'hold' ? ` (${rep.hold.toFixed(1)} s)` : '';
-  farRep(n, rep.score, worst);
+  farRep(n, rep.score, worst); if (ex.mode !== 'hold') farRepBars(rep);
   if (worst) { showCue(`${U1} ${n}${extra}: ${worst.cue}`, false, 3200); speak(`${n}. ${worst.cue}`); }
   else { showCue(`${U1} ${n}${extra}: ¡muy bien! ${rep.score}/100`, true); speak(String(n)); }
   const b = $('banner'); b.hidden = false; b.className = 'banner' + (worst ? '' : ' good'); b.textContent = worst ? worst.cue : 'Rep limpia: mantén esta técnica';
@@ -1685,10 +1714,11 @@ $('nextSet').onclick = () => {
     const { i, j } = S.ctx, r = S.result; let woRef;
     woMutate(wo => { const it = wo.items[i]; if (!it) return; const s = it.sets[j]; if (r.kg != null) s.kg = r.kg; s.reps = r.reps; s.score = r.score; s.fix = r.fix || null; s.done = true;
       if (r.next) it.sets.forEach((x, k) => { if (k > j && !x.done) x.kg = r.next; }); woRef = wo; });
-    if (woRef) startRest(woRef, i, j); stopMedia(); go('workout'); return;
+    const lastReps = S.reps.slice(); if (woRef) startRest(woRef, i, j, lastReps); stopMedia(); go('workout'); return;
   }
   const r = store.get('w.' + S.ex.id, null); if (r != null && !S.ctx) $('weight').value = r;
-  if (S.mode === 'live') startCamera(); else resetSet();
+  const goOn = () => { if (S.mode === 'live') startCamera(); else resetSet(); };
+  if (S.mode === 'live' && !S.ctx) { const lastReps = S.reps.slice(); stopMedia(); runRest(store.get('restFree', 90), `${S.ex.name} · otra serie`, 'free', goOn, lastReps); } else goOn();
 };
 $('closeRep').onclick = () => { $('report').close(); if (S.ctx) { resetSet(); if (S.mode === 'live') startCamera(); } else leaveSession(); };
 function endHold(ex, reps, date) {
@@ -1730,7 +1760,7 @@ $('bodyAsk').addEventListener('close', () => {
 // fuera la pantalla de carga cuando la app ya está pintada
 { const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = rm ? 300 : Math.max(0, 3600 - (performance.now() - (window.__boot0 || 0)));
   setTimeout(() => { const b = $('boot'); if (!b) return; b.classList.add('out'); setTimeout(() => document.body.classList.add('enter'), 900); setTimeout(() => { b.remove(); }, 1400); setTimeout(() => document.body.classList.remove('enter'), 2200); }, wait); }
-window.__pt = { openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store, exFig }; // para pruebas
+window.__pt = { openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store, exFig, startRest }; // para pruebas
 
 // ---------- Visor 3D de medallas ----------
 function fmtAch(d) { return 'Conseguido el ' + new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); }

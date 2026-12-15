@@ -810,6 +810,17 @@ body.live.far #farPh{position:absolute;top:-30px;font:700 22px "Barlow Condensed
 body.live.far .farrom{display:block;position:absolute;right:16px;top:30%;bottom:22%;width:26px;border-radius:13px;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.35);overflow:hidden;z-index:3;pointer-events:none}
 body.live.far .farrom .fl{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--data);transition:height .08s linear}
 body.live.far .farrom .fl.full{background:var(--lime)}
+body.live.far .farrom{overflow:visible}body.live.far .farrom .fl{border-radius:0 0 11px 11px}
+body.live.far .farrom small{position:absolute;bottom:-26px;left:50%;transform:translateX(-50%);font:700 13px "Barlow Condensed",Inter,sans-serif;letter-spacing:.08em;color:#fff;text-shadow:0 2px 6px #000}
+body.live.far .farrom .pkm{padding:0;position:absolute;left:-8px;right:-8px;width:auto!important;height:6px!important;min-height:0!important;bottom:0;background:#fff;border-radius:3px;box-shadow:0 0 8px #000;display:none;z-index:2}
+body.live.far .farspd{right:auto;left:16px}
+body.live.far .farspd .fl{background:#fff}
+body.live.far .farcol{display:flex;flex-direction:column;align-items:flex-start;padding-bottom:6px}
+body.live.far .farv{display:flex;align-items:baseline;gap:5px}
+body.live.far .farv .num{font-size:min(13vw,62px);line-height:1}
+body.live.far .farv small{font:700 20px "Barlow Condensed",Inter,sans-serif;color:#fff}
+body.live.far .farv em{font:700 22px "Barlow Condensed",Inter,sans-serif;font-style:normal;margin-left:4px}
+body.live.far #farScore{padding-bottom:0}
 body.live.far .farrom .tg{position:absolute;left:0;right:0;top:0;height:14%;background:rgba(198,255,61,.25);border-bottom:2px dashed var(--lime);z-index:1}
 body.live.far .farmsg{display:block;position:absolute;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:4;text-align:center;font:700 min(9vw,44px)/1.05 "Barlow Condensed",Inter,sans-serif;text-transform:uppercase;padding:14px 12px;border-radius:16px;transform:translateY(160%);transition:transform .2s;pointer-events:none}
 body.live.far .farmsg.on{transform:none}
@@ -819,6 +830,21 @@ body.live.far .hudtop .hk{display:none}
 body.live.far .setupbox ul,body.live.far .setupbox .tip{display:none}body.live.far .setupbox{top:auto;bottom:calc(190px + env(safe-area-inset-bottom));left:50%;right:auto;transform:translateX(-50%);padding:10px 14px}
 body.live.far.setting .farbig,body.live.far.setting .farrom{display:none}
 body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
+/* descanso a pantalla completa: se lee a 3 m */
+.restbar .rsum,.restbar .rsize{display:none}
+.restbar .rsize{position:absolute;top:6px;right:8px;width:34px;height:34px;border:0;border-radius:17px;background:var(--s3);color:#fff;font-size:18px;display:block}
+.restbar.big{inset:0;transform:none;left:0;width:auto;border-radius:0;border:0;z-index:8500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px 18px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 35%,#16233f,#070a12 70%);text-align:center}
+.restbar.big .num#restT{font-size:min(38vw,200px);line-height:.9;color:#fff}
+.restbar.big.over .num#restT{color:var(--lime)}
+.restbar.big small#restLbl{font-size:16px;letter-spacing:.06em;text-transform:uppercase}
+.restbar.big b#restNext{font:700 min(8vw,38px)/1.1 "Barlow Condensed",Inter,sans-serif;white-space:normal;color:var(--cy)}
+.restbar.big .tr{width:min(520px,90vw);height:14px;border-radius:7px}
+.restbar.big .bs{width:min(520px,92vw)}.restbar.big .bs .btn{flex:1;min-height:58px;font-size:20px}
+.restbar.big .rsize{top:calc(14px + env(safe-area-inset-top));right:14px;width:44px;height:44px;border-radius:22px}
+.restbar.big .rsum{display:block;width:min(520px,92vw)}
+.rsum .rsh{display:flex;justify-content:space-around;gap:10px;color:var(--mute);font-size:14px}.rsum .rsh b{font-size:34px;color:#fff}.rsum .rsh span{white-space:nowrap}
+.rsum .rsb{display:flex;align-items:flex-end;gap:6px;height:90px;margin:12px 0 4px}.rsum .rsb i{flex:1;border-radius:6px 6px 2px 2px;position:relative;min-width:8px}
+.rsum .rsb em{position:absolute;bottom:-18px;left:0;right:0;font-style:normal;font-size:11px;color:var(--mute)}.rsum small{display:block;margin-top:20px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -949,8 +975,9 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
           <div class="empty guide" id="emptyStage"><div id="camHint"></div></div>
           <div class="setupbox" id="setupBox" hidden aria-live="polite"></div>
           <div class="farring" id="farRing" aria-hidden="true"></div>
-          <div class="farbig" id="farBig" aria-hidden="true"><span class="num" id="farReps">0</span><b class="num" id="farScore"></b><small id="farPh"></small></div>
-          <div class="farrom" id="farRom" aria-hidden="true"><i class="tg"></i><i class="fl" id="farRomF"></i></div>
+          <div class="farbig" id="farBig" aria-hidden="true"><span class="num" id="farReps">0</span><div class="farcol"><b class="num" id="farScore"></b><div class="farv" id="farV"><span class="num" id="farVn"></span><small>m/s</small><em id="farVd"></em></div></div><small id="farPh"></small></div>
+          <div class="farrom" id="farRom" aria-hidden="true"><i class="tg"></i><i class="fl" id="farRomF"></i><i class="pkm" id="farRomP"></i><small>RANGO</small></div>
+          <div class="farrom farspd" id="farSpd" aria-hidden="true"><i class="fl" id="farSpdF"></i><i class="pkm" id="farSpdP"></i><small>VELOC.</small></div>
           <div class="farmsg" id="farMsg" aria-live="polite"></div>
           <div class="hud" id="hud">
             <div class="hudtop">
@@ -1007,6 +1034,8 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
   <div><small id="restLbl">Descanso · siguiente</small><b id="restNext"></b></div>
   <div class="bs"><button class="btn" id="restMinus" aria-label="Quitar 15 segundos">−15</button><button class="btn" id="restPlus" aria-label="Añadir 15 segundos">+15</button><button class="btn pri" id="restSkip">Saltar</button></div>
   <div class="tr"><i id="restTr"></i></div>
+  <div class="rsum" id="restSum"></div>
+  <button type="button" class="rsize" id="restSize" aria-label="Cambiar tamaño del descanso">⤢</button>
 </div>
 
 <dialog id="report" aria-labelledby="repTitle">
