@@ -373,6 +373,23 @@ function kgLog(wos, hist) {
   for (const a of Object.values(L)) a.sort((x, y) => (x.d < y.d ? -1 : 1));
   return L;
 }
+// «Tus pesos» en la ficha del ejercicio: última vez serie a serie, récord, 1RM estimado y evolución del peso máximo
+function renderMyKg(ex) {
+  const box = $('myKgSec'); if (!box) return;
+  const L = kgLog(workouts(), store.get('hist', []))[ex.id] || [];
+  if (!ex.loaded || ex.mode === 'hold') { box.hidden = true; return; }
+  box.hidden = false;
+  if (!L.length) { $('myKg').innerHTML = '<p class="note">Aún no hay pesos de este ejercicio. Cuando apuntes los kg de una serie, la próxima vez empezarás desde ahí.</p>'; return; }
+  const last = lastSetsFor(ex.id), rec = Math.max(...L.map(x => x.top)), best = L.reduce((m, x) => (x.v > m.v ? x : m)), pts = L.slice(-12);
+  const mx = Math.max(...pts.map(x => x.top)), mn = Math.min(...pts.map(x => x.top)), sp = mx - mn || 1;
+  const path = pts.map((x, i) => `${pts.length > 1 ? (i / (pts.length - 1) * 100).toFixed(1) : 50},${(34 - (x.top - mn) / sp * 28).toFixed(1)}`).join(' ');
+  const sug = suggestion({ ex: ex.id, sets: last.length || 3, reps: '8-12' }), fd = d => new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  $('myKg').innerHTML = `<div class="mykg">
+    <div><small>Última vez · ${fd(L.at(-1).d)}</small><b>${last.length ? last.map(s => `${kgf(s.kg || 0)}×${s.reps ?? '–'}`).join(' · ') : kgf(L.at(-1).top) + ' kg'}</b></div>
+    <div><small>Récord</small><span class="num">${kgf(rec)}</span> kg</div><div><small>1RM estimado</small><span class="num">${kgf(Math.round(best.v))}</span> kg</div>
+    ${sug.kg ? `<div class="nx"><small>Próxima vez empiezas con${sug.up ? ' <em class="up">▲ toca subir</em>' : ''}</small><span class="num" style="color:var(--cy)">${last.length ? last.map(x => kgf((x.kg || sug.kg) + (sug.up ? ex.step || 2.5 : 0))).join(' · ') : kgf(sug.kg)}</span> kg</div>` : ''}
+  </div>${pts.length > 1 ? `<svg class="mykgsp" viewBox="-3 0 106 40" preserveAspectRatio="none" aria-label="Peso máximo por sesión"><polyline points="${path}" fill="none" stroke="var(--cy)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>${pts.map((x, i) => `<circle cx="${(i / (pts.length - 1) * 100).toFixed(1)}" cy="${(34 - (x.top - mn) / sp * 28).toFixed(1)}" r="1.4" fill="var(--cy)"/>`).join('')}</svg><p class="note" style="margin:2px 0 0">Peso máximo de tus últimas ${pts.length} sesiones (${kgf(mn)}–${kgf(mx)} kg)</p>` : ''}`;
+}
 function renderKgEvo(wos, hist) {
   const L = kgLog(wos, hist), ids = Object.keys(L).sort((a, b) => L[b].length - L[a].length || (L[b].at(-1).d > L[a].at(-1).d ? 1 : -1));
   if (!ids.length) { $('kgEvo').innerHTML = '<p class="note">Aún no hay pesos registrados. Apunta los kg de cada serie en el entreno (o el peso al analizar con cámara) y aquí verás cómo evolucionan.</p>'; return; }
@@ -446,6 +463,110 @@ function renderCompare(wos) {
 $('cmpMode').addEventListener('click', e => { const b = e.target.closest('[data-cm]'); if (!b) return; cmpMode = b.dataset.cm; cmpOff = 0; $('cmpMode').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderCompare(workouts()); });
 $('cmpPrev').onclick = () => { cmpOff++; renderCompare(workouts()); };
 $('cmpNext').onclick = () => { cmpOff = Math.max(0, cmpOff - 1); renderCompare(workouts()); };
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, 3200); }
+/* ---------- Resumen para compartir (historias tipo «wrapped») ---------- */
+function wrapData(mode, off) {
+  const P = periodOf(mode, off), wos = workouts(), C = periodStats(wos, P.a, P.b), Q = periodStats(wos, P.pa, P.pb);
+  const sets = C.ws.flatMap(w => w.sets), cnt = {}, mus = {}, first = {}, last = {};
+  sets.forEach(s => { if (!EX(s.ex)) return; cnt[s.ex] = (cnt[s.ex] || 0) + 1; (EX_MUSCLES[s.ex]?.p || []).forEach(m => { mus[m] = (mus[m] || 0) + 1; }); });
+  C.ws.slice().sort((a, b) => (a.d < b.d ? -1 : 1)).forEach(w => w.sets.forEach(s => { if (!s.kg || !EX(s.ex)) return; const top = Math.max(...w.sets.filter(x => x.ex === s.ex).map(x => x.kg || 0)); first[s.ex] ??= top; last[s.ex] = top; }));
+  const fav = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => ({ name: EX(id).name, n }));
+  const gains = Object.keys(first).map(id => ({ name: EX(id).name, a: first[id], b: last[id], d: last[id] - first[id] })).filter(g => g.d > 0).sort((x, y) => y.d - x.d);
+  const prBest = Object.entries(C.best).map(([id, v]) => ({ id, v, q: Q.best[id] || 0 })).filter(x => x.q && x.v > x.q).sort((x, y) => (y.v / y.q) - (x.v / x.q))[0];
+  const topMus = Object.entries(mus).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id]) => MUSCLES.find(m => m.id === id)?.name || id);
+  const scores = sets.filter(s => s.score != null).map(s => s.score), reps = sets.reduce((x, s) => x + (s.reps || 0), 0);
+  const days = [...new Set(C.ws.map(w => w.d))].sort(); let streak = 0, run = 0, prev = null;
+  days.forEach(d => { const t = new Date(d + 'T12:00'); run = prev && (t - prev) / 864e5 <= 1.5 ? run + 1 : 1; streak = Math.max(streak, run); prev = t; });
+  const wd = [0, 0, 0, 0, 0, 0, 0]; days.forEach(d => wd[new Date(d + 'T12:00').getDay()]++);
+  const favDay = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'][wd.indexOf(Math.max(...wd))];
+  const favDay1 = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][wd.indexOf(Math.max(...wd))];
+  return { P, C, Q, fav, gains, prBest, topMus, tech: C.tech, bestScore: scores.length ? Math.max(...scores) : null, camSets: scores.length, reps, streak, favDay, favDay1, mode };
+}
+function wrapStories(D) {
+  const L = '#c6ff3d', K = '#070a12', W = '#f3f6ff', M = '#9fb0c8', per = D.mode === 'm' ? 'este mes' : 'este año', T = D.P.title.replace(/^./, c => c.toUpperCase());
+  const vol = D.C.vol >= 1000 ? kgf(Math.round(D.C.vol / 100) / 10) + ' t' : kgf(Math.round(D.C.vol)) + ' kg', cars = D.C.vol / 1500;
+  const pct = (c, q) => (q ? Math.round((c - q) / q * 100) : null);
+  const S = [
+    { bg: L, ink: K, k: 'intro', lines: [['REPSCOPE', 54, 600, .16], [D.mode === 'm' ? 'Tu mes' : 'Tu año', 150, 700, .42], ['en el gimnasio', 92, 700, .5], [T, 74, 600, .62]], foot: 'Toca para empezar' },
+    { bg: K, ink: W, acc: L, big: D.C.n, unit: D.C.n === 1 ? 'entreno' : 'entrenos', pre: `${T}: has entrenado`, post: `${D.C.days} días · ${Math.floor(D.C.min / 60)} h ${D.C.min % 60} min`, delta: pct(D.C.n, D.Q.n), extra: D.streak > 1 ? `Racha máxima: ${D.streak} días seguidos` : `Tu día favorito: los ${D.favDay}` },
+    { bg: '#1b1240', ink: W, acc: '#c8b6ff', bigTxt: vol, pre: 'Has levantado', post: cars >= 1 ? `como ${kgf(Math.round(cars * 10) / 10)} ${cars >= 1.95 ? 'coches' : 'coche'}` : `${kgf(D.C.sets)} series · ${kgf(D.reps)} reps`, delta: pct(D.C.vol, D.Q.vol), extra: `${kgf(D.C.sets)} series y ${kgf(D.reps)} repeticiones` },
+    D.fav.length && { bg: '#ff3d7f', ink: K, k: 'list', pre: 'Tu ejercicio número 1', title: D.fav[0].name, list: D.fav.map((f, i) => `${i + 1}. ${f.name} · ${f.n} series`) },
+    (D.gains.length || D.prBest) && { bg: K, ink: W, acc: '#22e3ff', k: 'gain', pre: 'Tu mayor mejora', title: D.gains[0]?.name || EX(D.prBest.id).name, bigTxt: D.gains[0] ? `+${kgf(D.gains[0].d)} kg` : `+${Math.round((D.prBest.v / D.prBest.q - 1) * 100)} %`, post: D.gains[0] ? `de ${kgf(D.gains[0].a)} a ${kgf(D.gains[0].b)} kg ${per}` : '1RM estimado frente al periodo anterior', list: D.gains.slice(1, 4).map(g => `${g.name}  +${kgf(g.d)} kg`) },
+    D.tech != null && { bg: '#ffb020', ink: K, big: Math.round(D.tech), unit: '/100', pre: 'Tu técnica media con cámara', post: `${D.camSets} series analizadas · mejor serie ${D.bestScore}`, delta: pct(D.tech, D.Q.tech) },
+    D.topMus.length && { bg: '#0b2a33', ink: W, acc: '#22e3ff', k: 'list', pre: 'El músculo que más has trabajado', title: D.topMus[0], list: D.topMus.slice(1).map((m, i) => `${i + 2}. ${m}`) },
+    { bg: K, ink: W, acc: L, k: 'final' },
+  ].filter(Boolean);
+  return S;
+}
+function drawStory(cv, s, D, t) {
+  const K = '#070a12', W = '#f3f6ff', M = '#9fb0c8', x = cv.getContext('2d'), Wd = 1080, H = 1920, e = 1 - Math.pow(1 - Math.min(1, t), 3), F = (w, sz) => `${w} ${sz}px "Barlow Condensed", Inter, sans-serif`;
+  x.globalAlpha = 1; x.fillStyle = s.bg; x.fillRect(0, 0, Wd, H);
+  // rejilla técnica y formas de fondo
+  x.save(); x.globalAlpha = .08; x.fillStyle = s.ink; for (let i = 60; i < Wd; i += 60) for (let j = 60; j < H; j += 60) x.fillRect(i, j, 3, 3); x.restore();
+  const acc = s.acc || s.ink;
+  x.save(); x.globalAlpha = .18 * e; x.strokeStyle = acc; x.lineWidth = 46; x.beginPath(); x.arc(Wd * .92, H * .1, 300 + 60 * e, 0, Math.PI * 2); x.stroke(); x.lineWidth = 18; x.beginPath(); x.arc(Wd * .05, H * .93, 220, -1, 2.4 * e); x.stroke(); x.restore();
+  const txt = (str, y, sz, w = 700, col = s.ink, al = 'left', mx = 960) => { x.fillStyle = col; x.textAlign = al; let f = sz; x.font = F(w, f); while (x.measureText(str).width > mx && f > 20) { f -= 4; x.font = F(w, f); } x.fillText(str, al === 'center' ? Wd / 2 : 60, y); };
+  const up = (y, d = 40) => y + (1 - e) * d;
+  x.globalAlpha = Math.min(1, t * 2.2);
+  // marca
+  x.fillStyle = s.bg === '#c6ff3d' ? K : '#c6ff3d'; x.beginPath(); x.roundRect(60, 1760, 92, 92, 22); x.fill();
+  x.fillStyle = s.bg === '#c6ff3d' ? '#c6ff3d' : K; x.font = F(700, 88); x.textAlign = 'center'; x.fillText('r', 106, 1832);
+  x.textAlign = 'left'; x.fillStyle = s.ink; x.font = F(700, 50); x.fillText('REPSCOPE', 176, 1826);
+  x.font = F(600, 34); x.globalAlpha *= .7; x.fillText(D.P.title.replace(/^./, c => c.toUpperCase()), 176, 1866); x.globalAlpha = Math.min(1, t * 2.2);
+  if (s.k === 'intro') { s.lines.forEach(([l, sz, w, y], i) => txt(l, up(H * y, 60 + i * 20), sz, w)); x.globalAlpha = .7; txt(s.foot, H * .8, 40, 600); return; }
+  if (s.k === 'final') {
+    txt('Mi resumen', up(250), 110, 700, acc); txt(D.P.title.replace(/^./, c => c.toUpperCase()), up(330), 64, 600, M);
+    const vol = D.C.vol >= 1000 ? kgf(Math.round(D.C.vol / 100) / 10) + ' t' : kgf(Math.round(D.C.vol)) + ' kg';
+    const cells = [['Entrenos', String(D.C.n)], ['Días', String(D.C.days)], ['Kilos', vol], ['Tiempo', `${Math.floor(D.C.min / 60)}h ${D.C.min % 60}m`], ['Técnica', D.tech != null ? Math.round(D.tech) + '/100' : '–'], D.streak > 1 ? ['Racha', D.streak + ' días'] : ['Día top', D.favDay1]];
+    cells.forEach(([l, v], i) => { const cx = 60 + (i % 2) * 490, cy = 440 + Math.floor(i / 2) * 300; x.globalAlpha = .1; x.fillStyle = W; x.beginPath(); x.roundRect(cx, up(cy, 30 + i * 12), 470, 270, 34); x.fill(); x.globalAlpha = 1; x.fillStyle = M; x.font = F(600, 40); x.textAlign = 'left'; x.fillText(l.toUpperCase(), cx + 36, up(cy + 70, 30 + i * 12)); x.fillStyle = i % 3 === 0 ? acc : W; x.font = F(700, 120); let f = 120; while (x.measureText(v).width > 410) { f -= 6; x.font = F(700, f); } x.fillText(v, cx + 36, up(cy + 210, 30 + i * 12)); });
+    if (D.fav[0]) { txt('Ejercicio top', up(1400), 40, 600, M); txt(D.fav[0].name, up(1470), 70, 700, W); }
+    if (D.gains[0]) { txt('Mayor mejora', up(1560), 40, 600, M); txt(`${D.gains[0].name} +${kgf(D.gains[0].d)} kg`, up(1630), 70, 700, acc); }
+    return;
+  }
+  txt(s.pre, up(560), 64, 600, s.ink);
+  if (s.title) txt(s.title, up(700, 60), 110, 700, s.k === 'gain' ? W : s.ink);
+  const yb = s.title ? 980 : 900;
+  if (s.big != null) { const v = Math.round(s.big * e); x.fillStyle = acc; x.textAlign = 'left'; x.font = F(700, 380); x.fillText(String(v), 52, up(yb)); const w = x.measureText(String(v)).width; x.font = F(700, 110); x.fillText(s.unit || '', 80 + w, up(yb)); }
+  if (s.bigTxt) { x.fillStyle = acc; x.textAlign = 'left'; let f = 300; x.font = F(700, f); while (x.measureText(s.bigTxt).width > 960) { f -= 10; x.font = F(700, f); } x.fillText(s.bigTxt, 56, up(yb)); }
+  if (s.post) txt(s.post, up(yb + 120), 60, 600, s.ink);
+  if (s.delta > 0) { const d = s.delta, c = d > 0 ? (s.bg === '#ffb020' || s.bg === '#ff3d7f' ? K : '#c6ff3d') : d < 0 ? (s.ink === K ? K : '#ff3d7f') : s.ink; x.globalAlpha = .14; x.fillStyle = s.ink; x.beginPath(); x.roundRect(60, up(yb + 180), 600, 96, 48); x.fill(); x.globalAlpha = 1; txt(`${d > 0 ? '▲ +' : d < 0 ? '▼ ' : ''}${d} % vs ${D.P.prevName}`, up(yb + 246), 52, 700, c); }
+  if (s.extra) txt(s.extra, up(yb + (s.delta > 0 ? 380 : 260)), 52, 600, s.ink);
+  if (s.list) s.list.forEach((l, i) => { x.globalAlpha = Math.max(0, Math.min(1, t * 2.2 - .3 - i * .25)); txt(l, up(s.k === 'list' ? 900 + i * 110 : yb + 300 + i * 90, 50), s.k === 'list' ? 66 : 54, 600, s.ink); });
+}
+let wrapSt = null;
+function openWrap(mode, off) {
+  const D = wrapData(mode, off);
+  if (!D.C.n) { toast(`No hay entrenos en ${D.P.title}. Entrena y vuelve a mirar tu resumen.`); return; }
+  const S = wrapStories(D), el = $('wrap');
+  el.hidden = false; document.body.style.overflow = 'hidden';
+  $('wrapBars').innerHTML = S.map(() => '<i><b></b></i>').join('');
+  wrapSt = { D, S, i: 0, t0: performance.now(), paused: false };
+  document.fonts?.load('700 100px "Barlow Condensed"').finally(() => wrapTick());
+}
+function wrapGo(d) { if (!wrapSt) return; const n = wrapSt.i + d; if (n < 0) return; if (n >= wrapSt.S.length) return closeWrap(); wrapSt.i = n; wrapSt.t0 = performance.now(); }
+function closeWrap() { wrapSt = null; $('wrap').hidden = true; document.body.style.overflow = ''; }
+function wrapTick() {
+  if (!wrapSt) return; const { S, D, i, t0 } = wrapSt, now = performance.now(), t = (now - t0) / 1000, cv = $('wrapCv');
+  drawStory(cv, S[i], D, window.__wrapT ?? Math.min(1, t / 1.1));
+  [...$('wrapBars').children].forEach((b, j) => { b.firstChild.style.width = (j < i ? 100 : j > i ? 0 : Math.min(100, t / 6 * 100)) + '%'; });
+  if (t > 6 && !wrapSt.paused && i < S.length - 1 && window.__wrapT == null) wrapGo(1);
+  requestAnimationFrame(wrapTick);
+}
+async function shareWrap(all) {
+  if (!wrapSt) return; const { S, D } = wrapSt, idx = all ? S.map((_, i) => i) : [wrapSt.i];
+  const files = await Promise.all(idx.map(i => new Promise(res => { const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; drawStory(c, S[i], D, 1); c.toBlob(b => res(new File([b], `repscope-${D.P.title.replace(/\s+/g, '-')}-${i + 1}.png`, { type: 'image/png' })), 'image/png'); })));
+  const text = `Mi ${D.mode === 'm' ? 'mes' : 'año'} entrenando con REPSCOPE`;
+  if (navigator.canShare?.({ files })) { try { await navigator.share({ files, text }); } catch (e) { } return; }
+  files.forEach(f => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
+  toast(files.length > 1 ? 'Imágenes descargadas' : 'Imagen descargada');
+}
+$('wrapBtn').onclick = () => openWrap(cmpMode, cmpOff);
+$('wrapCv').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); wrapGo(e.clientX - r.left < r.width * .3 ? -1 : 1); });
+$('wrapCv').addEventListener('pointerdown', () => { if (wrapSt) wrapSt.paused = true; });
+$('wrapCv').addEventListener('pointerup', () => { if (wrapSt) wrapSt.paused = false; });
+$('wrapX').onclick = closeWrap; $('wrapShare').onclick = () => shareWrap(false); $('wrapAll').onclick = () => shareWrap(true);
+document.addEventListener('keydown', e => { if (!wrapSt) return; if (e.key === 'Escape') closeWrap(); if (e.key === 'ArrowRight') wrapGo(1); if (e.key === 'ArrowLeft') wrapGo(-1); });
+
 function renderProgress() {
   const wos = workouts(), hist = store.get('hist', []), days = activeDays();
   const m0 = monday(), wkKey = d => isoDay(monday(new Date(d + 'T12:00')));
@@ -518,8 +639,10 @@ function suggestion(item) {
   return allTop && kg ? { kg: kg + (e.step || 2.5), up: true, prev } : { kg: kg || null, up: false, prev };
 }
 function buildItem(it) {
-  const sug = suggestion(it), [lo] = repRange(it.reps);
-  return { ex: it.ex, reps: String(it.reps), rest: it.rest, repRest: +it.repRest || 0, note: it.note || '', up: sug.up, ...(it.extra ? { extra: it.extra } : {}), sets: Array.from({ length: it.sets }, (_, i) => ({ kg: sug.kg, reps: null, score: null, done: false, prev: sug.prev[i] ? { kg: sug.prev[i].kg, reps: sug.prev[i].reps } : null, target: lo })) };
+  const sug = suggestion(it), [lo] = repRange(it.reps), step = EX(it.ex)?.step || 2.5;
+  // cada serie arranca con el peso que hiciste en esa misma serie la última vez (respeta pirámides); si toca subir, + un escalón
+  const kgOf = i => { const p = sug.prev[i]?.kg; return p ? (sug.up ? p + step : p) : sug.kg; };
+  return { ex: it.ex, reps: String(it.reps), rest: it.rest, repRest: +it.repRest || 0, note: it.note || '', up: sug.up, ...(it.extra ? { extra: it.extra } : {}), sets: Array.from({ length: it.sets }, (_, i) => ({ kg: kgOf(i), reps: null, score: null, done: false, prev: sug.prev[i] ? { kg: sug.prev[i].kg, reps: sug.prev[i].reps } : null, target: lo })) };
 }
 function startSession(meta, items) {
   const wo = { ...meta, start: Date.now(), cur: 0, items: items.map(buildItem) };
@@ -1017,7 +1140,7 @@ function openExercise(id, ctx = null) {
   $('camHint').innerHTML = setupGuide(ex);
   $('tips').innerHTML = ex.tips.map(t => `<li>${esc(t)}</li>`).join('');
   $('session').classList.toggle('nocam', !!ex.nocam);
-  renderDemo(ex);
+  renderDemo(ex); renderMyKg(ex);
   const w = ctx?.kg ?? store.get('w.' + id, null);
   $('weight').value = w ?? ''; $('weight').closest('label').hidden = !ex.loaded || ex.mode === 'hold';
   const hold = ex.mode === 'hold';

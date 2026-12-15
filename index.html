@@ -785,6 +785,19 @@ body.enter main [data-view]:not([hidden]) > *:nth-child(n+5){animation-delay:.28
 .cst em{font-style:normal;font-family:"Barlow Condensed";font-weight:700;font-size:16px;text-align:right;min-width:64px}.cst em.up{color:var(--lime)}.cst em.dn{color:var(--pink)}.cst em.eq{color:var(--dim)}
 .cbars{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:90px;margin-top:14px}.cbars div{display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end}
 .cbars i{width:100%;border-radius:4px 4px 0 0;background:rgba(34,227,255,.35)}.cbars .cur i{background:var(--cy);box-shadow:0 0 10px var(--cy)}.cbars span{font-size:10px;color:var(--dim)}
+.mykg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mykg>div{background:var(--card2,rgba(255,255,255,.04));border:1px solid var(--line);border-radius:12px;padding:8px 10px}.mykg>div:first-child,.mykg>.nx{grid-column:1/-1}
+.mykg small{display:block;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.06em}.mykg b{font-size:15px}.mykg .num{font-size:24px}.mykg em.up{color:var(--cy);font-style:normal;font-size:12px;font-weight:700}
+.mykgsp{width:100%;height:56px;margin-top:8px}
+.wrapbtn{width:100%;margin-top:14px}
+#wrap{position:fixed;inset:0;z-index:9000;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#wrap[hidden]{display:none}
+#wrapCv{height:min(100dvh - 120px,calc((100vw - 16px) * 16 / 9));aspect-ratio:9/16;border-radius:16px;touch-action:manipulation;cursor:pointer}
+#wrapBars{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:4px}
+#wrapBars i{flex:1;height:3px;background:rgba(255,255,255,.3);border-radius:2px;overflow:hidden}#wrapBars b{display:block;height:100%;width:0;background:#fff}
+#wrapX{position:absolute;top:calc(20px + env(safe-area-inset-top));right:12px;width:40px;height:40px;border-radius:20px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:22px}
+.wrapact{display:flex;gap:10px;margin-top:12px;width:min(100% - 24px,460px)}.wrapact .btn{flex:1}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9500;background:#1c2a48;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:86vw;text-align:center}
+#toast[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -866,7 +879,7 @@ body.enter main [data-view]:not([hidden]) > *:nth-child(n+5){animation-delay:.28
     <div class="pkpis" id="prKpis"></div>
     <div class="panel cmp" id="cmpPanel"><div class="cmph"><h3>Comparativa <span id="cmpSub"></span></h3><div class="seg" id="cmpMode" role="group" aria-label="Periodo"><button type="button" data-cm="m" aria-pressed="true">Mes</button><button type="button" data-cm="y" aria-pressed="false">Año</button></div></div>
       <div class="cmpnav"><button type="button" class="hbtn sm" id="cmpPrev" aria-label="Periodo anterior">‹</button><b id="cmpTitle"></b><button type="button" class="hbtn sm" id="cmpNext" aria-label="Periodo siguiente">›</button></div>
-      <div class="cmpbody"><div id="cmpRadar"></div><div id="cmpStats"></div></div><div id="cmpBars"></div></div>
+      <div class="cmpbody"><div id="cmpRadar"></div><div id="cmpStats"></div></div><div id="cmpBars"></div><button type="button" class="btn pri wrapbtn" id="wrapBtn">▶ Ver mi resumen para compartir</button></div>
     <div class="pgrid2">
       <div class="panel"><h3>Volumen semanal <span>kg levantados · 12 semanas</span></h3><div class="vchart" id="vchart"></div></div>
       <div class="panel"><h3 id="calTitle">Este mes</h3><div class="cal" id="cal"></div></div>
@@ -942,6 +955,7 @@ body.enter main [data-view]:not([hidden]) > *:nth-child(n+5){animation-delay:.28
           <button class="btn" id="voiceBtn" aria-pressed="true">Voz activada</button>
           <button class="btn" id="endBtn" disabled>Terminar serie</button>
         </div>
+        <div class="sec" id="myKgSec" hidden><h3>Tus pesos</h3><div id="myKg"></div></div>
         <div class="sec"><h3>Claves de técnica</h3><ul class="tips" id="tips"></ul></div>
       </div>
       <div class="con">
@@ -1062,6 +1076,8 @@ body.enter main [data-view]:not([hidden]) > *:nth-child(n+5){animation-delay:.28
 </dialog>
 <div id="printRep" aria-hidden="true"></div>
 
+<div id="wrap" hidden role="dialog" aria-label="Tu resumen"><div id="wrapBars"></div><button type="button" id="wrapX" aria-label="Cerrar">×</button><canvas id="wrapCv" width="1080" height="1920"></canvas><div class="wrapact"><button type="button" class="btn pri" id="wrapShare">Compartir esta</button><button type="button" class="btn" id="wrapAll">Compartir todas</button></div></div>
+<div id="toast" hidden role="status"></div>
 <script type="module" src="app.js"></script>
 <script>window.__boot0=performance.now();setTimeout(function(){var b=document.getElementById("boot");if(b)b.remove()},11000)</script>
 </body>
