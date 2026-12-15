@@ -52,7 +52,11 @@ const FRONT = {
 };
 const SIDE_SEG = [['s', 'e', 1], ['e', 'w', 1], ['s', 'hp', 0], ['hp', 'k', 1], ['k', 'a', 1]];
 const FRONT_SEG = [['sL', 'sR', 0], ['sL', 'eL', 1], ['eL', 'wL', 1], ['sR', 'eR', 1], ['eR', 'wR', 1], ['sL', 'hL', 0], ['sR', 'hR', 0], ['hL', 'hR', 0], ['hL', 'kL', 1], ['kL', 'aL', 1], ['hR', 'kR', 1], ['kR', 'aR', 1]];
-function figPoses(key) { const f = FIGURES[key] || FIGURES.squat; return typeof f === 'string' ? { poses: FRONT[f], seg: FRONT_SEG } : { poses: f, seg: f[0].k2 ? [...SIDE_SEG, ['hp', 'k2', 1], ['k2', 'a2', 1]] : SIDE_SEG }; }
+function j3Thumb(key) {
+  const th = (MANI_ANG[key] ?? 30) * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th);
+  return MANI_3D[key].map(({ j3 }) => Object.fromEntries(Object.entries(j3).map(([n, q]) => [n, [Math.round((50 + q[0] * c + q[2] * sn) * 10) / 10, q[1]]])));
+}
+function figPoses(key) { if (!FIGURES[key] && MANI_3D[key]) return { poses: j3Thumb(key), seg: FRONT_SEG }; const f = FIGURES[key] || FIGURES.squat; return typeof f === 'string' ? { poses: FRONT[f], seg: FRONT_SEG } : { poses: f, seg: f[0].k2 ? [...SIDE_SEG, ['hp', 'k2', 1], ['k2', 'a2', 1]] : SIDE_SEG }; }
 function figSVG(key, accent) {
   const { seg, poses: [a, b] } = figPoses(key);
   const joints = [...new Set(seg.flatMap(s => [s[0], s[1]]))];
@@ -1575,7 +1579,7 @@ $('bodyAsk').addEventListener('close', () => {
 // fuera la pantalla de carga cuando la app ya está pintada
 { const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = rm ? 300 : Math.max(0, 3600 - (performance.now() - (window.__boot0 || 0)));
   setTimeout(() => { const b = $('boot'); if (!b) return; b.classList.add('out'); setTimeout(() => document.body.classList.add('enter'), 900); setTimeout(() => { b.remove(); }, 1400); setTimeout(() => document.body.classList.remove('enter'), 2200); }, wait); }
-window.__pt = { openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store }; // para pruebas
+window.__pt = { openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store, exFig }; // para pruebas
 
 // ---------- Visor 3D de medallas ----------
 function fmtAch(d) { return 'Conseguido el ' + new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); }
@@ -1838,9 +1842,39 @@ function renderDemo(ex) {
 // Ángulo de cámara por figura: 0 = de frente, 90 = de perfil. ex.ang lo sobreescribe.
 const MANI_ANG = { squat: 35, ohs: 30, swing: 115, rdl: 50, deadlift: 125, pull: 70, press: 25, raise: 20, pullup: 20, pulldown: 25, bench: 55, curl: 30, pushdown: 35, frenchpress: 60,
   row: 55, cablerow: 60, invrow: 60, pushup: 55, dip: 40, pike: 60, lunge: 40, pistol: 45, legpress: 65, legext: 65, legcurl: 65, thrust: 60, bridge: 60, plank: 55, lsit: 55,
-  handstand: 45, frontlever: 60, planche: 55, muscleup: 55, snatch: 75, clean: 75, calf: 40, legraise: 55, jerk: 70, adduct: 25, abduct: 25 };
+  handstand: 45, frontlever: 60, planche: 55, muscleup: 55, snatch: 75, clean: 75, calf: 40, legraise: 55, jerk: 70, adduct: 25, abduct: 25,
+  fly: 18, flyhi: 18, flylo: 18, cablepress: 50, seatpress: 55, seatfly: 40, revfly: 150, revflystand: 150, facepull: 60, frontraise: 55, seatcalf: 70 };
 const SEAT3 = (kx, ax) => { const j = { h: [0, 22, -4] }; for (const [s, g] of [['L', -1], ['R', 1]]) Object.assign(j, { ['s' + s]: [7.2 * g, 32, -5], ['e' + s]: [10 * g, 46, -3], ['w' + s]: [11 * g, 58, 1], ['h' + s]: [4.6 * g, 60, 0], ['k' + s]: [kx * g, 61, 18], ['a' + s]: [ax * g, 78, 21] }); return { j3: j }; };
-const MANI_3D = { adduct: [SEAT3(17, 18), SEAT3(5.5, 5.5)], abduct: [SEAT3(5.5, 5.5), SEAT3(17, 18)] };
+// brazos por dirección: [fuera, abajo, delante] del brazo y del antebrazo (lado derecho; el izquierdo en espejo)
+const ARM3 = (j, du, df) => {
+  const n = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, u = n(du), f = n(df);
+  for (const [s, g] of [['L', -1], ['R', 1]]) { const sh = j['s' + s], e = [sh[0] + g * u[0] * 14, sh[1] + u[1] * 14, sh[2] + u[2] * 14]; j['e' + s] = e; j['w' + s] = [e[0] + g * f[0] * 12.5, e[1] + f[1] * 12.5, e[2] + f[2] * 12.5]; }
+  return { j3: j };
+};
+const STAND0 = (lean = 2) => { const j = { h: [0, 12, lean + 1] }; for (const [s, g] of [['L', -1], ['R', 1]]) Object.assign(j, { ['s' + s]: [7.2 * g, 22, lean], ['h' + s]: [4.6 * g, 50, 0], ['k' + s]: [5.4 * g, 70, 1], ['a' + s]: [5.4 * g, 90, 0] }); return j; };
+const SEAT0 = (lean = -5) => { const j = SEAT3(6, 6).j3; j.h = [0, 22, lean + 1]; for (const s of ['L', 'R']) j['s' + s][2] = lean; return j; };
+const STANDA = (du, df, lean) => ARM3(STAND0(lean), du, df), SEATA = (du, df, lean) => ARM3(SEAT0(lean), du, df);
+const SEATCALF = up => { const j = SEAT3(6, 6).j3; for (const s of ['L', 'R']) { j['k' + s][1] -= up; j['a' + s][1] -= up; j['w' + s] = [j['k' + s][0], j['k' + s][1] - 2, j['k' + s][2] - 2]; j['e' + s] = [j['s' + s][0] * 1.4, 46, 4]; } return { j3: j }; };
+const MANI_3D = {
+  adduct: [SEAT3(17, 18), SEAT3(5.5, 5.5)], abduct: [SEAT3(5.5, 5.5), SEAT3(17, 18)],
+  // cruce de poleas a media altura, desde arriba y desde abajo: brazos casi rectos, se juntan delante
+  fly: [STANDA([.25, .3, 1], [-.8, .05, 1], 3), STANDA([1, .25, -.1], [1, .05, .25], 3)],
+  flyhi: [STANDA([.25, .9, .7], [-.55, .7, .6], 4), STANDA([1, -.4, -.1], [1, -.25, .2], 4)],
+  flylo: [STANDA([.25, -.05, 1], [-.6, -.45, .9], 2), STANDA([.9, .9, 0], [.75, .8, .3], 2)],
+  // press de pecho en polea (de pie) y en máquina (sentado)
+  cablepress: [STANDA([.15, .15, 1], [-.3, .05, 1], 3), STANDA([.6, .5, -.65], [.1, -.05, 1], 3)],
+  seatpress: [SEATA([.2, .1, 1], [-.12, 0, 1]), SEATA([.7, .35, -.6], [.05, -.05, 1])],
+  // contractora (pec deck): codos a 90°, los brazos se cierran delante
+  seatfly: [SEATA([.15, .08, 1], [0, -1, .15]), SEATA([1, .05, -.15], [0, -1, .1])],
+  // pájaro en máquina / en polea: de delante hacia fuera con los brazos casi rectos
+  revfly: [SEATA([.15, .05, 1], [-.1, .05, 1], -2), SEATA([1, .05, -.2], [1, .05, -.05], -2)],
+  revflystand: [STANDA([.15, .1, 1], [-.1, .05, 1], 4), STANDA([1, .1, -.2], [1, .05, -.05], 4)],
+  // face pull: de brazos estirados a manos junto a las orejas con codos altos
+  facepull: [STANDA([.15, -.25, 1], [0, -.05, 1], 1), STANDA([1, -.1, -.3], [-.45, -.6, .65], 1)],
+  // elevación frontal en polea baja
+  frontraise: [STANDA([.12, 1, .12], [.04, 1, .1], 1), STANDA([.12, -.05, 1], [.04, -.05, 1], 1)],
+  seatcalf: [SEATCALF(0), SEATCALF(3)],
+};
 // Demo 3D con humanoide real (el maniquí SVG queda solo de reserva si el móvil no tiene WebGL)
 const BAD3D = { torso: ['Hips', 'Spine', 'Spine1', 'Spine2'] };
 const badBones = js => js.flatMap(j => { if (BAD3D[j]) return BAD3D[j]; const m = j.endsWith('L') ? 'Right' : 'Left', b = j[0]; return { k: ['UpLeg', 'Leg'], e: ['Arm', 'ForeArm'], s: ['Shoulder', 'Arm'], h: ['UpLeg'], a: ['Leg', 'Foot'], w: ['ForeArm', 'Hand'] }[b]?.map(x => m + x) || []; });
@@ -1923,6 +1957,17 @@ const MANI_CUES = {
   raise: { 1: ['e', 'Codos un poco flexionados'], 2: ['w', 'Hasta la altura del hombro'], 3: ['w', 'Baja controlado'] },
   plank: { 1: ['h', 'Cuello neutro'], 2: ['hip', 'Glúteo y abdomen apretados'] },
   calf: { 1: ['a', 'Sube sobre la punta'], 2: ['a', 'Pausa arriba'], 3: ['a', 'Baja hasta estirar'] },
+  fly: { 1: ['e', 'Codos un poco flexionados, fijos'], 2: ['s', 'Abre hasta estirar el pecho'], 3: ['w', 'Junta las manos delante del pecho'] },
+  flyhi: { 1: ['e', 'Codos fijos, sin doblar más'], 2: ['s', 'Abre controlando arriba'], 3: ['w', 'Cierra hacia abajo, delante de la cadera'] },
+  flylo: { 1: ['e', 'Codos fijos, sin doblar más'], 2: ['s', 'Abre controlando abajo'], 3: ['w', 'Sube y junta a la altura del pecho'] },
+  cablepress: { 1: ['e', 'Codos a unos 45°'], 2: ['s', 'Pecho fuera, hombros atrás'], 3: ['w', 'Empuja y junta delante'] },
+  seatpress: { 1: ['e', 'Codos a unos 45°'], 2: ['s', 'Espalda pegada al respaldo'], 3: ['w', 'Empuja sin bloquear los codos'] },
+  seatfly: { 1: ['e', 'Codos a la altura del hombro'], 2: ['s', 'Abre hasta notar el estiramiento'], 3: ['e', 'Junta los codos delante'] },
+  revfly: { 1: ['w', 'Brazos casi rectos'], 2: ['s', 'Junta las escápulas'], 3: ['w', 'Vuelve controlado'] },
+  revflystand: { 1: ['w', 'Brazos casi rectos'], 2: ['s', 'Junta las escápulas'], 3: ['w', 'Vuelve controlado'] },
+  facepull: { 1: ['e', 'Codos altos'], 2: ['w', 'Manos junto a las orejas'], 3: ['w', 'Estira controlado'] },
+  frontraise: { 1: ['e', 'Codos un poco flexionados'], 2: ['w', 'Hasta la altura del hombro'], 3: ['w', 'Baja controlado'] },
+  seatcalf: { 1: ['a', 'Sube sobre la punta'], 2: ['a', 'Pausa arriba'], 3: ['a', 'Baja hasta estirar'] },
   pushdown: { 1: ['e', 'Codos fijos y pegados'], 2: ['w', 'Extiende del todo'], 3: ['w', 'Sube controlado'] },
   frenchpress: { 1: ['e', 'Codos fijos hacia el techo'], 2: ['w', 'Extiende del todo'], 3: ['w', 'Baja controlado'] },
   dip: { 1: ['s', 'Hombros abajo, pecho adelante'], 2: ['e', 'Codos a 90°'], 3: ['w', 'Empuja hasta bloquear'] },

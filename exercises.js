@@ -596,6 +596,12 @@ for (const [base, info] of EXTRA) VAR(base, CAM_OK.has(info.id) ? info : { ...in
 const PL = EXERCISES.find(e => e.id === 'plancha');
 for (const o of STRETCH) EXERCISES.push({ ...PL, ...o, disc: ['movilidad'], equip: 'peso corporal', loaded: false, target: 30, nocam: true, nodemo: true, checks: [], show: [], phases: ['Preparado', 'Estirando', 'Aguantando', 'Fin'] });
 
+// figura de la demo y la miniatura para máquinas y poleas que no comparten movimiento con su plantilla de cámara
+const FIG_FIX = { 'cruce-poleas-medio': 'fly', 'cruce-poleas-alto': 'flyhi', 'cruce-poleas-bajo': 'flylo', 'pec-deck': 'seatfly',
+  'press-pecho-maquina': 'seatpress', 'press-inclinado-maquina': 'seatpress', 'press-pecho-polea': 'cablepress', 'press-inclinado-polea': 'cablepress',
+  'face-pull': 'facepull', 'posterior-maquina': 'revfly', 'posterior-polea': 'revflystand', 'elevaciones-frontales-polea': 'frontraise', 'gemelos-sentado': 'seatcalf' };
+for (const e of EXERCISES) if (FIG_FIX[e.id]) e.fig = FIG_FIX[e.id];
+
 export const FIGURES = {
   squat: [S([48, 12], [48, 22], [58, 30], [66, 30], [46, 52], [50, 71], [48, 90]), S([56, 32], [54, 41], [64, 46], [72, 46], [32, 64], [58, 66], [48, 90])],
   ohs: [S([48, 14], [48, 24], [46, 12], [44, 1], [47, 52], [50, 71], [48, 90]), S([50, 36], [48, 44], [44, 32], [42, 20], [34, 66], [58, 66], [48, 90])],

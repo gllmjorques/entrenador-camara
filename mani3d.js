@@ -280,7 +280,13 @@ export class Demo3D {
       const band = cyl(.101, .03, plate, 24); band.position.y = .02; g.add(band);
       add('kb' + s, g);
     }
-    if (eq === 'polea' || ['pushdown', 'pulldown', 'cablerow'].includes(fig)) {
+    const TWO = ['fly', 'flyhi', 'flylo', 'cablepress', 'revflystand'];
+    if (TWO.includes(fig)) for (const s of ['L', 'R']) {
+      add('cab' + s, cyl(.006, 1, M('#22e3ff', { emissive: '#22e3ff', emissiveIntensity: .8 }), 8));
+      add('pul' + s, new THREE.Mesh(new THREE.TorusGeometry(.06, .015, 8, 24), iron));
+      add('hd' + s, cyl(.016, .13, metal));
+      const tw = box(.06, 2.3, .06, iron); tw.position.y = 1.15; add('tw' + s, tw);
+    } else if (eq === 'polea' || ['pushdown', 'pulldown', 'cablerow'].includes(fig)) {
       add('cable', cyl(.006, 1, M('#22e3ff', { emissive: '#22e3ff', emissiveIntensity: .8 }), 8));
       add('pulley', new THREE.Mesh(new THREE.TorusGeometry(.06, .015, 8, 24), iron));
       const hd = cyl(.014, 1, metal); add('handle', hd);
@@ -289,7 +295,11 @@ export class Demo3D {
     const bench = (len, wd = .3) => { const g = new THREE.Group(), t = box(wd, .08, len, dark); g.add(t); for (const z of [-len / 2 + .1, len / 2 - .1]) { const l = box(.05, 1, .05, iron); l.position.z = z; l.userData.post = true; g.add(l); } return g; };
     if (['bench', 'frenchpress', 'legcurl'].includes(fig)) add('bench', bench(1.2));
     if (fig === 'thrust') add('shb', bench(1, .34));
-    if (['abduct', 'adduct', 'legext', 'legpress', 'cablerow'].includes(fig)) { add('seat', bench(.42, .44)); if (['abduct', 'adduct', 'legext', 'legpress'].includes(fig)) add('back', box(.44, .62, .07, dark)); }
+    if (['abduct', 'adduct', 'legext', 'legpress', 'cablerow', 'seatpress', 'seatfly', 'revfly', 'seatcalf'].includes(fig)) { add('seat', bench(.42, .44)); if (['abduct', 'adduct', 'legext', 'legpress', 'seatpress', 'seatfly'].includes(fig)) add('back', box(.44, .62, .07, dark)); if (fig === 'revfly') add('chest', box(.36, .5, .07, dark)); }
+    // contractora: almohadillas en los antebrazos; press y pájaro en máquina: asas en las manos
+    if (fig === 'seatfly') for (const s of ['L', 'R']) add('pad' + s, box(.07, .3, .08, dark));
+    if (['seatpress', 'revfly'].includes(fig)) for (const s of ['L', 'R']) add('hd' + s, cyl(.016, .13, metal));
+    if (fig === 'seatcalf') add('knee', box(.5, .06, .16, dark));
     if (fig === 'legpress') add('plat', box(.6, .04, .5, iron));
   }
   place() {
@@ -299,7 +309,7 @@ export class Demo3D {
     const yaw = (o, dir) => { o.rotation.set(0, Math.atan2(dir.x, dir.z), 0); };
     const hL = wb('RightHand'), hR = wb('LeftHand'), hm = hL.clone().add(hR).multiplyScalar(.5);
     const hips = wb('Hips'), neck = wb('Neck'), up = neck.clone().sub(hips).normalize();
-    const lat = wb('LeftUpLeg').sub(wb('RightUpLeg')).normalize(), fwd = new V3().crossVectors(lat, up).normalize();
+    const lat = wb('LeftUpLeg').sub(wb('RightUpLeg')).normalize(), fwd = new V3().crossVectors(lat, up).normalize(), sh0 = wb('LeftArm').add(wb('RightArm')).multiplyScalar(.5);
     const palm = (m) => wb(m + 'HandMiddle1').sub(wb(m + 'Hand')), close = hL.distanceTo(hR) < .22;
     if (P.hbar) { const l = lat.clone().setY(0).normalize(); P.hbar.position.copy(hm).add(new V3(0, .03, 0)); yaw(P.hbar, new V3(-l.z, 0, l.x)); P.hbar.rotateY(Math.PI / 2); floor(P.hbar, P.hbar.position.y); }
     for (const [s, h] of [['L', hL], ['R', hR]]) {
@@ -308,9 +318,26 @@ export class Demo3D {
       if (db) { db.visible = !(close && s === 'R'); db.position.copy(close ? hm : h).add(palm(m).multiplyScalar(close ? .6 : 1)); if (close) orient(db, Y); else orient(db, wb(m + 'HandIndex1').sub(wb(m + 'HandPinky1'))); }
       if (kb) { kb.visible = !(close && s === 'R'); const dir = (close ? hm.clone().sub(wb('LeftForeArm').add(wb('RightForeArm')).multiplyScalar(.5)) : h.clone().sub(wb(m + 'ForeArm'))).normalize(); kb.position.copy(close ? hm : h).add(dir.clone().multiplyScalar(.15)); const ky = dir.clone().negate(), kx = lat.clone().sub(ky.clone().multiplyScalar(lat.dot(ky))); if (kx.lengthSq() < 1e-4) kx.copy(fwd); kx.normalize(); kb.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(kx, ky, new V3().crossVectors(kx, ky))); }
     }
+    for (const [s, h] of [['L', hL], ['R', hR]]) {
+      const m = s === 'L' ? 'Right' : 'Left', side = Math.sign(h.clone().sub(hips).dot(lat)) || (s === 'L' ? -1 : 1), L2 = lat.clone().multiplyScalar(side);
+      if (P['cab' + s]) {
+        const f = fwd.clone().setY(0).normalize(), base = hips.clone().setY(0);
+        const an = this.fig === 'flyhi' ? base.clone().add(L2.clone().multiplyScalar(1)).setY(2.2) : this.fig === 'flylo' ? base.clone().add(L2.clone().multiplyScalar(.9)).setY(.15)
+          : this.fig === 'cablepress' ? base.clone().add(L2.clone().multiplyScalar(.75)).add(f.clone().multiplyScalar(-.7)).setY(sh0.y - .05)
+          : this.fig === 'revflystand' ? base.clone().add(L2.clone().multiplyScalar(-.9)).add(f.clone().multiplyScalar(.8)).setY(sh0.y)
+          : base.clone().add(L2.clone().multiplyScalar(1.05)).setY(sh0.y);
+        const d = an.clone().sub(h); P['cab' + s].position.copy(h).add(d.clone().multiplyScalar(.5)); P['cab' + s].scale.y = d.length(); orient(P['cab' + s], d, Y);
+        P['pul' + s].position.copy(an); yaw(P['pul' + s], f);
+        P['tw' + s].position.set(an.x, 1.15, an.z); P['tw' + s].position.add(d.clone().setY(0).normalize().multiplyScalar(-.08));
+      }
+      if (P['hd' + s]) { P['hd' + s].position.copy(h).add(palm(m).multiplyScalar(.8)); orient(P['hd' + s], wb(m + 'HandIndex1').sub(wb(m + 'HandPinky1')), Y); }
+      if (P['pad' + s]) { const e = wb(m + 'ForeArm'), mid = e.clone().lerp(h, .45), d = h.clone().sub(e); P['pad' + s].position.copy(mid).add(fwd.clone().multiplyScalar(.05)); orient(P['pad' + s], d, Y); }
+    }
+    if (P.chest) { P.chest.position.copy(hips).add(up.clone().multiplyScalar(.36)).add(fwd.clone().multiplyScalar(.17)); P.chest.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(lat, up, fwd)); }
+    if (P.knee) { const kn = wb('LeftLeg').add(wb('RightLeg')).multiplyScalar(.5); P.knee.position.copy(kn).add(new V3(0, .08, 0)); yaw(P.knee, fwd.clone().setY(0)); }
     if (P.cable) {
       const f = fwd.clone().setY(0).normalize();
-      const an = this.fig === 'pulldown' ? hm.clone().setY(Math.max(hm.y + .4, 2.3)) : this.fig === 'pushdown' ? hm.clone().add(f.clone().multiplyScalar(.25)).setY(2.2) : this.fig === 'cablerow' ? hm.clone().add(f.clone().multiplyScalar(1.1)) : hm.clone().add(f.clone().multiplyScalar(.55)).setY(.12);
+      const an = this.fig === 'facepull' ? hips.clone().add(f.clone().multiplyScalar(1.3)).setY(neck.y + .12) : this.fig === 'frontraise' ? hips.clone().add(f.clone().multiplyScalar(-.25)).setY(.12) : this.fig === 'pulldown' ? hm.clone().setY(Math.max(hm.y + .4, 2.3)) : this.fig === 'pushdown' ? hm.clone().add(f.clone().multiplyScalar(.25)).setY(2.2) : this.fig === 'cablerow' ? hm.clone().add(f.clone().multiplyScalar(1.1)) : hm.clone().add(f.clone().multiplyScalar(.55)).setY(.12);
       const d = an.clone().sub(hm); P.cable.position.copy(hm).add(d.clone().multiplyScalar(.5)); P.cable.scale.y = d.length(); orient(P.cable, d, Y);
       P.pulley.position.copy(an); yaw(P.pulley, lat);
       const hd = hR.clone().sub(hL), ln = Math.max(.14, hd.length() + .08); P.handle.position.copy(hm); P.handle.scale.y = ln; orient(P.handle, hd.lengthSq() > 1e-4 ? hd : lat, Y);
@@ -331,7 +358,7 @@ export class Demo3D {
     const hb = out.eq === 'barra de dominadas' || (['pullup', 'muscleup', 'frontlever'].includes(out.fig) && out.eq !== 'máquina') || (out.fig === 'legraise' && out.eq === 'barra');
     const pb = out.eq === 'paralelas' || (['dip', 'lsit'].includes(out.fig) && !['máquina', 'anillas'].includes(out.eq));
     this.hang = hb ? 2.25 : pb ? 1.15 : 0;
-    this.seated = ['abduct', 'adduct', 'legext', 'legpress', 'cablerow'].includes(out.fig);
+    this.seated = ['abduct', 'adduct', 'legext', 'legpress', 'cablerow', 'seatpress', 'seatfly', 'revfly', 'seatcalf'].includes(out.fig);
     this.propsFor(out.fig, out.eq);
     this.pose(out.J, out.low, out.ang);
     this.paint(mus, out.bad || []);
