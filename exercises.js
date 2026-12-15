@@ -97,7 +97,9 @@ const T = {
       ...(o.torsoMax ? [C('torso', 'Inclinación del tronco', 2, R => R.max('torso'), o.torsoMax, o.torsoMax + 14, '°', 'Mantén el tronco más vertical')] : []),
       ...(o.balance ? [C('bal', 'Estabilidad de la cadera', 1, R => R.range('hipX'), 6, 16, 'cm', 'Controla el equilibrio, la cadera se desplaza mucho')] : []),
       ecc(o.ecc ?? 1.2, 0.5),
+      ...((o.fig ?? 'lunge') === 'lunge' ? backChecks(4, 8, 5, 9) : []),
     ],
+    spine: (o.fig ?? 'lunge') === 'lunge',
   }),
   hinge: o => ({
     view: 'lateral', camera: 'Cámara de perfil, cuerpo entero y la barra o pesas visibles.',
@@ -204,7 +206,10 @@ const T = {
       C('elbow', 'Codo quieto', 2, R => R.range('drift'), o.driftTol ?? 15, (o.driftTol ?? 15) + 20, '°', 'Mantén el codo fijo, no lo muevas'),
       C('swing', 'Balanceo del tronco', 2, R => R.range('torso'), 6, 15, '°', 'No balancees el cuerpo para mover el peso'),
       ecc(1.5, 0.6),
+      // de pie (curl, extensiones en polea): echarse atrás arquea la zona lumbar
+      ...(['curl', 'pushdown'].includes(o.fig ?? 'curl') ? backChecks(5, 9, 4, 8) : []),
     ],
+    spine: ['curl', 'pushdown'].includes(o.fig ?? 'curl'),
   }),
   // Máquina de aductores/abductores, sentado y de frente: apertura entre rodillas en % de la anchura de cadera
   hipmachine: o => ({

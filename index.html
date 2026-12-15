@@ -798,6 +798,27 @@ body.enter main [data-view]:not([hidden]) > *:nth-child(n+5){animation-delay:.28
 .wrapact{display:flex;gap:10px;margin-top:12px;width:min(100% - 24px,460px)}.wrapact .btn{flex:1}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9500;background:#1c2a48;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:86vw;text-align:center}
 #toast[hidden]{display:none}
+/* vista de lejos: para leer con el móvil a 2-3 m */
+.farring,.farbig,.farrom,.farmsg{display:none}
+body.live.far .farring{display:block;position:absolute;inset:0;pointer-events:none;border:14px solid transparent;transition:border-color .25s;z-index:2}
+body.live.far .farring.pop{animation:farpop .7s ease-out}
+@keyframes farpop{0%{box-shadow:inset 0 0 0 0 currentColor}30%{box-shadow:inset 0 0 120px 20px currentColor}100%{box-shadow:inset 0 0 0 0 currentColor}}
+body.live.far .farbig{display:flex;position:absolute;left:0;right:0;top:calc(118px + env(safe-area-inset-top));align-items:flex-end;justify-content:center;gap:18px;pointer-events:none;z-index:3;text-shadow:0 4px 24px rgba(0,0,0,.85)}
+body.live.far #farReps{font-size:min(36vw,190px);line-height:.85;color:#fff}
+body.live.far #farScore{font-size:min(16vw,84px);line-height:1;padding-bottom:8px}
+body.live.far #farPh{position:absolute;top:-30px;font:700 22px "Barlow Condensed",Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff;opacity:.9}
+body.live.far .farrom{display:block;position:absolute;right:16px;top:30%;bottom:22%;width:26px;border-radius:13px;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.35);overflow:hidden;z-index:3;pointer-events:none}
+body.live.far .farrom .fl{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--data);transition:height .08s linear}
+body.live.far .farrom .fl.full{background:var(--lime)}
+body.live.far .farrom .tg{position:absolute;left:0;right:0;top:0;height:14%;background:rgba(198,255,61,.25);border-bottom:2px dashed var(--lime);z-index:1}
+body.live.far .farmsg{display:block;position:absolute;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:4;text-align:center;font:700 min(9vw,44px)/1.05 "Barlow Condensed",Inter,sans-serif;text-transform:uppercase;padding:14px 12px;border-radius:16px;transform:translateY(160%);transition:transform .2s;pointer-events:none}
+body.live.far .farmsg.on{transform:none}
+body.live.far .farmsg.good{background:var(--lime);color:#121a00}body.live.far .farmsg.bad{background:var(--bad,#ff3d7f);color:#fff}body.live.far .farmsg.mid{background:var(--amb);color:#1a1000}
+body.live.far .cue{display:none}
+body.live.far .hudtop .hk{display:none}
+body.live.far .setupbox ul,body.live.far .setupbox .tip{display:none}body.live.far .setupbox{top:auto;bottom:calc(190px + env(safe-area-inset-bottom));left:50%;right:auto;transform:translateX(-50%);padding:10px 14px}
+body.live.far.setting .farbig,body.live.far.setting .farrom{display:none}
+body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
 </style>
 </head>
 <body>
@@ -927,6 +948,10 @@ body.enter main [data-view]:not([hidden]) > *:nth-child(n+5){animation-delay:.28
           <div class="loader" id="loader" hidden><div><div class="spin"></div><h3 id="loadMsg">Cargando modelo de postura…</h3><p class="note">Solo la primera vez tarda unos segundos.</p></div></div>
           <div class="empty guide" id="emptyStage"><div id="camHint"></div></div>
           <div class="setupbox" id="setupBox" hidden aria-live="polite"></div>
+          <div class="farring" id="farRing" aria-hidden="true"></div>
+          <div class="farbig" id="farBig" aria-hidden="true"><span class="num" id="farReps">0</span><b class="num" id="farScore"></b><small id="farPh"></small></div>
+          <div class="farrom" id="farRom" aria-hidden="true"><i class="tg"></i><i class="fl" id="farRomF"></i></div>
+          <div class="farmsg" id="farMsg" aria-live="polite"></div>
           <div class="hud" id="hud">
             <div class="hudtop">
               <button class="hbtn" id="hudExit" aria-label="Salir">✕</button>
@@ -937,6 +962,7 @@ body.enter main [data-view]:not([hidden]) > *:nth-child(n+5){animation-delay:.28
             <div class="hudbot">
               <button class="hbtn" id="hudFlip" aria-label="Cambiar cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9a8 8 0 0114-3l2 2M20 15a8 8 0 01-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg></button>
               <button class="hbtn" id="hudVoice" aria-label="Voz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/></svg></button>
+              <button class="hbtn" id="hudFar" aria-label="Vista para ver de lejos" aria-pressed="true"><b style="font-size:17px">Aa</b></button>
               <button class="hbtn" id="hudInfo" aria-label="Ver datos" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
               <button class="btn pri" id="hudEnd">Terminar serie</button>
             </div>

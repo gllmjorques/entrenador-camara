@@ -1132,7 +1132,7 @@ function showSetup(q) {
   const late = S.setupT0 && performance.now() - S.setupT0 > 8000;
   box.innerHTML = `<b>${q.ok ? 'Listo: mantente así' : 'Comprobando colocación'}</b><ul>${q.res.map(r => `<li class="${r[2] ? 'ok' : ''}"><i></i>${r[1]}</li>`).join('')}</ul>${fail ? `<div class="tip">${fail[3]}</div>` : ''}${late && !q.ok ? '<button class="btn" data-force style="margin-top:10px;min-height:38px">Empezar igualmente</button>' : ''}`;
 }
-$('setupBox').addEventListener('click', e => { if (e.target.closest('[data-force]')) { S.ready = true; $('setupBox').hidden = true; showCue('Empezamos. Si la colocación falla, las cifras pueden no ser exactas', false, 3000); } });
+$('setupBox').addEventListener('click', e => { if (e.target.closest('[data-force]')) { S.ready = true; $('setupBox').hidden = true; document.body.classList.remove('setting'); showCue('Empezamos. Si la colocación falla, las cifras pueden no ser exactas', false, 3000); } });
 function qualityWarn() {
   const q = S.q; if (!q || q.n < 10) return '';
   const pct = Math.round(q.ok / q.n * 100); if (pct >= 80) return '';
@@ -1196,9 +1196,9 @@ function renderNums(r) {
   ];
   $('nums').innerHTML = cells.map(([l, v]) => `<div><small>${l}</small><span class="num">${v}</span></div>`).join('');
 }
-function setPhase(i) { [...$('tabs').children].forEach((t, j) => t.classList.toggle('on', j === i)); if (S.ready !== false) $('hudPhase').textContent = S.ex.phases[i] || ''; }
+function setPhase(i) { [...$('tabs').children].forEach((t, j) => t.classList.toggle('on', j === i)); if (S.ready !== false) { $('hudPhase').textContent = S.ex.phases[i] || ''; $('farPh').textContent = S.ex.phases[i] || ''; } }
 function liveUI(on) {
-  document.body.classList.toggle('live', on); if (!on) { document.body.classList.remove('info'); $('hudInfo').setAttribute('aria-pressed', 'false'); }
+  document.body.classList.toggle('live', on); document.body.classList.toggle('far', on && S.far !== false); $('hudFar').setAttribute('aria-pressed', S.far !== false); if (on) { $('farReps').textContent = '0'; $('farScore').textContent = ''; $('farRing').style.borderColor = 'transparent'; $('farRomF').style.height = '0'; } document.body.classList.toggle('setting', on && !S.ready); if (!on) { document.body.classList.remove('info'); $('hudInfo').setAttribute('aria-pressed', 'false'); }
   if (on) { $('hudName').textContent = S.ex.name; $('hudReps').textContent = '0'; $('hudScore').textContent = '–'; $('hudScore').style.color = ''; $('hudRepsL').textContent = S.ex.mode === 'hold' ? 'intentos' : 'reps'; $('hudPhase').textContent = S.mode === 'live' ? 'Colocación' : 'Analizando'; $('hudFlip').hidden = S.mode !== 'live'; }
 }
 $('hudExit').onclick = () => { stopMedia(); liveUI(false); $('emptyStage').hidden = false; out.style.display = 'none'; };
@@ -1292,7 +1292,7 @@ function frame(raw, t, mask) {
     else S.spine = null;
   }
   const vis = Math.min(...ex.need.map(k => parts[k] ? parts[k].v : 1));
-  const sig = ex.sig(m);
+  const sig = ex.sig(m); farRom(sig);
   // velocidad vertical estimada del punto de referencia (m/s, positiva hacia arriba)
   const pt = parts[ex.spd];
   if (S.prevPt && t > S.prevPt.t) { const vy = -(pt.y - S.prevPt.y) * parts.K / 100 / (t - S.prevPt.t); S.v += (vy - S.v) * 0.35; }
@@ -1303,11 +1303,11 @@ function frame(raw, t, mask) {
   const q = setupCheck(P, W, H, ex, vis);
   if (!S.ready) {
     S.okRun = q.ok ? S.okRun + 1 : 0;
-    if (S.okRun >= 15) { S.ready = true; $('hudPhase').textContent = S.ex.phases[0]; $('setupBox').hidden = true; showCue('Listo: empieza cuando quieras', true, 2500); speak('Listo'); }
-    else { if (S.uiTick++ % 4 === 0) showSetup(q); return; }
+    if (S.okRun >= 15) { S.ready = true; $('hudPhase').textContent = S.ex.phases[0]; $('setupBox').hidden = true; showCue('Listo: empieza cuando quieras', true, 2500); document.body.classList.remove('setting'); farMsg('¡Listo! Empieza', 'good', 2000, true); speak('Listo, empieza cuando quieras'); }
+    else { if (S.uiTick++ % 4 === 0) { showSetup(q); const fl = q.res.find(r => !r[2]); if (fl) { farMsg(SHORT(fl[1]), 'mid', 1500); if (fl[1] !== S.lastFail || performance.now() - (S.lastFailT || 0) > 6000) { S.lastFail = fl[1]; S.lastFailT = performance.now(); speak(fl[3]); } } } return; }
   }
   trackQuality(q);
-  if (!q.ok) { if (!S.badSince) S.badSince = t; else if (t - S.badSince > 1.5) { showCue(q.res.find(r => !r[2])[3], false, 2600); S.badSince = t + 2; } } else S.badSince = 0;
+  if (!q.ok) { if (!S.badSince) S.badSince = t; else if (t - S.badSince > 1.5) { const fl = q.res.find(r => !r[2]); showCue(fl[3], false, 2600); farMsg(SHORT(fl[1]), 'mid'); speak(fl[3]); S.badSince = t + 2; } } else S.badSince = 0;
   if (vis < 0.45) { lost(t); return; }
   S.lostSince = 0;
   const ev = S.eng.push(t, m, sig, Math.abs(S.v));
@@ -1492,6 +1492,21 @@ class HoldEngine {
 
 /* ---------- Feedback por repetición ---------- */
 let cueTimer = 0, lastSpeak = 0;
+// vista de lejos: mensaje corto y enorme (2-4 palabras); la explicación larga va por voz
+let farT = 0;
+function farMsg(text, kind = 'bad', ms = 2400, prio = false) { if (!prio && performance.now() < (S.farHold || 0)) return; if (prio) S.farHold = performance.now() + ms; const m = $('farMsg'); m.textContent = text; m.className = 'farmsg on ' + kind; clearTimeout(farT); farT = setTimeout(() => m.classList.remove('on'), ms); }
+const SHORT = s => { let w = String(s).replace(/\(.*?\)/g, '').split(/[:,.]/)[0].trim().split(/\s+/); if (w.join(' ').length <= 24) return w.join(' '); w = w.slice(0, 4); while (w.length > 1 && /^(a|al|la|el|de|del|los|las|y|en|con|sin|que)$/i.test(w.at(-1))) w.pop(); return w.join(' '); };
+function farRep(n, score, worst) {
+  $('farReps').textContent = n; const c = scoreCol(score); $('farScore').textContent = score; $('farScore').style.color = c;
+  const r = $('farRing'); r.style.borderColor = c; r.style.color = c; r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop');
+  farMsg(worst ? SHORT(worst.label) : '¡Muy bien!', worst ? (score >= 60 ? 'mid' : 'bad') : 'good', worst ? 2600 : 1400, true);
+}
+function farRom(sig) {
+  const ex = S.ex; if (!ex || ex.mode === 'hold' || ex.start == null || ex.end == null || !isFinite(sig)) return;
+  const f = Math.max(0, Math.min(1, (sig - ex.start) / (ex.end - ex.start))), el = $('farRomF'); el.style.height = (f * 100).toFixed(1) + '%'; el.classList.toggle('full', f >= .86);
+}
+S.far = store.get('far', true);
+$('hudFar').onclick = () => { S.far = !S.far; store.set('far', S.far); document.body.classList.toggle('far', S.far && document.body.classList.contains('live')); $('hudFar').setAttribute('aria-pressed', S.far); };
 function showCue(text, good, ms = 2600) {
   const c = $('cue'); c.textContent = text; c.className = 'cue on' + (good ? ' good' : '');
   clearTimeout(cueTimer); cueTimer = setTimeout(() => c.classList.remove('on'), ms);
@@ -1504,8 +1519,8 @@ function speak(text) {
 function onRep(rep) {
   const bl = curBlock();
   if (rep.partial) {
-    if (bl && bl.range && bl.range !== 'full') { S.blk.part++; $('hudReps').textContent = S.blk.part; showCue(`Media rep ${S.blk.part}/${bl.reps}`, true, 900); speak(String(S.blk.part)); blockProgress(); return; }
-    showCue('Rep incompleta, no cuenta: haz el recorrido entero', false); speak('Recorrido incompleto'); return; }
+    if (bl && bl.range && bl.range !== 'full') { S.blk.part++; $('hudReps').textContent = S.blk.part; $('farReps').textContent = S.blk.part; showCue(`Media rep ${S.blk.part}/${bl.reps}`, true, 900); speak(String(S.blk.part)); blockProgress(); return; }
+    showCue('Rep incompleta, no cuenta: haz el recorrido entero', false); farMsg('Rango incompleto', 'bad'); speak('Recorrido incompleto'); return; }
   S.reps.push(rep); const n = S.reps.length, ex = S.ex, unit = ex.mode === 'hold' ? 'intento' : 'rep';
   if (S.ctx?.amrap && ex.mode !== 'hold' && n >= S.ctx.target) { showCue(`¡${n} reps! Siguiente ejercicio`, true, 900); speak('Siguiente'); setTimeout(() => { if (!S.running) return; endSet(); if (S.result) { $('report').close(); $('nextSet').click(); } }, 600); }
   else if (bl) blockProgress(); else { const rr = S.ctx ? +(store.get('wo', null)?.items[S.ctx.i]?.repRest || 0) : +(S.repRest || 0); if (rr > 0 && ex.mode !== 'hold') startRepPause(rr); }
@@ -1514,6 +1529,7 @@ function onRep(rep) {
   $('exMeta').textContent = `vista ${ex.view} · ${unit} ${n}`;
   const worst = rep.checks.filter(c => c.s < 0.7).sort((a, b) => a.s * a.w - b.s * b.w)[0];
   const U1 = unit[0].toUpperCase() + unit.slice(1), extra = ex.mode === 'hold' ? ` (${rep.hold.toFixed(1)} s)` : '';
+  farRep(n, rep.score, worst);
   if (worst) { showCue(`${U1} ${n}${extra}: ${worst.cue}`, false, 3200); speak(`${n}. ${worst.cue}`); }
   else { showCue(`${U1} ${n}${extra}: ¡muy bien! ${rep.score}/100`, true); speak(String(n)); }
   const b = $('banner'); b.hidden = false; b.className = 'banner' + (worst ? '' : ' good'); b.textContent = worst ? worst.cue : 'Rep limpia: mantén esta técnica';
