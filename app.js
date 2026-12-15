@@ -881,7 +881,7 @@ async function loadModel() {
   let buf;
   try { const r = await fetch('./models/pose_landmarker_full.task'); if (!r.ok) throw 0; buf = new Uint8Array(await r.arrayBuffer()); }
   catch { const { MODEL_B64 } = await import('./models/pose_model.js'); const s = atob(MODEL_B64); buf = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) buf[i] = s.charCodeAt(i); }
-  const opts = d => ({ baseOptions: { modelAssetBuffer: buf, delegate: d }, runningMode: 'VIDEO', numPoses: 1, outputSegmentationMasks: true, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+  const opts = d => ({ baseOptions: { modelAssetBuffer: buf, delegate: d }, runningMode: 'VIDEO', numPoses: 1, outputSegmentationMasks: false, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
   try { landmarker = await PoseLandmarker.createFromOptions(files, opts('GPU')); }
   catch { landmarker = await PoseLandmarker.createFromOptions(files, opts('CPU')); }
   $('loader').hidden = true;
@@ -1057,7 +1057,10 @@ function begin() {
   $('flipBtn').hidden = S.mode !== 'live';
   S.running = true; resetSet(); S.smooth = null; S.spine = null; S.angV = {}; S.lastVT = -1; $('endBtn').disabled = false; liveUI(true);
   if (S.mode === 'live') showSetup(null); else showCue('Analizando vídeo…', true, 3000);
-  requestAnimationFrame(loop);
+  // la silueta (máscara) solo se calcula en los ejercicios que miden la espalda: en el resto ahorra trabajo al móvil
+  const seg = !!S.ex?.spine;
+  if (landmarker && landmarker.__seg !== seg && landmarker.setOptions) landmarker.setOptions({ outputSegmentationMasks: seg }).then(() => { landmarker.__seg = seg; }).catch(e => console.warn(e)).finally(() => requestAnimationFrame(loop));
+  else requestAnimationFrame(loop);
 }
 $('camBtn').onclick = startCamera;
 function setFacing(f) { S.facing = f; store.set('facing', f); $('camPick').querySelectorAll('[data-face]').forEach(b => b.setAttribute('aria-pressed', b.dataset.face === f)); }
@@ -2135,7 +2138,7 @@ function animateManis(t) {
     const err = !!MANI_ERR[ex.fig] && (window.__maniErr ?? cyc % 2 === 1);
     label = err ? 'Error típico: ' + MANI_ERR[ex.fig].t : ph[pi] ?? ph.at(-1);
     const box = svg.parentNode;
-    if (box.classList.contains('m3d')) { draw3D(box, ex, k, pi, err); g.style.opacity = op; }
+    if (box.classList.contains('m3d')) { if (!S.running) draw3D(box, ex, k, pi, err); g.style.opacity = op; } // con la cámara en marcha, la demo 3D se pausa
     else { g.innerHTML = maniInner(ex, k, { ph: pi, err }); g.style.opacity = op; }
     if (lb) { lb.textContent = label; lb.classList.toggle('bad', err); }
   }
