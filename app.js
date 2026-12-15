@@ -126,6 +126,18 @@ function weekSets() {
   store.get('hist', []).filter(h => h.d && h.d >= m0 && !h.wo).forEach(h => out.push({ ex: h.ex }));
   return out;
 }
+// Muchos ejercicios no tienen tabla de rangos propia: se estima a partir de otro del mismo músculo principal,
+// corrigiendo por el material (con mancuernas o kettlebell se mueve menos peso por mano que con barra).
+(function fillStandards() {
+  const EQF = { barra: 1, máquina: .9, polea: .75, mancuernas: .45, kettlebell: .45 }, f = e => (/smith/.test(e.id) ? .95 : EQF[e.equip] ?? 1);
+  const refs = {}; for (const e of EXERCISES) { const sd = STANDARDS[e.id], p = EX_MUSCLES[e.id]?.p?.[0]; if (sd && p) (refs[p + '|' + sd[0]] ??= []).push(e); }
+  for (const e of EXERCISES) {
+    if (STANDARDS[e.id] || e.nomodel) continue; const p = EX_MUSCLES[e.id]?.p?.[0]; if (!p) continue;
+    const kind = e.mode === 'hold' ? 'hold' : e.loaded ? 'bw' : 'reps', cand = refs[p + '|' + kind]; if (!cand?.length) continue;
+    const r = cand.find(x => x.equip === e.equip) || cand[0], sd = STANDARDS[r.id];
+    STANDARDS[e.id] = kind === 'bw' ? ['bw', ...sd.slice(1).map(v => Math.round(v * f(e) / f(r) * 100) / 100)] : [...sd];
+  }
+})();
 // Rango personal por músculo. Se guarda en pt.ranks con versión, peso corporal y fecha para poder subirlo a un ranking global más adelante.
 function computeRanks() {
   const bw = store.get('profile', null)?.bw || 75, best = {};
