@@ -346,14 +346,14 @@ export const PROGRAMS = [
   },
   {
     id: 'guillem-5-2pierna', name: 'Rutina 5 días (2 días pierna)', disc: 'hipertrofia', level: 'Intermedio', days: 5, equip: ['máquina', 'mancuernas', 'barra', 'polea'],
-    desc: 'De lunes a viernes: empujes, pierna, tracción, pierna y torso (pierna martes y jueves). Mucha máquina y polea para trabajar cerca del fallo con buena técnica, y un press de pecho al final de los días de pierna.',
+    desc: 'De lunes a viernes: empujes, pierna, tracción, pierna y torso (pierna martes y jueves). Mucha máquina y polea para trabajar cerca del fallo con buena técnica,.',
     phases: [
       P('Hipertrofia', 8, 'Sube peso cuando hagas todas las reps válidas con nota 85 o más', [
         S('Lunes · Empujes', [E('press-banca-mancuernas', 3, '8-12', 90), E('press-mancuernas-sentado', 3, '8-12', 90), E('press-inclinado-maquina', 3, '8-12', 90), E('pec-deck', 3, '10-15', 60), E('triceps-polea', 3, '10-15', 60), E('elevaciones', 3, '12-15', 60)]),
-        S('Martes · Pierna (cuádriceps)', [E('sentadilla-hack', 3, '8-12', 120), E('prensa', 3, '10-12', 120), E('zancada-mancuernas', 3, '10-12', 90), E('extension-cuadriceps', 3, '12-15', 60), E('aductores-maquina', 3, '12-15', 60), E('press-banca', 3, '8-10', 120)]),
+        S('Martes · Pierna (cuádriceps)', [E('sentadilla-hack', 3, '8-12', 120), E('prensa', 3, '10-12', 120), E('zancada-mancuernas', 3, '10-12', 90), E('extension-cuadriceps', 3, '12-15', 60), E('aductores-maquina', 3, '12-15', 60)]),
         S('Miércoles · Tracción', [E('remo-t', 3, '8-12', 90), E('jalon', 3, '8-12', 90), E('remo-maquina', 3, '8-12', 75), E('pullover-polea', 3, '10-15', 60), E('curl-polea', 3, '10-12', 60), E('curl', 3, '10-12', 60)]),
-        S('Jueves · Pierna (femoral y glúteo)', [E('pm-piernas-rigidas', 3, '8-10', 120), E('hip-thrust-maquina', 3, '10-12', 90), E('curl-femoral-sentado', 3, '10-12', 60), E('abductores-maquina', 3, '12-15', 60), E('gemelos-sentado', 3, '12-15', 60), E('press-inclinado-smith', 3, '8-10', 90)]),
-        S('Viernes · Torso', [E('press-pecho-maquina', 3, '8-12', 90), E('jalon-maquina', 3, '8-12', 90), E('press-hombro-maquina', 3, '8-12', 90), E('remo-polea', 3, '10-12', 75), E('fondos-maquina', 3, '10-12', 75), E('curl', 3, '10-12', 60), E('press-banca', 3, '8-10', 120)]),
+        S('Jueves · Pierna (femoral y glúteo)', [E('pm-piernas-rigidas', 3, '8-10', 120), E('hip-thrust-maquina', 3, '10-12', 90), E('curl-femoral-sentado', 3, '10-12', 60), E('abductores-maquina', 3, '12-15', 60), E('gemelos-sentado', 3, '12-15', 60)]),
+        S('Viernes · Torso', [E('press-pecho-maquina', 3, '8-12', 90), E('jalon-maquina', 3, '8-12', 90), E('press-hombro-maquina', 3, '8-12', 90), E('remo-polea', 3, '10-12', 75), E('fondos-maquina', 3, '10-12', 75), E('curl', 3, '10-12', 60)]),
       ]),
     ],
   },
