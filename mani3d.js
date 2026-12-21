@@ -200,7 +200,7 @@ export class Demo3D {
     const th = ang * Math.PI / 180, c = new THREE.Vector3(0, 0, 0);
     if (!this.camFit) {
       const ps = Object.values(B).map(b => b.getWorldPosition(new THREE.Vector3())), ys = ps.map(v => v.y), xs = ps.map(v => v.x), zs = ps.map(v => v.z);
-      const top = Math.max(Math.max(...ys) + .12, ['snatch', 'clean', 'jerk', 'ohs', 'press'].includes(this.fig) ? 2.3 : 0), bot = Math.min(0, ...ys);
+      const top = Math.max(Math.max(...ys) + .12, ['snatch', 'clean', 'jerk', 'ohs', 'press'].includes(this.fig) ? 2.3 : 0, this.hang ? this.hang + .45 : 0), bot = Math.min(0, ...ys);
       this.camFit = { cy: (top + bot) / 2, cx: this.bar ? 0 : (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2, h: top - bot + .3, w: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), this.bar ? 2.2 : 0) + .35 };
     }
     const f = this.camFit; c.set(f.cx, f.cy, f.cz);
@@ -311,7 +311,7 @@ export class Demo3D {
     const hips = wb('Hips'), neck = wb('Neck'), up = neck.clone().sub(hips).normalize();
     const lat = wb('LeftUpLeg').sub(wb('RightUpLeg')).normalize(), fwd = new V3().crossVectors(lat, up).normalize(), sh0 = wb('LeftArm').add(wb('RightArm')).multiplyScalar(.5);
     const palm = (m) => wb(m + 'HandMiddle1').sub(wb(m + 'Hand')), close = hL.distanceTo(hR) < .22;
-    if (P.hbar) { const l = lat.clone().setY(0).normalize(); P.hbar.position.copy(hm).add(new V3(0, .03, 0)); yaw(P.hbar, new V3(-l.z, 0, l.x)); P.hbar.rotateY(Math.PI / 2); floor(P.hbar, P.hbar.position.y); }
+    if (P.hbar) { const hd = hR.clone().sub(hL).setY(0), l = hd.length() > .15 ? hd.normalize() : lat.clone().setY(0).normalize(); P.hbar.position.copy(hm).add(new V3(0, .03, 0)); P.hbar.rotation.set(0, Math.atan2(-l.z, l.x), 0); /* la barra va de mano a mano */ floor(P.hbar, P.hbar.position.y); }
     for (const [s, h] of [['L', hL], ['R', hR]]) {
       if (P['pb' + s]) { const f = fwd.clone().setY(0).normalize(); P['pb' + s].position.copy(h).add(new V3(0, -.03, 0)); yaw(P['pb' + s], f); floor(P['pb' + s], P['pb' + s].position.y); }
       const m = s === 'L' ? 'Right' : 'Left', db = P['db' + s], kb = P['kb' + s];
