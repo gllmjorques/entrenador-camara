@@ -782,10 +782,13 @@ let rest = null;
 function startRest(wo, i, j, reps = null) {
   const it = wo.items[i]; let next, kind = 'set', total = it.rest;
   const nj = it.sets.findIndex(s => !s.done);
+  let ti = i;
   if (nj >= 0) next = `${EX(it.ex).name} · serie ${nj + 1}`;
-  else { const n = nextPending(wo, i); if (n >= 0) { woMutate(w => { w.cur = n; }); wo.cur = n; kind = 'ex'; total = store.get('restEx', 120); } next = n >= 0 ? EX(wo.items[n].ex).name : 'Terminar entreno'; }
+  else { const n = nextPending(wo, i); ti = n; if (n >= 0) { woMutate(w => { w.cur = n; }); wo.cur = n; kind = 'ex'; total = store.get('restEx', 120); } next = n >= 0 ? EX(wo.items[n].ex).name : 'Terminar entreno'; }
   closeRest(); woMutate(w => { w.restFrom = Date.now(); });
-  runRest(total, next, kind, null, reps, i);
+  // manos libres: si la serie se hizo con cámara, al acabar el descanso se abre sola la cámara de la siguiente serie
+  const hfGo = S.hfAuto && ti >= 0 && !EX(wo.items[ti].ex).nocam ? () => { const w = store.get('wo', null), x = w?.items[ti]; if (!x) return; const j = x.sets.findIndex(q => !q.done); if (j < 0) return; openExercise(x.ex, { i: ti, j, kg: x.sets[j].kg, reps: x.reps }); startCamera(); } : null;
+  runRest(total, next, kind, hfGo, reps, i); if (hfGo) rest.auto = true;
 }
 // Descanso grande (se lee a 3 m): entre series usa el descanso del ejercicio; entre ejercicios, el suyo propio (2 min por defecto).
 // Los ±15 s se recuerdan para la próxima vez. Pitidos en 3-2-1 y al terminar, y voz a los 10 s y al acabar.
@@ -808,7 +811,7 @@ function tickRest() {
   if (!rest) return;
   const left = (rest.end - Date.now()) / 1000;
   if (left <= 0) {
-    if (!rest.over) { rest.over = true; try { navigator.vibrate?.([200, 100, 200]); } catch { } beep(1320, 420, .35); speakWo('Descanso terminado. Siguiente: ' + rest.next); $('restBar').classList.add('over'); $('restSkip').textContent = 'Empezar serie'; $('restNext').textContent = 'Tiempo extra · ' + rest.next; }
+    if (!rest.over) { rest.over = true; try { navigator.vibrate?.([200, 100, 200]); } catch { } beep(1320, 420, .35); speakWo('Descanso terminado. Siguiente: ' + rest.next); if (rest.auto && rest.onGo) { const r0 = rest; setTimeout(() => { if (rest === r0) { const go = rest.onGo; stopRest(); go(); } }, 3000); } $('restBar').classList.add('over'); $('restSkip').textContent = 'Empezar serie'; $('restNext').textContent = 'Tiempo extra · ' + rest.next; }
     $('restT').textContent = '+' + mmss(-left); $('restTr').style.width = '100%';
   } else { $('restT').textContent = mmss(left); $('restTr').style.width = (left / rest.total * 100) + '%'; const s = Math.ceil(left);
     if (s <= 3 && !rest.said[s]) { rest.said[s] = 1; beep(880, 120); } if (s === 10 && !rest.said[10] && rest.total > 15) { rest.said[10] = 1; speakWo('10 segundos'); } }
@@ -1287,7 +1290,7 @@ function openExercise(id, ctx = null) {
 function resetSet() {
   const ex = S.ex; S.blk = { i: 0, base: 0, part: 0, t0: Date.now(), done: false }; clearTimeout(S.blkT); hideRepPause(); setTimeout(updBlkHud, 0);
   S.eng = ex.mode === 'hold' ? new HoldEngine(ex) : new RepEngine(ex);
-  S.ready = S.mode !== 'live'; S.setupT0 = performance.now(); S.okRun = 0; S.badSince = 0; S.q = { n: 0, ok: 0, fails: {}, tips: {} }; S.uiTick = 0; $('setupBox').hidden = true; S.reps = []; S.hist = []; S.trail = []; S.frames = 0; S.posed = 0; S.prevPt = null; S.v = 0; S.lastCue = null;
+  S.ready = S.mode !== 'live'; S.setupT0 = performance.now(); S.okRun = 0; S.cd = null; S.autoEnding = false; S.lastRepT = 0; S.hfLost = 0; S.hfAuto = false; S.badSince = 0; S.q = { n: 0, ok: 0, fails: {}, tips: {} }; S.uiTick = 0; $('setupBox').hidden = true; S.reps = []; S.hist = []; S.trail = []; S.frames = 0; S.posed = 0; S.prevPt = null; S.v = 0; S.lastCue = null;
   $('exMeta').textContent = ex.nocam ? `${ex.group} · ${ex.equip} · ${ex.level} · ${ex.muscles}` : `vista ${ex.view} · ${ex.group.toLowerCase()} · sin reps aún`;
   $('lastScore').textContent = '–'; $('lastScore').style.color = '';
   $('tabs').innerHTML = ex.phases.map(p => `<span>${esc(p)}</span>`).join('');
@@ -1319,11 +1322,12 @@ function renderNums(r) {
 }
 function setPhase(i) { [...$('tabs').children].forEach((t, j) => t.classList.toggle('on', j === i)); if (S.ready !== false) { $('hudPhase').textContent = S.ex.phases[i] || ''; $('farPh').textContent = S.ex.phases[i] || ''; } }
 function liveUI(on) {
-  document.body.classList.toggle('live', on); document.body.classList.toggle('far', on && S.far !== false); $('hudFar').setAttribute('aria-pressed', S.far !== false); if (on) { $('farReps').textContent = '0'; $('farScore').textContent = ''; $('farRing').style.borderColor = 'transparent'; $('farRomF').style.height = '0'; $('farSpdF').style.height = '0'; $('farSpdF').style.background = ''; $('farVn').textContent = ''; $('farVd').textContent = ''; $('farV').style.visibility = 'hidden'; for (const k of ['farRomP', 'farSpdP']) $(k).style.display = 'none'; S.romPk = 0; S.spdPk = 0; } document.body.classList.toggle('setting', on && !S.ready); if (!on) { document.body.classList.remove('info'); $('hudInfo').setAttribute('aria-pressed', 'false'); }
+  document.body.classList.toggle('live', on); document.body.classList.toggle('far', on && S.far !== false); $('hudFar').setAttribute('aria-pressed', S.far !== false); $('hudHF').setAttribute('aria-pressed', store.get('handsFree', true)); if (on) { $('farReps').textContent = '0'; $('farScore').textContent = ''; $('farRing').style.borderColor = 'transparent'; $('farRomF').style.height = '0'; $('farSpdF').style.height = '0'; $('farSpdF').style.background = ''; $('farVn').textContent = ''; $('farVd').textContent = ''; $('farV').style.visibility = 'hidden'; for (const k of ['farRomP', 'farSpdP']) $(k).style.display = 'none'; S.romPk = 0; S.spdPk = 0; } document.body.classList.toggle('setting', on && !S.ready); if (!on) { document.body.classList.remove('info'); $('hudInfo').setAttribute('aria-pressed', 'false'); }
   if (on) { $('hudName').textContent = S.ex.name; $('hudReps').textContent = '0'; $('hudScore').textContent = '–'; $('hudScore').style.color = ''; $('hudRepsL').textContent = S.ex.mode === 'hold' ? 'intentos' : 'reps'; $('hudPhase').textContent = S.mode === 'live' ? 'Colocación' : 'Analizando'; $('hudFlip').hidden = S.mode !== 'live'; }
 }
 $('hudExit').onclick = () => { stopMedia(); liveUI(false); $('emptyStage').hidden = false; out.style.display = 'none'; };
 $('hudEnd').onclick = () => endSet();
+$('hudHF').onclick = () => { const v = !store.get('handsFree', true); store.set('handsFree', v); $('hudHF').setAttribute('aria-pressed', v); toast(v ? 'Manos libres: la serie empieza y termina sola' : 'Manos libres desactivado'); };
 $('hudFlip').onclick = () => $('flipBtn').click();
 $('hudVoice').onclick = () => $('voiceBtn').click();
 $('hudInfo').onclick = () => { const on = !document.body.classList.contains('info'); document.body.classList.toggle('info', on); $('hudInfo').setAttribute('aria-pressed', on); if (on) drawGraph(); };
@@ -1436,6 +1440,10 @@ function frame(raw, t, mask) {
   if (!S.ready && S.refPt) drawRefGuide(S.refPt, W, H, mirror);
   if (!S.ready) {
     S.okRun = q.ok ? S.okRun + 1 : 0;
+    if (S.okRun >= 15 && HF() && !S.cd) { S.cd = { t0: t, n: 4 }; $('setupBox').hidden = true; speak('Listo. Colócate en la posición inicial'); }
+    if (S.cd) { const k = 3 - Math.floor(t - S.cd.t0 - 1); if (k < S.cd.n && k >= 1) { S.cd.n = k; farMsg(String(k), 'good', 900, true); beep(880, 120); }
+      if (t - S.cd.t0 >= 4) { S.cd = null; S.ready = true; $('hudPhase').textContent = S.ex.phases[0]; document.body.classList.remove('setting'); farMsg('¡Ya!', 'good', 1500, true); beep(1320, 300, .3); speak('Ya'); }
+      return; }
     if (S.okRun >= 15) { S.ready = true; $('hudPhase').textContent = S.ex.phases[0]; $('setupBox').hidden = true; showCue('Listo: empieza cuando quieras', true, 2500); document.body.classList.remove('setting'); farMsg('¡Listo! Empieza', 'good', 2000, true); speak('Listo, empieza cuando quieras'); }
     else { if (S.uiTick++ % 4 === 0) { showSetup(q); const fl = q.res.find(r => !r[2]); if (fl) { farMsg(fl[4] || SHORT(fl[1]), 'mid', 1500); if (fl[1] !== S.lastFail || performance.now() - (S.lastFailT || 0) > 6000) { S.lastFail = fl[1]; S.lastFailT = performance.now(); speak(fl[3]); } } } return; }
   }
@@ -1448,9 +1456,27 @@ function frame(raw, t, mask) {
   S.hist.push({ t, p: S.eng.p, v: Math.abs(S.v) }); while (S.hist.length && t - S.hist[0].t > 12) S.hist.shift();
   setPhase(S.eng.phase());
   if (ev) onRep(ev);
+  S.hfLost = 0; hfTick(t, S.eng.state === 'start' || S.eng.state === 'top');
   drawGraph();
 }
+// Manos libres: la serie termina sola cuando dejas de hacer reps (o sales del plano) y el informe pasa solo al descanso
+const HF = () => S.mode === 'live' && store.get('handsFree', true);
+function hfTick(t, still) {
+  if (!HF() || !S.ready || S.autoEnding || S.running === false || !S.reps.length || S.ex.mode === 'hold' || S.ctx?.amrap) return;
+  const idle = (performance.now() - S.lastRepT) / 1000, n = S.reps.length, rmin = +$('rmin').value || 8, rmax = Math.max(rmin, +$('rmax').value || 12);
+  const lim = n >= rmax ? 3 : n >= rmin ? 6 : 12, gone = S.hfLost && t - S.hfLost > 4;
+  if (gone || (still && idle > lim)) { S.autoEnding = true; S.hfAuto = true; farMsg('Serie terminada', 'good', 2500, true); beep(1320, 300, .3); speak(`Serie terminada. ${n} repeticiones`); setTimeout(() => { if (S.running !== false) { endSet(); hfReport(); } }, 1500); }
+}
+// tras el fin automático, el informe pasa solo al descanso en 6 s (tocar la pantalla lo para)
+function hfReport() {
+  if (!S.hfAuto || !$('report').open) return;
+  const b = $('nextSet'), lbl = b.textContent; let k = 7; S.hfCancel = false; clearTimeout(S.hfT);
+  const tick = () => { if (!$('report').open || S.hfCancel) { b.textContent = lbl; return; } if (--k <= 0) { b.textContent = lbl; b.click(); return; } b.textContent = `${lbl} · ${k}`; S.hfT = setTimeout(tick, 1000); };
+  tick();
+}
+$('report').addEventListener('pointerdown', () => { S.hfCancel = true; });
 function lost(t) {
+  if (!S.hfLost) S.hfLost = t; hfTick(t, false);
   if (!S.lostSince) S.lostSince = t;
   if (t - S.lostSince > 1.2) { showCue('No te veo bien. ' + S.ex.camera, false, 2500); S.lostSince = t + 2; }
 }
@@ -1675,7 +1701,7 @@ function onRep(rep) {
   if (rep.partial) {
     if (bl && bl.range && bl.range !== 'full') { S.blk.part++; $('hudReps').textContent = S.blk.part; $('farReps').textContent = S.blk.part; showCue(`Media rep ${S.blk.part}/${bl.reps}`, true, 900); speak(String(S.blk.part)); blockProgress(); return; }
     showCue('Rep incompleta, no cuenta: haz el recorrido entero', false); farMsg('Rango incompleto', 'bad'); speak('Recorrido incompleto'); return; }
-  S.reps.push(rep); const n = S.reps.length, ex = S.ex, unit = ex.mode === 'hold' ? 'intento' : 'rep';
+  S.lastRepT = performance.now(); S.reps.push(rep); const n = S.reps.length, ex = S.ex, unit = ex.mode === 'hold' ? 'intento' : 'rep';
   if (S.ctx?.amrap && ex.mode !== 'hold' && n >= S.ctx.target) { showCue(`¡${n} reps! Siguiente ejercicio`, true, 900); speak('Siguiente'); setTimeout(() => { if (!S.running) return; endSet(); if (S.result) { $('report').close(); $('nextSet').click(); } }, 600); }
   else if (bl) blockProgress(); else { const rr = S.ctx ? +(store.get('wo', null)?.items[S.ctx.i]?.repRest || 0) : +(S.repRest || 0); if (rr > 0 && ex.mode !== 'hold') startRepPause(rr); }
   $('hudReps').textContent = n; $('hudScore').textContent = rep.score; $('hudScore').style.color = scoreCol(rep.score);
@@ -1850,7 +1876,7 @@ $('nextSet').onclick = () => {
   }
   const r = store.get('w.' + S.ex.id, null); if (r != null && !S.ctx) $('weight').value = r;
   const goOn = () => { if (S.mode === 'live') startCamera(); else resetSet(); };
-  if (S.mode === 'live' && !S.ctx) { const lastReps = S.reps.slice(); stopMedia(); runRest(store.get('restFree', 90), `${S.ex.name} · otra serie`, 'free', goOn, lastReps); } else goOn();
+  if (S.mode === 'live' && !S.ctx) { const lastReps = S.reps.slice(), au = S.hfAuto; stopMedia(); runRest(store.get('restFree', 90), `${S.ex.name} · otra serie`, 'free', goOn, lastReps); rest.auto = au; } else goOn();
 };
 $('closeRep').onclick = () => { $('report').close(); if (S.ctx) { resetSet(); if (S.mode === 'live') startCamera(); } else leaveSession(); };
 function endHold(ex, reps, date) {
