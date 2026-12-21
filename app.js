@@ -1019,16 +1019,53 @@ function exPlan(exId, sets, target, prevWos) {
   const last = prevWos.slice().reverse().find(w => w.sets.some(s => s.ex === exId)), ls = last ? last.sets.filter(s => s.ex === exId) : [];
   const best = ss => Math.max(0, ...ss.filter(s => s.kg && s.reps).map(s => e1rm(s.kg, s.reps))), lsc = ls.filter(s => s.score != null);
   const cmp = last ? { d: last.d, rm: best(sets) && best(ls) ? Math.round((best(sets) - best(ls)) * 10) / 10 : null, sc: avg != null && lsc.length ? avg - Math.round(lsc.reduce((a, s) => a + s.score, 0) / lsc.length) : null, top: top - Math.max(0, ...ls.map(s => s.kg || 0)) } : null;
-  return { ex: exId, name: e.name, k, kg, t, why, bio, cmp, sets: sets.map(s => ({ kg: s.kg, reps: s.reps, score: s.score })), hold, fails };
+  // tendencia: los mismos datos en las últimas sesiones de este ejercicio (la actual, al final)
+  const hist = { avg: [], rom: [], loss: [], back: [], v0: [] };
+  for (const w of [...prevWos.filter(w => w.sets.some(s => s.ex === exId)).slice(-5), { sets: sets.map(s => ({ ...s, ex: exId })) }]) {
+    const ss = w.sets.filter(s => s.ex === exId), sc = ss.filter(s => s.score != null), bb = ss.map(s => s.bio).filter(Boolean);
+    const mn = k => { const v = bb.map(b => b[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    hist.avg.push(sc.length ? Math.round(sc.reduce((a, s) => a + s.score, 0) / sc.length) : null); hist.rom.push(rnd(mn('rom'))); hist.loss.push(rnd(mn('loss')));
+    hist.back.push(bb.some(b => b.back != null) ? Math.max(...bb.map(b => b.back ?? 0)) : null); hist.v0.push(mn('v0') == null ? null : Math.round(mn('v0') * 100) / 100);
+  }
+  return { ex: exId, name: e.name, k, kg, t, why, bio, cmp, hist, sets: sets.map(s => ({ kg: s.kg, reps: s.reps, score: s.score })), hold, fails };
+}
+// tarjetas de métricas del informe: cifra grande, rango objetivo y tendencia frente a sesiones anteriores
+const MCARD = [
+  { k: 'avg', lab: 'Técnica', u: '', tgt: [85, 100], up: 1 },
+  { k: 'rom', lab: 'Rango de movimiento', u: '%', tgt: [90, 100], up: 1 },
+  { k: 'loss', lab: 'Caída de velocidad', u: '%', tgt: [0, 10], up: -1 },
+  { k: 'v0', lab: 'Velocidad', u: ' m/s', tgt: null, up: 1, dec: 2 },
+  { k: 'back', lab: 'Curva de espalda', u: ' cm', tgt: [0, 3], up: -1, dec: 1 },
+];
+function metricCards(P) {
+  const b = P.bio || {}, H = P.hist || {};
+  return MCARD.filter(d => b[d.k] != null).map(d => {
+    const v = b[d.k], h = (H[d.k] || []).filter(x => x != null), prev = h.length > 1 ? h[h.length - 2] : null;
+    const inT = d.tgt ? v >= d.tgt[0] && v <= d.tgt[1] : null, near = d.tgt ? (d.up > 0 ? v >= d.tgt[0] - 10 : v <= d.tgt[1] * 2) : null;
+    const col = inT == null ? COL.cy : inT ? COL.ok : near ? COL.mid : COL.bad;
+    const f = d.dec ? 10 ** d.dec : 1, dl = prev == null ? null : Math.round((v - prev) * f) / f || 0;
+    return { ...d, v, h: h.length ? h : [v], dl, dcol: dl == null || dl === 0 ? 'rgba(255,255,255,.55)' : dl * d.up > 0 ? COL.ok : COL.bad, col };
+  });
+}
+const fmtM = (v, d) => (d.dec ? (+v).toFixed(d.dec).replace('.', ',') : String(Math.round(v)));
+function spark(h, d, col, w = 96, hh = 30) {
+  const all = [...h, ...(d.tgt || [])], lo = Math.min(...all), hi = Math.max(...all), sp = hi - lo || 1, X = i => h.length < 2 ? w - 4 : 4 + i * (w - 8) / (h.length - 1), Y = v => hh - 4 - (v - lo) / sp * (hh - 8);
+  const band = d.tgt ? `<rect x="0" y="${Y(Math.min(d.tgt[1], hi)).toFixed(1)}" width="${w}" height="${Math.max(1, Y(Math.max(d.tgt[0], lo)) - Y(Math.min(d.tgt[1], hi))).toFixed(1)}" fill="${COL.ok}" opacity=".12"/>` : '';
+  const pts = h.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  return `<svg class="spk" viewBox="0 0 ${w} ${hh}" width="${w}" height="${hh}" aria-hidden="true">${band}${h.length > 1 ? `<polyline points="${pts}" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.6"/>` : ''}${h.map((v, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${i === h.length - 1 ? 3.6 : 2}" fill="${i === h.length - 1 ? col : 'rgba(255,255,255,.6)'}"/>`).join('')}</svg>`;
+}
+function mcardsHTML(P) {
+  const C = metricCards(P); if (!C.length) return '';
+  return `<div class="mcards">${C.map(c => `<div class="mc" style="--mc:${c.col}"><small>${c.lab}</small><div class="mv"><b>${fmtM(c.v, c)}</b><span>${c.u.trim()}</span>${c.dl != null ? `<em style="color:${c.dcol}">${c.dl > 0 ? '+' : c.dl < 0 ? '−' : '±'}${fmtM(Math.abs(c.dl), c)}</em>` : ''}</div>${spark(c.h, c, c.col)}<p>${c.tgt ? `Objetivo ${c.tgt[0]}–${c.tgt[1]}${c.u}` : 'Más alta = más explosivo'}</p></div>`).join('')}</div>`;
 }
 function planCard(P) {
   const col = { up: 'var(--lime)', keep: 'var(--cy2,#22e3ff)', down: 'var(--pink,#ff3d7f)' }[P.k], ic = { up: '▲', keep: '=', down: '▼' }[P.k], b = P.bio, sg = v => (v > 0 ? '+' : '') + kgf(v);
-  const m = [b.avg != null && ['Técnica', `<b style="color:${scoreCol(b.avg)}">${b.avg}</b>`], b.valid != null && ['Reps válidas', `${b.valid}/${b.reps}`], b.rom != null && ['Rango', `${b.rom}%`],
+  let m = [b.avg != null && ['Técnica', `<b style="color:${scoreCol(b.avg)}">${b.avg}</b>`], b.valid != null && ['Reps válidas', `${b.valid}/${b.reps}`], b.rom != null && ['Rango', `${b.rom}%`],
     b.loss != null && ['Caída veloc.', `<b style="color:${b.loss > 20 ? COL.bad : b.loss > 10 ? COL.mid : COL.ok}">${b.loss}%</b>`], b.v0 != null && ['Velocidad', `${kgf(b.v0)} m/s`], b.hr && ['Pulso', `<b style="color:#ff3d7f">${b.hr.avg}</b> <small>máx ${b.hr.max}</small>`], b.back != null && ['Espalda', `<b style="color:${b.back > 6.5 ? COL.bad : b.back > 3 ? COL.mid : COL.ok}">${kgf(b.back)} cm</b>`]].filter(Boolean);
   const c = P.cmp, imp = c ? [c.rm != null && c.rm !== 0 && `1RM ${sg(c.rm)} kg`, c.sc && `técnica ${c.sc > 0 ? '+' : ''}${c.sc}`, c.top && `peso ${sg(c.top)} kg`].filter(Boolean) : [];
   return `<div class="plan ${P.k}" style="--pc:${col}"><div class="plh"><b>${esc(P.name)}</b><span class="plv">${ic} ${esc(P.t)}</span></div>
     <div class="pls">${P.sets.map(s => `<span>${s.kg ? kgf(s.kg) + '×' : ''}${s.reps ?? '–'}${s.score != null ? `<i style="background:${scoreCol(s.score)}"></i>` : ''}</span>`).join('')}</div>
-    ${m.length ? `<div class="plm">${m.map(([l, v]) => `<div><small>${l}</small><span>${v}</span></div>`).join('')}</div>` : ''}
+    ${mcardsHTML(P)}${(m = m.filter(([l]) => !['Técnica', 'Rango', 'Caída veloc.', 'Velocidad', 'Espalda'].includes(l))).length ? `<div class="plm">${m.map(([l, v]) => `<div><small>${l}</small><span>${v}</span></div>`).join('')}</div>` : ''}
     <p class="plw">${esc(P.why)}.${imp.length ? ` <em>Frente a la última vez: ${imp.join(' · ')}.</em>` : c ? '' : ' <em>Primera vez que lo registras.</em>'}</p></div>`;
 }
 // imagen para compartir (1080 de ancho, alto según ejercicios)
@@ -1105,7 +1142,7 @@ $('finWrap').addEventListener('click', e => {
 $('finPdf').onclick = () => {
   if (!lastRec) return;
   // PDF real generado en el móvil y compartido en el mismo toque (en iPhone, imprimir no funciona en la app instalada)
-  try { const r = lastRec.rec, blob = reportPDF(lastRec, { EX, kgf, mmss, e1rm, MNAME }); deliverPDF(blob, `REPSCOPE ${r.d} ${r.name}.pdf`.replace(/[\\/:*?"<>|]/g, '-'), toast); }
+  try { const r = lastRec.rec, blob = reportPDF(lastRec, { EX, kgf, mmss, e1rm, MNAME, metricCards, fmtM }); deliverPDF(blob, `REPSCOPE ${r.d} ${r.name}.pdf`.replace(/[\\/:*?"<>|]/g, '-'), toast); }
   catch (e) { console.error(e); printReport(lastRec); }
 };
 $('finShare').onclick = () => { if (lastRec) sharePlan(lastRec.rec); };
@@ -1554,7 +1591,7 @@ function begin() {
   out.width = vid.videoWidth || 640; out.height = vid.videoHeight || 480;
   out.style.display = 'block'; $('emptyStage').hidden = true;
   $('flipBtn').hidden = S.mode !== 'live';
-  S.running = true; resetSet(); S.smooth = null; S.spine = null; S.angV = {}; S.lastVT = -1; $('endBtn').disabled = false; liveUI(true);
+  S.running = true; resetSet(); S.smooth = null; S.spine = null; S.angV = {}; S.tagV = {}; S.lastVT = -1; $('endBtn').disabled = false; liveUI(true);
   if (S.mode === 'live') showSetup(null); else showCue('Analizando vídeo…', true, 3000);
   // la silueta (máscara) solo se calcula en los ejercicios que miden la espalda: en el resto ahorra trabajo al móvil
   const seg = !!S.ex?.spine;
@@ -1625,8 +1662,9 @@ function frame(raw, t, mask) {
   if (S.prevPt && t > S.prevPt.t) { const vy = -(pt.y - S.prevPt.y) * parts.K / 100 / (t - S.prevPt.t); S.v += (vy - S.v) * 0.35; }
   S.prevPt = { x: pt.x, y: pt.y, t };
   S.trail.push({ x: pt.x, y: pt.y }); if (S.trail.length > 90) S.trail.shift();
-  drawTrail(); drawSkeleton(P); if (ex.spine && S.spine) drawSpine(S.spine); drawMarkers(m, mirror, t);
+  drawTrail(); drawSkeleton(P); if (ex.spine && S.spine) drawSpine(S.spine); if (!S.angTags) drawMarkers(m, mirror, t);
   ctx.restore();
+  drawAngleTags(P, ex, mirror);
   const q = setupCheck(P, W, H, ex, vis, !S.ready);
   if (!S.ready && S.refPt) drawRefGuide(S.refPt, W, H, mirror);
   if (!S.ready) {
@@ -1757,6 +1795,99 @@ function drawMarkers(m, mirror, t = 0) {
     ctx.restore();
   });
 }
+/* ---------- Ángulos etiquetados en directo: cajita junto a cada articulación con su valor y su estado ---------- */
+const TAG_SQUAT = new Set(['squat', 'ohs', 'lunge', 'pistol', 'clean', 'snatch', 'jerk', 'legpress']);
+const TAG_HINGE = new Set(['deadlift', 'rdl', 'pull', 'swing']);
+const TAG_STAND = new Set(['curl', 'pushdown', 'facepull', 'revflystand', 'press']);
+const TAG_LINE = new Set(['pushup', 'plank', 'handstand', 'frontlever', 'planche']);
+const LMI = { sh: [11, 12], el: [13, 14], wr: [15, 16], hip: [23, 24], kn: [25, 26], an: [27, 28] };
+function angleTags(P, ex) {
+  const g = (k, i) => P[LMI[k][i]], ok = (...a) => a.every(p => p && p.v >= .5), T = [];
+  const st = (v, a, b, okT, midT, badT) => v <= a ? [okT, COL.ok] : v <= b ? [midT, COL.mid] : [badT, COL.bad];
+  if (ex.view === 'frontal') {
+    const midX = (g('hip', 0).x + g('hip', 1).x) / 2;
+    [0, 1].forEach(i => {
+      const h = g('hip', i), k = g('kn', i), a = g('an', i), sd = i ? 'D' : 'I';
+      if (!ok(h, k, a)) return;
+      const dev = 180 - angAt(k, h, a), t = (k.y - h.y) / ((a.y - h.y) || 1), qx = h.x + (a.x - h.x) * t;
+      const v = (Math.abs(k.x - midX) < Math.abs(qx - midX) ? 1 : -1) * dev;
+      const [s, c] = v >= 0 ? st(v, 5, 10, 'NEUTRA', 'VALGO', 'VALGO') : st(-v, 5, 12, 'NEUTRA', 'VARO', 'VARO');
+      T.push({ id: 'kn' + i, p: k, lab: 'Rodilla ' + sd, v, u: '°', s, c });
+    });
+    const pel = (a, b, lab, k, okT) => {
+      if (!ok(a, b)) return;
+      let d = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI; if (d > 90) d -= 180; if (d < -90) d += 180;
+      const v = Math.abs(d), [s, c] = st(v, 3, 6, okT, 'CAE ' + (a.y > b.y ? 'IZQ.' : 'DER.'), 'CAE ' + (a.y > b.y ? 'IZQ.' : 'DER.'));
+      T.push({ id: k, p: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, lab, v, u: '°', s, c, col: k === 'pel' ? 'l' : 'r' });
+    };
+    pel(g('hip', 0), g('hip', 1), 'Pelvis', 'pel', 'NIVELADA');
+    pel(g('sh', 0), g('sh', 1), 'Hombros', 'shl', 'NIVELADOS');
+    if (!T.some(t => t.id.startsWith('kn'))) [0, 1].forEach(i => {
+      const s = g('sh', i), e = g('el', i), w = g('wr', i); if (!ok(s, e, w)) return;
+      T.push({ id: 'el' + i, p: e, lab: 'Codo ' + (i ? 'D' : 'I'), v: angAt(e, s, w), u: '°', s: 'ÁNGULO', c: COL.cy });
+    });
+    return T;
+  }
+  // de perfil: el lado más visible
+  const i = (g('hip', 0)?.v ?? 0) + (g('sh', 0)?.v ?? 0) + (g('kn', 0)?.v ?? 0) >= (g('hip', 1)?.v ?? 0) + (g('sh', 1)?.v ?? 0) + (g('kn', 1)?.v ?? 0) ? 0 : 1;
+  const sh = g('sh', i), el = g('el', i), wr = g('wr', i), hp = g('hip', i), kn = g('kn', i), an = g('an', i), f = ex.fig;
+  const tilt = (a, b) => Math.abs(Math.atan2(b.x - a.x, a.y - b.y) * 180 / Math.PI); // inclinación de a→b respecto a la vertical
+  if (TAG_SQUAT.has(f) || TAG_HINGE.has(f) || ['bridge', 'thrust', 'legext', 'legcurl', 'lsit', 'legraise'].includes(f)) {
+    if (ok(hp, kn, an)) { const v = angAt(kn, hp, an); T.push({ id: 'kn', p: kn, lab: 'Rodilla', v, u: '°', s: v <= 90 ? 'PROFUNDA' : v >= 160 ? 'EXTENDIDA' : 'FLEXIÓN', c: v <= 90 && TAG_SQUAT.has(f) ? COL.ok : COL.cy }); }
+    if (ok(sh, hp, kn)) { const v = angAt(hp, sh, kn); T.push({ id: 'hip', p: hp, lab: 'Cadera', v, u: '°', s: v >= 165 ? 'EXTENDIDA' : v <= 100 ? 'CERRADA' : 'FLEXIÓN', c: COL.cy }); }
+    if (TAG_SQUAT.has(f) && ok(sh, hp, kn, an)) {
+      const v = Math.abs(tilt(hp, sh) - tilt(an, kn)), [s, c] = st(v, 10, 20, 'ALINEADOS', 'ABIERTO', 'DESALINEADO');
+      T.push({ id: 'tt', p: { x: (sh.x + hp.x) / 2, y: (sh.y + hp.y) / 2 }, lab: 'Tronco / tibia', v, u: '°', s, c });
+    } else if (ok(sh, hp)) T.push({ id: 'tr', p: { x: (sh.x + hp.x) / 2, y: (sh.y + hp.y) / 2 }, lab: 'Tronco', v: tilt(hp, sh), u: '°', s: 'INCLINACIÓN', c: COL.cy });
+    return T;
+  }
+  if (TAG_LINE.has(f) && ok(sh, hp, an)) {
+    const v = 180 - angAt(hp, sh, an), t = (hp.x - sh.x) / ((an.x - sh.x) || 1), ly = sh.y + (an.y - sh.y) * t, low = hp.y > ly;
+    const [s, c] = st(v, 10, 20, 'RECTA', low ? 'CADERA CAÍDA' : 'CADERA ALTA', low ? 'CADERA CAÍDA' : 'CADERA ALTA');
+    T.push({ id: 'line', p: hp, lab: 'Alineación', v, u: '°', s, c });
+  }
+  if (ok(sh, el, wr)) { const v = angAt(el, sh, wr); T.push({ id: 'el', p: el, lab: 'Codo', v, u: '°', s: v <= 60 ? 'CERRADO' : v >= 160 ? 'EXTENDIDO' : 'FLEXIÓN', c: COL.cy }); }
+  if (TAG_STAND.has(f) && ok(sh, hp)) {
+    const v = tilt(hp, sh), [s, c] = st(v, 8, 15, 'ESTABLE', 'BALANCEO', 'BALANCEO');
+    T.push({ id: 'tr', p: { x: (sh.x + hp.x) / 2, y: (sh.y + hp.y) / 2 }, lab: 'Tronco', v, u: '°', s, c });
+  } else if (ok(el, sh, hp)) { const v = angAt(sh, el, hp); T.push({ id: 'sh', p: sh, lab: 'Hombro', v, u: '°', s: 'APERTURA', c: COL.cy }); }
+  return T;
+}
+function drawAngleTags(P, ex, mirror) {
+  if (!S.angTags || !P) return;
+  // tamaños en píxeles de pantalla (r = píxeles del lienzo por píxel de pantalla); de lejos, más grandes y fuera de las barras laterales
+  const W = out.width, H = out.height, r = W / (out.getBoundingClientRect().width || W), far = S.far && document.body.classList.contains('far'), s = r * (far ? 2.5 : 1.9), tags = angleTags(P, ex), mg = r * (far ? 48 : 8);
+  S.tagV ??= {};
+  for (const t of tags) { const o = S.tagV[t.id]; S.tagV[t.id] = t.v = o == null || !isFinite(o) ? t.v : o + (t.v - o) * .3; }
+  const bw = s * 50, bh = s * 27, gap = s * 4, top = H * .04, bot = H * .97 - bh;
+  const cols = { l: [], r: [] };
+  for (const t of tags) { t.sx = mirror ? W - t.p.x : t.p.x; t.sy = t.p.y; (cols[t.col || (t.sx < W / 2 ? 'l' : 'r')]).push(t); }
+  for (const [side, arr] of Object.entries(cols)) {
+    arr.sort((a, b) => a.sy - b.sy);
+    let y = top;
+    for (const t of arr) { t.by = Math.max(y, Math.min(bot, t.sy - bh / 2)); y = t.by + bh + gap; }
+    // si se pasa por abajo, sube el bloque entero
+    const over = arr.length ? arr[arr.length - 1].by - bot : 0; if (over > 0) arr.forEach(t => t.by = Math.max(top, t.by - over));
+    for (const t of arr) {
+      const bx = side === 'l' ? mg : W - mg - bw, ex0 = side === 'l' ? bx + bw : bx, ey = t.by + bh / 2;
+      ctx.save();
+      ctx.setLineDash([s * 2.5, s * 2]); ctx.strokeStyle = t.c; ctx.globalAlpha = .85; ctx.lineWidth = s * .8;
+      ctx.beginPath(); ctx.moveTo(ex0, ey); ctx.lineTo(t.sx, t.sy); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(t.sx, t.sy, s * 3.2, 0, 7); ctx.lineWidth = s * 1.2; ctx.stroke();
+      ctx.fillStyle = 'rgba(7,10,18,.82)'; ctx.beginPath(); ctx.roundRect(bx, t.by, bw, bh, s * 3); ctx.fill();
+      ctx.fillStyle = t.c; ctx.beginPath(); ctx.roundRect(side === 'l' ? bx : bx + bw - s * 1.8, t.by, s * 1.8, bh, s * .9); ctx.fill();
+      const tx = side === 'l' ? bx + s * 5 : bx + s * 4;
+      ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.font = `700 ${Math.round(s * 5.6)}px "Barlow Condensed", sans-serif`;
+      ctx.fillText(t.lab.toUpperCase(), tx, t.by + s * 7.5);
+      ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(s * 13)}px "Barlow Condensed", sans-serif`;
+      const val = `${t.v < 0 ? '−' : ''}${Math.abs(t.v).toFixed(0)}${t.u}`; ctx.fillText(val, tx, t.by + s * 19.5);
+      ctx.fillStyle = t.c; ctx.font = `800 ${Math.round(s * 5.6)}px "Barlow Condensed", sans-serif`;
+      ctx.fillText(t.s, tx, t.by + s * 25);
+      ctx.restore();
+    }
+  }
+}
 function updateLive(m) {
   for (const el of $('metrics').querySelectorAll('[data-k]')) {
     const def = S.ex.show.find(x => x[0] === el.dataset.k); el.textContent = fmt(m[el.dataset.k], def[2]);
@@ -1877,6 +2008,9 @@ function farRom(sig) {
   const f = Math.max(0, Math.min(1, (sig - ex.start) / (ex.end - ex.start))), el = $('farRomF'); S.romPk = Math.max(S.romPk || 0, f); farSpeed(); el.style.height = (f * 100).toFixed(1) + '%'; el.classList.toggle('full', f >= .86);
 }
 S.far = store.get('far', true);
+S.angTags = store.get('angTags', true);
+$('hudAng').setAttribute('aria-pressed', S.angTags);
+$('hudAng').onclick = () => { S.angTags = !S.angTags; store.set('angTags', S.angTags); $('hudAng').setAttribute('aria-pressed', S.angTags); };
 $('hudFar').onclick = () => { S.far = !S.far; store.set('far', S.far); document.body.classList.toggle('far', S.far && document.body.classList.contains('live')); $('hudFar').setAttribute('aria-pressed', S.far); };
 function showCue(text, good, ms = 2600) {
   const c = $('cue'); c.textContent = text; c.className = 'cue on' + (good ? ' good' : '');
@@ -2110,7 +2244,7 @@ $('bodyAsk').addEventListener('close', () => {
 // fuera la pantalla de carga cuando la app ya está pintada
 { const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = rm ? 300 : Math.max(0, 3600 - (performance.now() - (window.__boot0 || 0)));
   setTimeout(() => { const b = $('boot'); if (!b) return; b.classList.add('out'); setTimeout(() => document.body.classList.add('enter'), 900); setTimeout(() => { b.remove(); }, 1400); setTimeout(() => document.body.classList.remove('enter'), 2200); }, wait); }
-window.__pt = { HL, watchGo, watchBack, watchAction, openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store, exFig, startRest, finishWorkout, planImage, workouts }; // para pruebas
+window.__pt = { HL, angleTags, watchGo, watchBack, watchAction, openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store, exFig, startRest, finishWorkout, planImage, workouts }; // para pruebas
 
 // ---------- Visor 3D de medallas ----------
 function fmtAch(d) { return 'Conseguido el ' + new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); }

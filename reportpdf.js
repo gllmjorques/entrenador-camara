@@ -77,13 +77,32 @@ export function reportPDF({ rec, prs, ml }, H) {
     h2('Plan para la próxima sesión');
     for (const P of rec.plan) {
       const col = { up: GREEN, keep: BLUE, down: RED }[P.k] || INK, b = P.bio || {};
-      const bio = [b.avg != null && ['Técnica', String(b.avg), scCol(b.avg)], b.valid != null && ['Válidas', `${b.valid}/${b.reps}`, INK], b.rom != null && ['Rango', b.rom + '%', INK], b.loss != null && ['Caída vel.', b.loss + '%', b.loss > 20 ? RED : b.loss > 10 ? AMB : INK], b.back != null && ['Espalda', kgf(b.back) + ' cm', b.back >= 6.5 ? RED : b.back >= 3 ? AMB : INK]].filter(Boolean);
+      const cards = H.metricCards ? H.metricCards(P) : [], pc = c => c === '#c6f432' ? GREEN : c === '#ffb020' ? AMB : c === '#ff3d7f' ? RED : BLUE;
+      const bio = [!cards.length && b.avg != null && ['Técnica', String(b.avg), scCol(b.avg)], b.valid != null && ['Válidas', `${b.valid}/${b.reps}`, INK], !cards.length && b.rom != null && ['Rango', b.rom + '%', INK], !cards.length && b.loss != null && ['Caída vel.', b.loss + '%', b.loss > 20 ? RED : b.loss > 10 ? AMB : INK], !cards.length && b.back != null && ['Espalda', kgf(b.back) + ' cm', b.back >= 6.5 ? RED : b.back >= 3 ? AMB : INK], b.hr && ['Pulso', `${b.hr.avg} lpm (máx ${b.hr.max})`, RED]].filter(Boolean);
       font(400, 19); const why = wrap(x, (P.why || '') + (P.cmp?.rm ? ` · 1RM ${P.cmp.rm > 0 ? '+' : ''}${kgf(P.cmp.rm)} kg` : ''), PW - 2 * M - 40);
-      const h = 96 + (bio.length ? 44 : 0) + why.length * 27 + 16; need(h);
+      const CH = 150, h = 96 + (cards.length ? CH + 14 : 0) + (bio.length ? 44 : 0) + why.length * 27 + 16; need(h);
       rr(M, y, PW - 2 * M, h, 14, '#f7f9fb'); x.fillStyle = col; x.fillRect(M, y, 8, h);
       font(700, 26); text(P.name, M + 26, y + 40);
       font(700, 34, COND); text(`${{ up: '▲', keep: '=', down: '▼' }[P.k] || ''} ${P.t}`, M + 26, y + 82, col);
       let yy = y + 96;
+      if (cards.length) {
+        const gw = 12, cw = (PW - 2 * M - 52 - gw * (cards.length - 1)) / cards.length;
+        cards.forEach((c, i) => {
+          const cx = M + 26 + i * (cw + gw), col = pc(c.col); rr(cx, yy, cw, CH, 10, '#fff', LINE); x.fillStyle = col; x.fillRect(cx, yy + 8, 4, CH - 16);
+          font(600, 14); x.save(); x.letterSpacing = '1px'; text(c.lab.toUpperCase(), cx + 14, yy + 24, MUTE); x.restore();
+          font(800, 44, COND); const vs = H.fmtM(c.v, c); text(vs, cx + 14, yy + 66, col); const vw = x.measureText(vs).width;
+          font(700, 18, COND); text(c.u.trim(), cx + 18 + vw, yy + 66, MUTE);
+          if (c.dl != null) { font(800, 20, COND); text(`${c.dl > 0 ? '+' : c.dl < 0 ? '−' : '±'}${H.fmtM(Math.abs(c.dl), c)}`, cx + cw - 12, yy + 66, c.dl === 0 ? MUTE : c.dl * c.up > 0 ? GREEN : RED, 'right'); }
+          // minigráfica: banda del objetivo y sesiones anteriores
+          const sx = cx + 14, sw = cw - 28, sy = yy + 80, sh = 38, all = [...c.h, ...(c.tgt || [])], lo = Math.min(...all), hi = Math.max(...all), sp = hi - lo || 1;
+          const X = k => c.h.length < 2 ? sx + sw - 4 : sx + 4 + k * (sw - 8) / (c.h.length - 1), Y = v => sy + sh - 4 - (v - lo) / sp * (sh - 8);
+          if (c.tgt) { const t1 = Y(Math.min(c.tgt[1], hi)), t0 = Y(Math.max(c.tgt[0], lo)); x.fillStyle = 'rgba(26,158,85,.12)'; x.fillRect(sx, t1, sw, Math.max(2, t0 - t1)); }
+          if (c.h.length > 1) { x.strokeStyle = '#9aa3b2'; x.lineWidth = 2.5; x.beginPath(); c.h.forEach((v, k) => k ? x.lineTo(X(k), Y(v)) : x.moveTo(X(k), Y(v))); x.stroke(); }
+          c.h.forEach((v, k) => { x.fillStyle = k === c.h.length - 1 ? col : '#9aa3b2'; x.beginPath(); x.arc(X(k), Y(v), k === c.h.length - 1 ? 6 : 3.5, 0, 7); x.fill(); });
+          font(400, 14); text(c.tgt ? `Objetivo ${c.tgt[0]}–${c.tgt[1]}${c.u}` : 'Más alta = más explosivo', cx + 14, yy + CH - 12, MUTE);
+        });
+        yy += CH + 14;
+      }
       if (bio.length) { let bx = M + 26; for (const [l, v, c] of bio) { font(400, 18); text(l + ':', bx, yy + 28, MUTE); bx += x.measureText(l + ': ').width; font(700, 20); text(v, bx, yy + 28, c); bx += x.measureText(v).width + 30; } yy += 44; }
       font(400, 19); why.forEach((l, i) => text(l, M + 26, yy + 22 + i * 27, '#33394a'));
       y += h + 12;
