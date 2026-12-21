@@ -7,3 +7,11 @@ wrangler.toml
 README.md
 node_modules
 .wrangler
+docs
+scripts
+capacitor.config.json
+package.json
+package-lock.json
+www
+ios
+android

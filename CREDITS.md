@@ -5,3 +5,4 @@
 - **three.js**: licencia MIT (`vendor/three/LICENSE`).
 - **Siluetas del mapa muscular**: basadas en react-native-body-highlighter (MIT).
 - **MediaPipe Pose**: Apache 2.0.
+- **Fuentes** Inter y Barlow Condensed (`fonts/`): SIL Open Font License 1.1, copiadas de Fontsource y servidas desde la propia app.
