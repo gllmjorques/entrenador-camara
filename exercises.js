@@ -58,6 +58,21 @@ export function backCurve(P, mask, W, H) {
   const v = dev.filter(x => x != null);
   return { pts, dev, round: Math.max(0, ...v), arch: Math.max(0, ...v.map(x => -x)) };
 }
+// Tronco con cámara de frente: al inclinarte hacia delante o hacia atrás el tronco se ve más corto respecto a la cadera.
+// La referencia es la postura más erguida de los últimos segundos; la profundidad (z) de MediaPipe dice hacia qué lado.
+const FL = { base: 0, t: 0, z: 0 };
+export function frontLean(b) {
+  if (b.hipL.v < .5 || b.hipR.v < .5 || b.shL.v < .5 || b.shR.v < .5) return { lean: NaN, leanDir: 0 };
+  const sh = mid(b.shL, b.shR), hp = mid(b.hipL, b.hipR), w = (Math.abs(b.hipL.x - b.hipR.x) + Math.abs(b.shL.x - b.shR.x)) / 2;
+  if (w < 5) return { lean: NaN, leanDir: 0 };
+  const r = dist(sh, hp) / w, now = performance.now() / 1000;
+  if (now - FL.t > 4) { FL.base = r; FL.z = 0; }
+  FL.t = now; FL.base = Math.max(FL.base * 0.99995, r);
+  const dz = ((b.shL.z ?? 0) + (b.shR.z ?? 0) - (b.hipL.z ?? 0) - (b.hipR.z ?? 0)) / 2; FL.z += (dz - FL.z) * .2;
+  return { lean: deg(Math.acos(Math.min(1, r / FL.base))), leanDir: FL.z > 0 ? 1 : -1 }; // 1 = hacia atrás
+}
+const leanCue = (back, fwd) => R => (R.mean('leanDir') > 0 ? back : fwd);
+const leanC = (g, b, back, fwd = 'No inclines el tronco hacia delante: mantente erguido') => ({ ...C('lean', 'Tronco recto (inclinación)', 2, R => R.max('lean'), g, b, '°', leanCue(back, fwd)), safe: true });
 // comprobaciones de espalda (solo cuentan si hay silueta; si no, no penalizan)
 const backChecks = (rg = 3, rb = 6.5, ag = 4, ab = 8) => [
   C('backRound', 'Espalda neutra (no redondeada)', 2, R => R.max('backRound'), rg, rb, 'cm', 'Espalda redondeada: saca pecho y bloquea la zona lumbar'),
@@ -149,23 +164,24 @@ const T = {
     ],
   }),
   pushV: () => ({
-    view: 'frontal', camera: 'Cámara de frente, de cintura para arriba con margen sobre la cabeza.',
+    view: 'frontal', camera: 'Cámara de frente, de muslos para arriba (la cadera tiene que verse) con margen sobre la cabeza.',
     start: 90, end: 162, concentricFirst: true, need: ['shL', 'shR', 'elL', 'elR', 'wrL', 'wrR'], spd: 'wrL', phases: ['Abajo', 'Empuje', 'Bloqueo', 'Bajada'],
-    metrics(P) { const b = both(P); return { b, elbow: (ang(b.shL, b.elL, b.wrL) + ang(b.shR, b.elR, b.wrR)) / 2, asym: Math.abs(b.wrL.y - b.wrR.y) * b.K, sway: Math.abs(mid(b.shL, b.shR).x - mid(b.hipL, b.hipR).x) * b.K }; },
+    metrics(P) { const b = both(P); return { b, elbow: (ang(b.shL, b.elL, b.wrL) + ang(b.shR, b.elR, b.wrR)) / 2, asym: Math.abs(b.wrL.y - b.wrR.y) * b.K, sway: Math.abs(mid(b.shL, b.shR).x - mid(b.hipL, b.hipR).x) * b.K, ...frontLean(b) }; },
     sig: m => m.elbow, fig: 'press',
-    show: [['elbow', 'Codos', '°', 'elL'], ['asym', 'Desnivel entre manos', 'cm', 'wrR'], ['sway', 'Desplazamiento lateral', 'cm', 'shR']],
+    show: [['elbow', 'Codos', '°', 'elL'], ['asym', 'Desnivel entre manos', 'cm', 'wrR'], ['lean', 'Inclinación del tronco', '°', 'shR']],
     checks: [
       C('lock', 'Codo en el bloqueo', 2, R => R.max('elbow'), 166, 145, '°', 'Estira del todo los codos arriba'),
       C('range', 'Recorrido abajo (codo)', 2, R => R.min('elbow'), 98, 122, '°', 'Baja hasta la altura de la barbilla'),
       C('sym', 'Desnivel entre manos', 2, R => R.max('asym'), 6, 16, 'cm', 'Sube los dos brazos a la vez, uno se queda atrás'),
       C('sway', 'Desplazamiento lateral del tronco', 1, R => R.max('sway'), 4, 11, 'cm', 'No te inclines a un lado: aprieta abdomen'),
+      leanC(7, 15, 'Te echas atrás y arqueas la zona lumbar: aprieta glúteo y abdomen'),
       ecc(1.2, 0.5),
     ],
   }),
   pullV: o => ({
     view: 'frontal', camera: o.camera ?? 'Cámara de frente, barra y cuerpo entero visibles.',
     start: 160, end: o.end ?? 75, concentricFirst: true, need: ['shL', 'shR', 'elL', 'elR', 'wrL', 'wrR'], spd: 'shL', phases: o.machine ? ['Arriba', 'Tirón', 'Pecho', 'Vuelta'] : ['Colgado', 'Tirón', 'Arriba', 'Bajada'],
-    metrics(P) { const b = both(P); const w = mid(b.wrL, b.wrR); return { b, elbow: (ang(b.shL, b.elL, b.wrL) + ang(b.shR, b.elR, b.wrR)) / 2, chin: (w.y - b.nose.y) * b.K, swing: mid(b.hipL, b.hipR).x * b.K, asym: Math.abs(b.shL.y - b.shR.y) * b.K }; },
+    metrics(P) { const b = both(P); const w = mid(b.wrL, b.wrR); return { b, elbow: (ang(b.shL, b.elL, b.wrL) + ang(b.shR, b.elR, b.wrR)) / 2, chin: (w.y - b.nose.y) * b.K, swing: mid(b.hipL, b.hipR).x * b.K, asym: Math.abs(b.shL.y - b.shR.y) * b.K, ...frontLean(b) }; },
     sig: m => m.elbow, fig: o.fig ?? 'pullup',
     show: [['elbow', 'Codos', '°', 'elL'], ['chin', o.machine ? 'Manos respecto a la barbilla' : 'Barbilla sobre la barra', 'cm', 'wrR']],
     checks: [
@@ -174,6 +190,7 @@ const T = {
         : C('chin', 'Barbilla sobre la barra', 3, R => R.max('chin'), 3, -10, 'cm', 'Sube hasta pasar la barbilla por encima de la barra'),
       C('swing', o.machine ? 'Balanceo del tronco' : 'Balanceo (kipping)', 2, R => R.range('swing'), o.machine ? 8 : 10, o.machine ? 18 : 25, 'cm', o.machine ? 'No te eches atrás para bajar la barra' : 'Sin balanceo: controla el cuerpo'),
       C('sym', 'Hombros nivelados', 1, R => R.max('asym'), 4, 10, 'cm', 'Tira igual con los dos brazos'),
+      { ...leanC(o.machine ? 22 : 20, o.machine ? 35 : 32, o.machine ? 'Te echas demasiado atrás: tira con la espalda, no con el peso del cuerpo' : 'Arqueas de más: mantén el abdomen firme'), safe: false },
       ecc(1.5, 0.6, 'Baja más lento, controlando la bajada'),
     ],
   }),
@@ -228,15 +245,16 @@ const T = {
   raise: () => ({
     view: 'frontal', camera: 'Cámara de frente, de rodillas para arriba, brazos abiertos visibles.',
     start: 22, end: 85, concentricFirst: true, need: ['shL', 'shR', 'elL', 'elR', 'hipL', 'hipR'], spd: 'wrL', phases: ['Abajo', 'Subida', 'Arriba', 'Bajada'],
-    metrics(P) { const b = both(P); const aL = ang(b.hipL, b.shL, b.elL), aR = ang(b.hipR, b.shR, b.elR); return { b, abd: (aL + aR) / 2, diff: Math.abs(aL - aR), elbow: (ang(b.shL, b.elL, b.wrL) + ang(b.shR, b.elR, b.wrR)) / 2, sway: Math.abs(mid(b.shL, b.shR).x - mid(b.hipL, b.hipR).x) * b.K }; },
+    metrics(P) { const b = both(P); const aL = ang(b.hipL, b.shL, b.elL), aR = ang(b.hipR, b.shR, b.elR); return { b, abd: (aL + aR) / 2, diff: Math.abs(aL - aR), elbow: (ang(b.shL, b.elL, b.wrL) + ang(b.shR, b.elR, b.wrR)) / 2, sway: Math.abs(mid(b.shL, b.shR).x - mid(b.hipL, b.hipR).x) * b.K, ...frontLean(b) }; },
     sig: m => m.abd, fig: 'raise',
-    show: [['abd', 'Elevación de brazos', '°', 'shL'], ['diff', 'Diferencia entre brazos', '°', 'shR'], ['elbow', 'Codos', '°', 'elL']],
+    show: [['abd', 'Elevación de brazos', '°', 'shL'], ['diff', 'Diferencia entre brazos', '°', 'shR'], ['lean', 'Inclinación del tronco', '°', 'hipR']],
     checks: [
       C('height', 'Altura arriba', 3, R => R.max('abd'), 78, 58, '°', 'Sube hasta la altura de los hombros'),
       C('over', 'Sin pasar del hombro', 1, R => R.max('abd'), 102, 122, '°', 'No subas por encima de los hombros'),
       C('elbow', 'Codo casi recto', 1, R => R.min('elbow'), 140, 110, '°', 'Brazos casi rectos, solo un poco de flexión'),
       C('sym', 'Diferencia entre brazos', 2, R => R.max('diff'), 12, 26, '°', 'Sube los dos brazos a la misma altura'),
       C('sway', 'Impulso del tronco', 1, R => R.max('sway'), 4, 9, 'cm', 'Sin impulso: no balancees el cuerpo'),
+      leanC(8, 16, 'Te echas atrás para subir el peso: baja el peso y aprieta abdomen'),
       ecc(1.5, 0.6),
     ],
   }),
@@ -373,7 +391,7 @@ export const EXERCISES = [
   X(T.pushV(), { id: 'press-mancuernas', name: 'Press de hombro con mancuernas', disc: ['hipertrofia'], group: 'Hombros', equip: 'mancuernas', level: 'Principiante', muscles: 'Deltoides, tríceps', loaded: true, step: 1, tips: ['Mancuernas a la altura de la barbilla', 'Empuja vertical', 'Los dos brazos a la vez'] }),
   X(T.raise(), { id: 'elevaciones', name: 'Elevaciones laterales', disc: ['hipertrofia'], group: 'Hombros', equip: 'mancuernas', level: 'Principiante', muscles: 'Deltoides lateral', loaded: true, step: 1, tips: ['Codos ligeramente flexionados', 'Hasta la altura de los hombros', 'Sin impulso'] }),
   // ---------- Espalda ----------
-  X(T.pullV({ machine: true, camera: 'Cámara de frente, sentado en la máquina, barra y brazos visibles.' }), { id: 'jalon', name: 'Jalón al pecho', disc: ['hipertrofia'], group: 'Espalda', equip: 'polea', level: 'Principiante', muscles: 'Dorsal, bíceps', loaded: true, step: 5, fig: 'pulldown', tips: ['Pecho alto', 'Lleva la barra a la parte alta del pecho', 'Sube controlando'] }),
+  X(T.pullV({ machine: true, camera: 'Cámara de frente, sentado en la máquina: barra, brazos y cadera visibles.' }), { id: 'jalon', name: 'Jalón al pecho', disc: ['hipertrofia'], group: 'Espalda', equip: 'polea', level: 'Principiante', muscles: 'Dorsal, bíceps', loaded: true, step: 5, fig: 'pulldown', tips: ['Pecho alto', 'Lleva la barra a la parte alta del pecho', 'Sube controlando'] }),
   X(T.row({ torsoTol: 12, camera: 'Cámara de perfil, sentado en la polea, tronco y brazo visibles.', fig: 'cablerow' }), { id: 'remo-polea', name: 'Remo en polea sentado', disc: ['hipertrofia'], group: 'Espalda', equip: 'polea', level: 'Principiante', muscles: 'Dorsal, romboides', loaded: true, step: 5, tips: ['Tronco quieto y erguido', 'Codos pegados', 'Aprieta escápulas al final'] }),
   X(T.row({}), { id: 'remo', name: 'Remo con mancuerna', disc: ['hipertrofia'], group: 'Espalda', equip: 'mancuernas', level: 'Principiante', muscles: 'Dorsal, romboides, bíceps', loaded: true, step: 2, tips: ['Espalda paralela al suelo y quieta', 'Tira con el codo hacia la cadera', 'Aprieta arriba un instante'] }),
   X(T.row({ torsoTol: 10 }), { id: 'remo-barra', name: 'Remo con barra', disc: ['fuerza', 'hipertrofia'], group: 'Espalda', equip: 'barra', level: 'Intermedio', muscles: 'Dorsal, trapecio, romboides', loaded: true, step: 2.5, tips: ['Tronco a unos 45° y fijo', 'Barra al ombligo', 'Sin tirones de cadera'] }),
@@ -450,7 +468,7 @@ export const EXERCISES = [
   X(T.raise(), { id: 'elevaciones-polea', name: 'Elevaciones laterales en polea', disc: ['hipertrofia'], group: 'Hombros', equip: 'polea', level: 'Intermedio', muscles: 'Deltoides lateral', loaded: true, step: 2.5, tips: ['Polea baja al lado contrario', 'Sube hasta el hombro', 'Baja en 2 segundos'] }),
   X(T.row({ torsoTol: 10, camera: 'Cámara de perfil, polea alta y brazo visibles.', fig: 'cablerow' }), { id: 'face-pull', name: 'Face pull', disc: ['hipertrofia'], group: 'Hombros', equip: 'polea', level: 'Principiante', muscles: 'Deltoides posterior, trapecio', loaded: true, step: 2.5, tips: ['Cuerda a la altura de la cara', 'Codos altos y hacia fuera', 'Rota hacia fuera al final'] }),
   // Espalda
-  X(T.pullV({ machine: true, camera: 'Cámara de frente, sentado en la máquina, barra y brazos visibles.' }), { id: 'jalon-estrecho', name: 'Jalón agarre estrecho', disc: ['hipertrofia'], group: 'Espalda', equip: 'polea', level: 'Principiante', muscles: 'Dorsal, bíceps', loaded: true, step: 5, fig: 'pulldown', tips: ['Agarre neutro estrecho', 'Pecho alto', 'Codos hacia las costillas'] }),
+  X(T.pullV({ machine: true, camera: 'Cámara de frente, sentado en la máquina: barra, brazos y cadera visibles.' }), { id: 'jalon-estrecho', name: 'Jalón agarre estrecho', disc: ['hipertrofia'], group: 'Espalda', equip: 'polea', level: 'Principiante', muscles: 'Dorsal, bíceps', loaded: true, step: 5, fig: 'pulldown', tips: ['Agarre neutro estrecho', 'Pecho alto', 'Codos hacia las costillas'] }),
   X(T.pullV({}), { id: 'dominadas-lastradas', name: 'Dominadas lastradas', disc: ['calistenia', 'fuerza'], group: 'Espalda', equip: 'barra de dominadas', level: 'Avanzado', muscles: 'Dorsal, bíceps', loaded: true, step: 2.5, tips: ['Cinturón o mochila con peso', 'Mismo recorrido que sin lastre', 'Sin balanceo'] }),
   X(T.pullV({ machine: true, camera: 'Cámara de frente, máquina y cuerpo entero visibles.' }), { id: 'dominadas-asistidas', name: 'Dominadas asistidas en máquina', disc: ['calistenia', 'hipertrofia'], group: 'Espalda', equip: 'máquina', level: 'Principiante', muscles: 'Dorsal, bíceps', loaded: true, step: 5, tips: ['Más peso = más ayuda', 'Recorrido completo', 'Baja controlando'] }),
   X(T.row({ torsoTol: 8 }), { id: 'remo-pendlay', name: 'Remo Pendlay', disc: ['fuerza'], group: 'Espalda', equip: 'barra', level: 'Intermedio', muscles: 'Dorsal, trapecio, romboides', loaded: true, step: 2.5, tips: ['Tronco paralelo al suelo', 'La barra vuelve al suelo en cada rep', 'Tirón explosivo al pecho bajo'] }),

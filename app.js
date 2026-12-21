@@ -1158,8 +1158,23 @@ function camPlan(ex) {
   const full = ex.mode === 'hold' || ex.need.some(k => /^(an|kn)/.test(k)) || ['halterofilia'].some(d => ex.disc.includes(d));
   const lat = ex.view === 'lateral', lying = LYING.has(ex.fig);
   const dist = ex.disc.includes('halterofilia') && lat ? '3–4 m' : !full ? '1,5–2 m' : lat ? '2,5–3 m' : '2–3 m';
-  return { full, lat, lying, dist, horiz: lat || lying };
+  const knee = ex.fig === 'adduct' || ex.fig === 'abduct' || /altura de las rodillas/.test(ex.camera);
+  const ref = knee ? 'knee' : full || lying ? 'hip' : 'chest';
+  const h = lying && !/banco|máquina/.test(ex.camera) ? 'a ras de suelo (20–40 cm)' : ref === 'knee' ? 'a la altura de las rodillas (~50 cm)' : ref === 'hip' ? 'a la altura de la cadera (~1 m)' : 'a la altura del pecho (~1,3 m)';
+  return { full, lat, lying, dist, horiz: lat || lying, ref, h, floor: /suelo/.test(h) };
 }
+// punto del cuerpo que tiene que quedar a media altura del plano si el móvil está a la altura correcta y recto
+function refPoint(P, ref) {
+  const m = (a, b) => ({ x: (P[a].x + P[b].x) / 2, y: (P[a].y + P[b].y) / 2, v: Math.min(P[a].v, P[b].v) });
+  if (ref === 'knee') return m(25, 26);
+  const hp = m(23, 24); if (ref === 'hip') return hp;
+  const sh = m(11, 12); return { x: (sh.x + hp.x) / 2, y: sh.y + (hp.y - sh.y) * .35, v: Math.min(sh.v, hp.v) };
+}
+// inclinación del móvil (sensor de orientación): 0 = recto, en vertical u horizontal
+const TILT = { v: null };
+function tiltOf(e) { if (e.beta == null) return null; const land = Math.abs(e.gamma) > 45 && Math.abs(e.beta) < 45 || Math.abs(e.beta) > 135; return land ? Math.abs(90 - Math.abs(e.gamma)) : Math.abs(90 - Math.abs(e.beta)); }
+addEventListener('deviceorientation', e => { const v = tiltOf(e); if (v != null) TILT.v = TILT.v == null ? v : TILT.v + (v - TILT.v) * .2; TILT.t = performance.now(); });
+async function askTilt() { try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch { } }
 function planSVG(pl) {
   // vista desde arriba: móvil a la izquierda, persona a la derecha
   const person = pl.lat
@@ -1172,19 +1187,33 @@ function planSVG(pl) {
     <text x="90" y="24" fill="#eef3ff" font-size="13" font-weight="700" text-anchor="middle" font-family="Barlow Condensed">${pl.dist}</text>
     ${person}<text x="25" y="${pl.horiz ? 84 : 86}" fill="#8e9bbd" font-size="10" text-anchor="middle" font-family="Inter">móvil</text></svg>`;
 }
+function sideSVG(pl) {
+  // vista lateral: móvil en el trípode a la altura del punto de referencia, línea recta hasta el cuerpo
+  const gy = 108, yRef = pl.floor ? 98 : { knee: 88, hip: 70, chest: 52 }[pl.ref], lying = pl.lying && pl.floor;
+  const body = lying ? `<g stroke="#ff3d7f" stroke-width="5" stroke-linecap="round"><path d="M120 98H185"/></g><circle cx="190" cy="96" r="6" fill="#22e3ff"/>`
+    : `<g stroke="#ff3d7f" stroke-width="5" stroke-linecap="round" fill="none"><path d="M160 36V70M160 70L154 106M160 70L166 106M160 42L150 64M160 42L170 64"/></g><circle cx="160" cy="26" r="8" fill="#22e3ff"/>`;
+  return `<svg class="plan" viewBox="0 0 200 120" role="img" aria-label="Esquema de lado: móvil recto ${esc(pl.h)}">
+    <path d="M10 ${gy}H195" stroke="#58668c"/>
+    <path d="M30 ${gy}V${yRef + 8}M22 ${gy}L30 ${yRef + 14}L38 ${gy}" stroke="#8e9bbd" stroke-width="1.5" fill="none"/>
+    <rect x="25" y="${yRef - 9}" width="10" height="18" rx="2" fill="#111829" stroke="#22e3ff" stroke-width="1.5"/>
+    <path d="M37 ${yRef}H${lying ? 118 : 150}" stroke="#c6ff3d" stroke-width="2" stroke-dasharray="4 3"/>
+    ${body}
+    <text x="${lying ? 80 : 92}" y="${yRef - 6}" fill="#c6ff3d" font-size="11" font-weight="700" text-anchor="middle" font-family="Barlow Condensed">RECTO</text>
+    <text x="100" y="12" fill="#eef3ff" font-size="11" font-weight="700" text-anchor="middle" font-family="Barlow Condensed">${esc(pl.h.toUpperCase())}</text></svg>`;
+}
 function setupGuide(ex) {
   const pl = camPlan(ex);
   const steps = [
     `<b>Apoya el móvil en algo fijo</b> (trípode, banco, una botella). Si se mueve, los ángulos y la velocidad salen mal.`,
-    `<b>Ponlo en ${pl.horiz ? 'horizontal' : 'vertical'}</b> y a <b>${pl.dist}</b> de ti. ${ex.camera}`,
+    `<b>Ponlo en ${pl.horiz ? 'horizontal' : 'vertical'}</b>, a <b>${pl.dist}</b> de ti y <b>${pl.h}</b>, recto: sin apuntar hacia arriba ni hacia abajo. ${ex.camera}`,
     pl.lat ? `<b>Colócate de perfil, a 90° de la cámara</b>, con el lado que trabaja hacia ella. Si te giras, la app mide ángulos falsos.` : `<b>Colócate de frente y centrado</b>, mirando al móvil, con los dos brazos a la vista.`,
     pl.full ? `<b>Que se vea el cuerpo entero</b> durante todo el recorrido: deja margen por encima de la cabeza y por debajo de los pies${ex.disc.includes('halterofilia') ? ', y la barra con los discos' : ''}.` : `<b>Que se vean cabeza, brazos y cadera</b> en todo el recorrido, con margen arriba.`,
     `<b>Luz de frente o de lado</b>, nunca una ventana detrás. Ropa ajustada y nadie más en el plano.`,
-    `Pulsa <b>Abrir cámara</b> y espera al <b>«Listo»</b>: la app comprueba encuadre, distancia y orientación antes de empezar a contar.`,
+    `Pulsa <b>Abrir cámara</b> y sigue las indicaciones en grande (ACÉRCATE, SUBE EL MÓVIL…) hasta el <b>«Listo»</b>: la app comprueba encuadre, distancia, altura, orientación y que el móvil esté recto antes de contar.`,
   ];
-  return `<div class="gh"><h3>Coloca la cámara</h3><span>Vista ${esc(ex.view)}</span></div><div class="gw">${planSVG(pl)}<ol class="steps">${steps.map(t => `<li><span>${t}</span></li>`).join('')}</ol></div>`;
+  return `<div class="gh"><h3>Coloca la cámara</h3><span>Vista ${esc(ex.view)}</span></div><div class="gw"><div class="plans2">${planSVG(pl)}${sideSVG(pl)}</div><ol class="steps">${steps.map(t => `<li><span>${t}</span></li>`).join('')}</ol></div>`;
 }
-function setupCheck(P, W, H, ex, keyVis) {
+function setupCheck(P, W, H, ex, keyVis, pre = false) {
   const pl = camPlan(ex), idx = pl.full ? [0, 11, 12, 23, 24, 25, 26, 27, 28] : [0, 11, 12, 13, 14, 15, 16, 23, 24];
   const vis = idx.filter(i => P[i].v > 0.5), xs = vis.map(i => P[i].x), ys = vis.map(i => P[i].y);
   const mx = W * 0.02, my = H * 0.02;
@@ -1197,9 +1226,25 @@ function setupCheck(P, W, H, ex, keyVis) {
     ['frame', 'Cuerpo dentro del plano', inFrame, pl.full ? 'Aleja o baja el móvil: deben verse la cabeza y los pies' : 'Deben verse la cabeza, los brazos y la cadera'],
     ['dist', 'Distancia', size >= (pl.full ? 0.4 : 0.3) && size <= 0.96, size < (pl.full ? 0.4 : 0.3) ? 'Acércate: estás demasiado lejos' : 'Aléjate un poco de la cámara'],
     ['orient', pl.lat ? 'De perfil a la cámara' : 'De frente a la cámara', pl.lat ? shr < 0.5 : shr > 0.55, pl.lat ? 'Gírate de perfil: el lado que trabaja hacia la cámara' : 'Ponte de frente a la cámara'],
-    ['vis', 'Articulaciones visibles', keyVis >= 0.5, 'No veo bien algunas articulaciones: mejora la luz o aparta lo que tape'],
+    ['vis', 'Articulaciones visibles', keyVis >= 0.5, 'No veo bien algunas articulaciones: mejora la luz o aparta lo que tape', 'Más luz'],
   ];
+  res[0][4] = pl.full ? 'Que se te vea entero' : 'Que se vea la cadera'; res[1][4] = size < (pl.full ? 0.4 : 0.3) ? 'Acércate' : 'Aléjate'; res[2][4] = pl.lat ? 'Gírate de perfil' : 'Ponte de frente';
+  if (pre && S.mode === 'live') {
+    const tl = TILT.v != null && performance.now() - (TILT.t || 0) < 3000 ? TILT.v : null;
+    if (tl != null) res.push(['level', 'Móvil recto, sin inclinar', tl < 12, `El móvil está inclinado ${Math.round(tl)}°: ponlo recto, sin apuntar hacia arriba ni hacia abajo`, 'Pon el móvil recto']);
+    const rp = refPoint(P, pl.ref), part = { knee: 'las rodillas', hip: 'la cadera', chest: 'el pecho' }[pl.ref];
+    if (rp.v > .5 && !pl.floor) { const fy = rp.y / H; res.push(['height', `Móvil a la altura de ${part}`, fy > .3 && fy < .7, fy >= .7 ? `Baja el móvil hasta la altura de ${part}` : `Sube el móvil hasta la altura de ${part}`, fy >= .7 ? 'Baja el móvil' : 'Sube el móvil']); S.refPt = { ...rp, ok: fy > .3 && fy < .7 }; } else S.refPt = null;
+    if (!pl.lat && vis.length) { const cx = (Math.min(...xs) + Math.max(...xs)) / 2 / W; res.push(['center', 'Centrado en el plano', cx > .3 && cx < .7, 'Muévete hacia el centro del plano', 'Ponte en el centro']); }
+  }
   return { res, ok: res.every(r => r[2]) };
+}
+function drawRefGuide(p, W, H, mirror) {
+  const c = p.ok ? '#c6ff3d' : '#ffb020', x = mirror ? W - p.x : p.x, y0 = H * .5, u = Math.max(W, H) / 400;
+  ctx.save(); ctx.lineWidth = 3 * u; ctx.strokeStyle = c; ctx.globalAlpha = .9; ctx.setLineDash([10 * u, 8 * u]);
+  ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(W, y0); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = .18; ctx.fillStyle = c; ctx.fillRect(0, H * .3, W, H * .4); ctx.globalAlpha = 1;
+  ctx.beginPath(); ctx.arc(x, p.y, 12 * u, 0, 7); ctx.lineWidth = 4 * u; ctx.stroke();
+  if (!p.ok) { const d = Math.sign(y0 - p.y); ctx.beginPath(); ctx.moveTo(x, p.y + d * 18 * u); ctx.lineTo(x, y0 - d * 6 * u); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 9 * u, y0 - d * 16 * u); ctx.lineTo(x, y0 - d * 4 * u); ctx.lineTo(x + 9 * u, y0 - d * 16 * u); ctx.stroke(); }
+  ctx.restore();
 }
 function showSetup(q) {
   const box = $('setupBox'); box.hidden = false; box.classList.toggle('ready', !!q?.ok);
@@ -1291,7 +1336,7 @@ function leaveSession() { stopMedia(); $('emptyStage').hidden = false; out.style
 $('back').onclick = leaveSession;
 
 async function startCamera() {
-  stopMedia();
+  askTilt(); stopMedia();
   try {
     await loadModel();
     S.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
@@ -1358,7 +1403,7 @@ function frame(raw, t, mask) {
   ctx.drawImage(vid, 0, 0, W, H);
   if (!raw) { ctx.restore(); if (!S.ready) { if (S.uiTick++ % 6 === 0) showSetup(null); S.okRun = 0; return; } lost(t); return; }
   S.posed++;
-  const P = raw.map(p => ({ x: p.x * W, y: p.y * H, v: p.visibility ?? 1 }));
+  const P = raw.map(p => ({ x: p.x * W, y: p.y * H, z: (p.z ?? 0) * W, v: p.visibility ?? 1 }));
   if (S.smooth) P.forEach((p, i) => { const o = S.smooth[i]; p.x = o.x + (p.x - o.x) * 0.55; p.y = o.y + (p.y - o.y) * 0.55; });
   S.smooth = P;
   const ex = S.ex, m = ex.metrics(P), parts = m.s || m.b;
@@ -1376,6 +1421,10 @@ function frame(raw, t, mask) {
     if (badR || badA) { S.backBad ??= t; if (t - S.backBad > .5 && t > (S.backWarn || 0)) { S.backWarn = t + 3; farMsg(badR ? '¡Espalda recta!' : '¡No arquees!', 'bad', 2200, true); const r = $('farRing'); r.style.borderColor = COL.bad; r.style.color = COL.bad; r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop'); showCue(badR ? cR.cue : cA.cue, false, 2600); speak(badR ? 'Espalda recta' : 'No arquees la espalda'); } }
     else S.backBad = null;
   }
+  // con cámara de frente: tronco inclinado (echarse atrás arqueando la zona lumbar) más de medio segundo
+  const cL = S.ready && S.running !== false && isFinite(m.lean) && ex.checks.find(c => c.id === 'lean');
+  if (cL && m.lean > cL.b) { S.leanBad ??= t; if (t - S.leanBad > .5 && t > (S.backWarn || 0)) { S.backWarn = t + 3; const bk = m.leanDir > 0; farMsg(bk ? '¡No te eches atrás!' : '¡Tronco recto!', 'bad', 2200, true); const r = $('farRing'); r.style.borderColor = COL.bad; r.style.color = COL.bad; r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop'); showCue(bk ? 'Te echas atrás: aprieta glúteo y abdomen' : 'No inclines el tronco hacia delante', false, 2600); speak(bk ? 'No te eches atrás' : 'Tronco recto'); } }
+  else if (cL) S.leanBad = null;
   // velocidad vertical estimada del punto de referencia (m/s, positiva hacia arriba)
   const pt = parts[ex.spd];
   if (S.prevPt && t > S.prevPt.t) { const vy = -(pt.y - S.prevPt.y) * parts.K / 100 / (t - S.prevPt.t); S.v += (vy - S.v) * 0.35; }
@@ -1383,11 +1432,12 @@ function frame(raw, t, mask) {
   S.trail.push({ x: pt.x, y: pt.y }); if (S.trail.length > 90) S.trail.shift();
   drawTrail(); drawSkeleton(P); if (ex.spine && S.spine) drawSpine(S.spine); drawMarkers(m, mirror, t);
   ctx.restore();
-  const q = setupCheck(P, W, H, ex, vis);
+  const q = setupCheck(P, W, H, ex, vis, !S.ready);
+  if (!S.ready && S.refPt) drawRefGuide(S.refPt, W, H, mirror);
   if (!S.ready) {
     S.okRun = q.ok ? S.okRun + 1 : 0;
     if (S.okRun >= 15) { S.ready = true; $('hudPhase').textContent = S.ex.phases[0]; $('setupBox').hidden = true; showCue('Listo: empieza cuando quieras', true, 2500); document.body.classList.remove('setting'); farMsg('¡Listo! Empieza', 'good', 2000, true); speak('Listo, empieza cuando quieras'); }
-    else { if (S.uiTick++ % 4 === 0) { showSetup(q); const fl = q.res.find(r => !r[2]); if (fl) { farMsg(SHORT(fl[1]), 'mid', 1500); if (fl[1] !== S.lastFail || performance.now() - (S.lastFailT || 0) > 6000) { S.lastFail = fl[1]; S.lastFailT = performance.now(); speak(fl[3]); } } } return; }
+    else { if (S.uiTick++ % 4 === 0) { showSetup(q); const fl = q.res.find(r => !r[2]); if (fl) { farMsg(fl[4] || SHORT(fl[1]), 'mid', 1500); if (fl[1] !== S.lastFail || performance.now() - (S.lastFailT || 0) > 6000) { S.lastFail = fl[1]; S.lastFailT = performance.now(); speak(fl[3]); } } } return; }
   }
   trackQuality(q);
   if (!q.ok) { if (!S.badSince) S.badSince = t; else if (t - S.badSince > 1.5) { const fl = q.res.find(r => !r[2]); showCue(fl[3], false, 2600); farMsg(SHORT(fl[1]), 'mid'); speak(fl[3]); S.badSince = t + 2; } } else S.badSince = 0;
@@ -1547,13 +1597,14 @@ class RepEngine {
   }
 }
 function scoreChecks(ex, R) {
-  const checks = ex.checks.map(c => { let v; try { v = c.m(R); } catch { v = NaN; } if (!isFinite(v)) v = NaN; const s = lin(v, c.g, c.b); return { id: c.id, label: c.label, v, s, w: c.w, cue: typeof c.cue === 'function' ? c.cue(R) : c.cue }; });
+  const checks = ex.checks.map(c => { let v; try { v = c.m(R); } catch { v = NaN; } if (!isFinite(v)) v = NaN; const s = lin(v, c.g, c.b); return { id: c.id, label: c.label, v, s, w: c.w, safe: c.safe, cue: typeof c.cue === 'function' ? c.cue(R) : c.cue }; });
   let score = Math.round(100 * checks.reduce((a, c) => a + c.s * c.w, 0) / checks.reduce((a, c) => a + c.w, 0));
   // seguridad primero: con la espalda claramente redondeada la rep no puede salir bien, aunque el resto esté perfecto
   // modo estricto: un fallo claro en cualquier comprobación impide aprobar la rep; uno a medias impide que sea buena
   for (const c of checks) { if (isNaN(c.v)) continue; if (c.s < .3) score = Math.min(score, 59); else if (c.s < .6) score = Math.min(score, 79); }
   const back = checks.find(c => c.id === 'backRound');
   if (back && back.s < .5) { score = Math.min(score, 55); back.safety = true; }
+  for (const c of checks) if (c.safe && !isNaN(c.v) && c.s < .5) { score = Math.min(score, 55); c.safety = true; }
   return { score, checks };
 }
 /* ---------- Detector de posiciones aguantadas (plancha, pino, front lever…) ---------- */
