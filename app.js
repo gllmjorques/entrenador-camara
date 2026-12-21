@@ -2319,8 +2319,11 @@ function printReport({ rec, prs, ml }) {
     <div class="rp-cols"><div><h2>Músculos trabajados</h2><div class="rp-body">${bodyOf(ml.rel)}</div><p class="rp-mus">${Object.entries(ml.raw).sort((a, b) => b[1] - a[1]).map(([m, v]) => `${esc(MNAME[m])} (${kgf(v)})`).join(' · ')}</p></div>
     <div><h2>Próxima sesión</h2>${fixes.length ? `<ol>${fixes.slice(0, 3).map(f => `<li><b>${esc(EX(f.ex).name)}:</b> ${esc(f.fix)}</li>`).join('')}</ol>` : '<p>Mantén la técnica y sube peso o reps en los ejercicios donde completaste todas las series.</p>'}</div></div>
     <footer>Generado por REPSCOPE · ${esc(new Date().toLocaleDateString('es-ES'))}</footer>`;
+  // print() en el mismo toque: Safari en iPhone ignora la impresión si llega después (setTimeout)
   const title = document.title; document.title = `REPSCOPE ${rec.d} ${rec.name}`;
-  setTimeout(() => { window.print(); document.title = title; }, 60);
+  window.addEventListener('afterprint', () => { document.title = title; }, { once: true });
+  if (typeof window.print !== 'function') { document.title = title; toast('Este navegador no permite guardar en PDF. Usa «Compartir».'); return; }
+  try { window.print(); } catch { document.title = title; toast('No se pudo abrir la impresión. Prueba desde Safari.'); }
 }
 
 /* ---------- Demo del ejercicio ---------- */
