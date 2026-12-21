@@ -840,9 +840,67 @@ $('kgRevOk').onclick = () => {
   $('kgRev').close(); finishWorkout();
 };
 $('kgRevBack').onclick = () => { $('kgRev').close(); renderWorkoutKeepScroll(); };
+// Plan para la próxima sesión, ejercicio a ejercicio: sube / mantén / baja, con los datos de biometría y la mejora frente a la última vez.
+function exPlan(exId, sets, target, prevWos) {
+  const e = EX(exId), hold = e.mode === 'hold', [, hi] = repRange(target ?? '8-12'), step = e.step || 2.5;
+  const kgs = sets.map(s => s.kg || 0), top = Math.max(0, ...kgs), cam = sets.filter(s => s.score != null), B = sets.map(s => s.bio).filter(Boolean);
+  const reps = sets.reduce((a, s) => a + (s.reps || 0), 0), valid = B.length ? B.reduce((a, b) => a + (b.valid ?? 0), 0) + sets.filter(s => !s.bio).reduce((a, s) => a + (s.reps || 0), 0) : null;
+  const avg = cam.length ? Math.round(cam.reduce((a, s) => a + s.score, 0) / cam.length) : null;
+  const mean = k => { const v = B.map(b => b[k]).filter(x => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100) / 100 : null; };
+  const rnd = v => v == null ? null : Math.round(v);
+  const bio = { rom: rnd(mean('rom')), loss: rnd(mean('loss')), v0: mean('v0'), back: B.some(b => b.back != null) ? Math.max(...B.map(b => b.back ?? 0)) : null, valid, reps, avg };
+  const down = sets.find(s => s.bio?.rk === 'down'), fails = [...new Set(B.flatMap(b => b.fails || []))];
+  const allTop = sets.every(s => (s.bio ? s.bio.valid : s.reps) >= hi);
+  let k, kg = top, t, why;
+  if (down) { k = 'down'; kg = Math.min(...sets.filter(s => s.bio?.rk === 'down').map(s => s.bio.rw ?? top * .9)); why = (down.bio.back ?? 0) >= 6.5 ? 'La espalda se redondeó con este peso' : avg != null && avg < 65 ? `Nota media ${avg}: la técnica se rompe` : 'No llegaste al rango con buena técnica'; }
+  else if (allTop && (avg == null || avg >= UP_AVG)) { k = 'up'; kg = top + step; why = avg != null ? `Todas las reps válidas y nota ${avg}` : `Completaste ${hi} reps en todas las series (sin cámara)`; }
+  else { k = 'keep'; why = avg != null && avg < UP_AVG ? `Nota ${avg}: para subir necesitas ${UP_AVG}` + (fails[0] ? `. Corrige: ${fails[0].toLowerCase()}` : '') : `Llega a ${hi} reps válidas en todas las series`; }
+  const loaded = e.loaded && !hold && top > 0;
+  t = !loaded ? { up: hold ? 'Sube el tiempo o la variante' : 'Sube reps o variante', keep: 'Mantén la variante', down: 'Variante más fácil' }[k]
+    : { up: `Sube ${kgf(step)} kg → ${kgf(kg)} kg`, keep: `Mantén ${kgf(kg)} kg`, down: `Baja a ${kgf(Math.round(kg * 2) / 2)} kg` }[k];
+  // mejora frente a la última sesión de este ejercicio
+  const last = prevWos.slice().reverse().find(w => w.sets.some(s => s.ex === exId)), ls = last ? last.sets.filter(s => s.ex === exId) : [];
+  const best = ss => Math.max(0, ...ss.filter(s => s.kg && s.reps).map(s => e1rm(s.kg, s.reps))), lsc = ls.filter(s => s.score != null);
+  const cmp = last ? { d: last.d, rm: best(sets) && best(ls) ? Math.round((best(sets) - best(ls)) * 10) / 10 : null, sc: avg != null && lsc.length ? avg - Math.round(lsc.reduce((a, s) => a + s.score, 0) / lsc.length) : null, top: top - Math.max(0, ...ls.map(s => s.kg || 0)) } : null;
+  return { ex: exId, name: e.name, k, kg, t, why, bio, cmp, sets: sets.map(s => ({ kg: s.kg, reps: s.reps, score: s.score })), hold, fails };
+}
+function planCard(P) {
+  const col = { up: 'var(--lime)', keep: 'var(--cy2,#22e3ff)', down: 'var(--pink,#ff3d7f)' }[P.k], ic = { up: '▲', keep: '=', down: '▼' }[P.k], b = P.bio, sg = v => (v > 0 ? '+' : '') + kgf(v);
+  const m = [b.avg != null && ['Técnica', `<b style="color:${scoreCol(b.avg)}">${b.avg}</b>`], b.valid != null && ['Reps válidas', `${b.valid}/${b.reps}`], b.rom != null && ['Rango', `${b.rom}%`],
+    b.loss != null && ['Caída veloc.', `<b style="color:${b.loss > 20 ? COL.bad : b.loss > 10 ? COL.mid : COL.ok}">${b.loss}%</b>`], b.v0 != null && ['Velocidad', `${kgf(b.v0)} m/s`], b.back != null && ['Espalda', `<b style="color:${b.back > 6.5 ? COL.bad : b.back > 3 ? COL.mid : COL.ok}">${kgf(b.back)} cm</b>`]].filter(Boolean);
+  const c = P.cmp, imp = c ? [c.rm != null && c.rm !== 0 && `1RM ${sg(c.rm)} kg`, c.sc && `técnica ${c.sc > 0 ? '+' : ''}${c.sc}`, c.top && `peso ${sg(c.top)} kg`].filter(Boolean) : [];
+  return `<div class="plan ${P.k}" style="--pc:${col}"><div class="plh"><b>${esc(P.name)}</b><span class="plv">${ic} ${esc(P.t)}</span></div>
+    <div class="pls">${P.sets.map(s => `<span>${s.kg ? kgf(s.kg) + '×' : ''}${s.reps ?? '–'}${s.score != null ? `<i style="background:${scoreCol(s.score)}"></i>` : ''}</span>`).join('')}</div>
+    ${m.length ? `<div class="plm">${m.map(([l, v]) => `<div><small>${l}</small><span>${v}</span></div>`).join('')}</div>` : ''}
+    <p class="plw">${esc(P.why)}.${imp.length ? ` <em>Frente a la última vez: ${imp.join(' · ')}.</em>` : c ? '' : ' <em>Primera vez que lo registras.</em>'}</p></div>`;
+}
+// imagen para compartir (1080 de ancho, alto según ejercicios)
+function planImage(rec) {
+  const P = rec.plan || [], H = Math.max(1350, 640 + P.length * 250), c = document.createElement('canvas'); c.width = 1080; c.height = Math.min(H, 4000); const x = c.getContext('2d'), F = (w, s) => `${w} ${s}px "Barlow Condensed", Inter, sans-serif`;
+  x.fillStyle = '#070a12'; x.fillRect(0, 0, 1080, c.height); x.globalAlpha = .07; x.fillStyle = '#fff'; for (let i = 40; i < 1080; i += 40) for (let j = 40; j < c.height; j += 40) x.fillRect(i, j, 2, 2); x.globalAlpha = 1;
+  x.fillStyle = '#c6ff3d'; x.beginPath(); x.roundRect(60, 60, 84, 84, 20); x.fill(); x.fillStyle = '#070a12'; x.font = F(700, 80); x.textAlign = 'center'; x.fillText('r', 102, 130); x.textAlign = 'left';
+  x.fillStyle = '#fff'; x.font = F(700, 46); x.fillText('REPSCOPE', 166, 116); x.fillStyle = '#9fb0c8'; x.font = F(600, 30); x.fillText(new Date(rec.ts).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }), 166, 150);
+  x.fillStyle = '#fff'; x.font = F(700, 84); x.fillText(rec.name.toUpperCase().slice(0, 26), 60, 260);
+  const kp = [['MIN', Math.round(rec.dur / 60000)], ['SERIES', rec.nSets], ['KG', kgf(rec.vol)], ['TÉCNICA', rec.tech ?? '–']];
+  kp.forEach(([l, v], i) => { const cx = 60 + i * 245; x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.roundRect(cx, 300, 225, 150, 24); x.fill(); x.fillStyle = '#9fb0c8'; x.font = F(600, 28); x.fillText(l, cx + 24, 342); x.fillStyle = i === 3 && rec.tech != null ? scoreCol(rec.tech) : '#fff'; x.font = F(700, 72); x.fillText(String(v), cx + 24, 426); });
+  x.fillStyle = '#c6ff3d'; x.font = F(700, 40); x.fillText('PRÓXIMA SESIÓN', 60, 520);
+  P.forEach((p, i) => { const y = 560 + i * 250, col = { up: '#c6ff3d', keep: '#22e3ff', down: '#ff3d7f' }[p.k]; if (y + 220 > c.height) return;
+    x.fillStyle = 'rgba(255,255,255,.06)'; x.beginPath(); x.roundRect(60, y, 960, 220, 24); x.fill(); x.fillStyle = col; x.fillRect(60, y, 10, 220);
+    x.fillStyle = '#fff'; x.font = F(700, 46); let nm = p.name; while (x.measureText(nm).width > 900 && nm.length > 4) nm = nm.slice(0, -2); x.fillText(nm, 96, y + 62);
+    x.fillStyle = col; x.font = F(700, 58); x.fillText({ up: '▲ ', keep: '= ', down: '▼ ' }[p.k] + p.t, 96, y + 130);
+    const b = p.bio, info = [b.avg != null && `Técnica ${b.avg}`, b.valid != null && `${b.valid}/${b.reps} válidas`, b.rom != null && `Rango ${b.rom}%`, b.loss != null && `Caída ${b.loss}%`, b.back != null && `Espalda ${kgf(b.back)} cm`].filter(Boolean).join('  ·  ') || p.sets.map(s => `${s.kg ? kgf(s.kg) + '×' : ''}${s.reps}`).join('  ');
+    x.fillStyle = '#9fb0c8'; let fs = 34; x.font = F(600, fs); while (x.measureText(info).width > 910 && fs > 22) x.font = F(600, --fs); x.fillText(info, 96, y + 190, 910); });
+  const more = P.filter((p, i) => 560 + i * 250 + 220 > c.height).length; if (more) { x.fillStyle = '#9fb0c8'; x.font = F(600, 32); x.fillText(`+${more} ejercicio${more > 1 ? 's' : ''} más en el informe`, 60, c.height - 40); }
+  return c;
+}
+async function sharePlan(rec) {
+  const c = planImage(rec), blob = await new Promise(r => c.toBlob(r, 'image/png')), f = new File([blob], `repscope-${rec.d}.png`, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], text: `Mi entreno «${rec.name}» con REPSCOPE` }); } catch { } return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Imagen descargada');
+}
 function finishWorkout() {
   const wo = store.get('wo', null); if (!wo) return;
-  const sets = wo.items.flatMap(it => it.sets.filter(s => s.done).map(s => ({ ex: it.ex, kg: s.kg || 0, reps: s.reps || 0, score: s.score, ...(s.fix ? { fix: s.fix } : {}) })));
+  const sets = wo.items.flatMap(it => it.sets.filter(s => s.done).map(s => ({ ex: it.ex, kg: s.kg || 0, reps: s.reps || 0, score: s.score, ...(s.fix ? { fix: s.fix } : {}), ...(s.bio ? { bio: s.bio } : {}) })));
   if (!sets.length) { $('woFinish').textContent = 'Marca al menos una serie'; setTimeout(() => $('woFinish').textContent = 'Terminar entreno', 2500); return; }
   stopRest(); clearInterval(clockT);
   const dur = Date.now() - wo.start, vol = sets.reduce((a, s) => a + (EX(s.ex).mode === 'hold' ? 0 : s.kg * s.reps), 0);
@@ -853,6 +911,7 @@ function finishWorkout() {
   sets.filter(s => s.kg && s.reps).sort((a, b) => e1rm(b.kg, b.reps) - e1rm(a.kg, a.reps)).forEach(s => { if (seen.has(s.ex)) return; seen.add(s.ex); const v = e1rm(s.kg, s.reps); if (prevBest[s.ex] != null && v > prevBest[s.ex] + 0.01) prs.push({ ex: s.ex, kg: s.kg, reps: s.reps, v, d: v - prevBest[s.ex] }); });
   closeRest(); const tm = woTimes(store.get('wo', wo));
   const rec = { ts: Date.now(), start: wo.start, d: isoDay(), prog: wo.prog, progName: wo.progName, disc: wo.disc, name: wo.name, dur, restMs: tm.rest, activeMs: tm.active, sets, nSets: sets.length, vol: Math.round(vol), tech, ...(wo.type === 'amrap' ? { amrap: amrapScore(wo) } : {}) };
+  const prevW = workouts(); rec.plan = wo.items.filter(it => it.sets.some(s => s.done)).map(it => exPlan(it.ex, rec.sets.filter(s => s.ex === it.ex), it.reps, prevW));
   const all = workouts(); all.push(rec); store.set('workouts', all.slice(-300));
   const act = store.get('active', null); if (act && act.id === wo.prog) { act.done++; store.set('active', act); }
   pendExtras = wo.prog ? { pid: wo.prog, sname: wo.name, items: wo.items.filter(x => x.extra === true).map(extraDef) } : null;
@@ -864,6 +923,7 @@ function finishWorkout() {
     <div class="pkpis"><div><small>Duración</small><span class="num">${Math.round(dur / 60000)}</span><span class="u">min</span></div><div><small>Series</small><span class="num" style="color:var(--lime)">${sets.length}</span><span class="u">hechas</span></div>
     <div><small>Volumen</small><span class="num">${kgf(vol)}</span><span class="u">kg</span></div>${kcal != null ? `<div><small>Calorías</small><span class="num" style="color:var(--amb)">≈${kcal}</span><span class="u">kcal</span></div>` : ''}<div><small>Técnica</small><span class="num" style="color:${tech != null ? scoreCol(tech) : 'var(--dim)'}">${tech ?? '–'}</span><span class="u">${tech != null ? scored.length + ' series grabadas' : 'graba series para medirla'}</span></div></div>
     ${prs.length ? `<h3 style="margin-bottom:6px;color:var(--amb)">${prs.length === 1 ? 'Nuevo récord' : prs.length + ' récords nuevos'}</h3><ul class="prs">${prs.map(p => `<li><span>${esc(EX(p.ex).name)} · ${kgf(p.kg)} kg × ${p.reps}</span><span class="num">+${kgf(Math.round(p.d * 10) / 10)} kg</span></li>`).join('')}</ul>` : ''}
+    ${rec.plan.length ? `<h3 class="planh">Plan para la próxima sesión</h3><div class="plans">${rec.plan.map(planCard).join('')}</div>` : ''}
     <h3 style="margin:6px 0 8px">Músculos trabajados hoy</h3><div class="finbody">${bodyOf(ml.rel)}</div><div class="chips" style="justify-content:center;margin-top:8px">${musclesList(ml.raw)}</div>
     ${pendExtras ? `<div class="xsave" id="xsave"><b>Has añadido ${pendExtras.items.length === 1 ? '1 ejercicio' : pendExtras.items.length + ' ejercicios'} a «${esc(wo.name)}»</b><span>${pendExtras.items.map(x => esc(EX(x.ex).name)).join(' · ')}</span><button class="btn pri" id="xsaveBtn" type="button">Guardar en el programa</button><small>Saldrán siempre en esta sesión. Puedes quitarlos desde el entreno con «Quitar del programa».</small></div>` : ''}
     ${achStrip(fresh)}
@@ -877,6 +937,7 @@ $('finWrap').addEventListener('click', e => {
   $('xsave').innerHTML = `<b>${ICON.check} Guardado en el programa</b><span>La próxima vez que toque «${esc(sname)}» aparecerán al final.</span>`;
 });
 $('finPdf').onclick = () => { if (lastRec) printReport(lastRec); };
+$('finShare').onclick = () => { if (lastRec) sharePlan(lastRec.rec); };
 $('finOk').onclick = () => { $('finish').close(); go('home'); };
 
 /* ---------- Selector de ejercicios ---------- */
@@ -1571,7 +1632,7 @@ function onRep(rep) {
   $('exMeta').textContent = `vista ${ex.view} · ${unit} ${n}`;
   const worst = rep.checks.find(c => c.safety) || rep.checks.filter(c => c.s < 0.7).sort((a, b) => a.s * a.w - b.s * b.w)[0];
   const U1 = unit[0].toUpperCase() + unit.slice(1), extra = ex.mode === 'hold' ? ` (${rep.hold.toFixed(1)} s)` : '';
-  farRep(n, rep.score, worst); if (ex.mode !== 'hold') farRepBars(rep);
+  rep.rom = S.romPk ?? null; farRep(n, rep.score, worst); if (ex.mode !== 'hold') farRepBars(rep);
   if (worst) { showCue(`${U1} ${n}${extra}: ${worst.cue}`, false, 3200); speak(`${n}. ${worst.cue}`); }
   else { showCue(`${U1} ${n}${extra}: ¡muy bien! ${rep.score}/100`, true); speak(String(n)); }
   const b = $('banner'); b.hidden = false; b.className = 'banner' + (worst ? '' : ' good'); b.textContent = worst ? worst.cue : 'Rep limpia: mantén esta técnica';
@@ -1685,7 +1746,10 @@ function endSet() {
   if (n >= 3 && loss > 0.2) verdict += ` La velocidad pico cae un ${Math.round(loss * 100)}% hacia el final de la serie.`;
   const next = sum.filter(x => x.status !== 'ok').sort((a, b) => b.cost - a.cost).slice(0, 3);
   const hist = store.get('hist', []); hist.push({ ex: ex.id, date, d: isoDay(), ts: Date.now(), wo: !!S.ctx, weight: w, reps: n, avg, rec: rec?.t }); store.set('hist', hist.slice(-200));
-  S.result = { kg: w || null, reps: n, score: avg, next: rec?.w, fix: next[0] ? `${next[0].c.label}: ${next[0].cue || ''}`.trim().replace(/:$/, '') : null }; const fresh = checkAchievements();
+  const backV = reps.flatMap(r => r.checks.filter(c => c.id === 'backRound' && isFinite(c.v)).map(c => c.v)), roms = reps.map(r => r.rom).filter(v => v != null);
+  const bio = { valid: reps.filter(r => r.score >= VALID).length, loss: n >= 3 ? Math.round(loss * 100) : null, v0: useV ? +first.toFixed(2) : null, v1: useV ? +lastS.toFixed(2) : null, vavg: +vavg.toFixed(2),
+    rom: roms.length ? Math.round(roms.reduce((a, b) => a + b, 0) / roms.length * 100) : null, back: backV.length ? +Math.max(...backV).toFixed(1) : null, fails: next.slice(0, 2).map(x => x.c.label), rk: rec?.k || null, rw: rec?.w ?? null };
+  S.result = { bio, kg: w || null, reps: n, score: avg, next: rec?.w, fix: next[0] ? `${next[0].c.label}: ${next[0].cue || ''}`.trim().replace(/:$/, '') : null }; const fresh = checkAchievements();
   if (rec?.w) store.set('w.' + ex.id, rec.w);
   const past = hist.filter(h => h.ex === ex.id).slice(-6, -1).reverse();
   const repCols = reps.map((_, i) => `<th>Rep ${i + 1}</th>`).join('');
@@ -1729,7 +1793,7 @@ $('nextSet').onclick = () => {
   if (S.ctx?.amrap && S.result) { const r = S.result; amrapDone(S.ctx.i, r.reps, r.score, r.kg); stopMedia(); go('workout'); return; }
   if (S.ctx && S.result) {
     const { i, j } = S.ctx, r = S.result; let woRef;
-    woMutate(wo => { const it = wo.items[i]; if (!it) return; const s = it.sets[j]; if (r.kg != null) s.kg = r.kg; s.reps = r.reps; s.score = r.score; s.fix = r.fix || null; s.done = true;
+    woMutate(wo => { const it = wo.items[i]; if (!it) return; const s = it.sets[j]; if (r.kg != null) s.kg = r.kg; s.reps = r.reps; s.score = r.score; s.fix = r.fix || null; s.bio = r.bio || null; s.done = true;
       if (r.next) it.sets.forEach((x, k) => { if (k > j && !x.done) x.kg = r.next; }); woRef = wo; });
     const lastReps = S.reps.slice(); if (woRef) startRest(woRef, i, j, lastReps); stopMedia(); go('workout'); return;
   }
@@ -1777,7 +1841,7 @@ $('bodyAsk').addEventListener('close', () => {
 // fuera la pantalla de carga cuando la app ya está pintada
 { const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = rm ? 300 : Math.max(0, 3600 - (performance.now() - (window.__boot0 || 0)));
   setTimeout(() => { const b = $('boot'); if (!b) return; b.classList.add('out'); setTimeout(() => document.body.classList.add('enter'), 900); setTimeout(() => { b.remove(); }, 1400); setTimeout(() => document.body.classList.remove('enter'), 2200); }, wait); }
-window.__pt = { openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store, exFig, startRest }; // para pruebas
+window.__pt = { openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store, exFig, startRest, finishWorkout, planImage, workouts }; // para pruebas
 
 // ---------- Visor 3D de medallas ----------
 function fmtAch(d) { return 'Conseguido el ' + new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); }
@@ -2010,6 +2074,7 @@ function printReport({ rec, prs, ml }) {
     <div class="rp-kpis">${k('Duración', mmss(rec.dur / 1000), 'min')}${k('Entrenando', mmss((rec.activeMs ?? rec.dur) / 1000), 'min')}${k('Descanso', mmss((rec.restMs || 0) / 1000), 'min')}${k('Series', rec.nSets, 'hechas')}${k('Reps', reps, 'totales')}${k('Volumen', kgf(rec.vol), 'kg')}${k('Técnica', rec.tech ?? '–', rec.tech != null ? 'media /100' : 'sin grabar')}</div>
     ${rec.amrap ? `<p class="rp-amrap">AMRAP ${rec.amrap.min} min: <b>${rec.amrap.rounds} ${rec.amrap.rounds === 1 ? 'ronda' : 'rondas'}${rec.amrap.extra ? ` + ${rec.amrap.extra} reps` : ''}</b></p>` : ''}
     ${prs.length ? `<div class="rp-prs"><b>${prs.length === 1 ? 'Nuevo récord' : prs.length + ' récords nuevos'}</b>${prs.map(p => `<span>${esc(EX(p.ex).name)}: ${kgf(p.kg)} kg × ${p.reps} (+${kgf(Math.round(p.d * 10) / 10)} kg de 1RM estimado)</span>`).join('')}</div>` : ''}
+    ${rec.plan?.length ? `<h2>Plan para la próxima sesión</h2><table class="rp-plan"><thead><tr><th>Ejercicio</th><th>Próxima sesión</th><th>Técnica</th><th>Válidas</th><th>Rango</th><th>Caída vel.</th><th>Espalda</th><th>Motivo</th></tr></thead><tbody>${rec.plan.map(P => `<tr><td><b>${esc(P.name)}</b></td><td><b style="color:${{ up: '#1a9e55', keep: '#0a7fa8', down: '#d1344b' }[P.k]}">${{ up: '▲', keep: '=', down: '▼' }[P.k]} ${esc(P.t)}</b></td><td>${sc(P.bio.avg)}</td><td>${P.bio.valid != null ? `${P.bio.valid}/${P.bio.reps}` : '–'}</td><td>${P.bio.rom != null ? P.bio.rom + '%' : '–'}</td><td>${P.bio.loss != null ? P.bio.loss + '%' : '–'}</td><td>${P.bio.back != null ? kgf(P.bio.back) + ' cm' : '–'}</td><td>${esc(P.why)}${P.cmp?.rm ? ` · 1RM ${P.cmp.rm > 0 ? '+' : ''}${kgf(P.cmp.rm)} kg` : ''}</td></tr>`).join('')}</tbody></table>` : ''}
     <h2>Ejercicios</h2>${exRows}
     <div class="rp-cols"><div><h2>Músculos trabajados</h2><div class="rp-body">${bodyOf(ml.rel)}</div><p class="rp-mus">${Object.entries(ml.raw).sort((a, b) => b[1] - a[1]).map(([m, v]) => `${esc(MNAME[m])} (${kgf(v)})`).join(' · ')}</p></div>
     <div><h2>Próxima sesión</h2>${fixes.length ? `<ol>${fixes.slice(0, 3).map(f => `<li><b>${esc(EX(f.ex).name)}:</b> ${esc(f.fix)}</li>`).join('')}</ol>` : '<p>Mantén la técnica y sube peso o reps en los ejercicios donde completaste todas las series.</p>'}</div></div>
