@@ -4,6 +4,7 @@ import { MUSCLES, EX_MUSCLES, STANDARDS, RANKS, RANK_COL, rankScore, ACHIEVEMENT
 import { bodySVG, medalSVG, medalBackSVG, heat } from './visuals.js';
 import { BODY, BODY_META } from './bodymap.js';
 import * as HL from './health.js';
+import { reportPDF, deliverPDF } from './reportpdf.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1100,7 +1101,12 @@ $('finWrap').addEventListener('click', e => {
   const { pid, sname, items } = pendExtras; setProgExtras(pid, sname, [...progExtras(pid, sname), ...items]); pendExtras = null;
   $('xsave').innerHTML = `<b>${ICON.check} Guardado en el programa</b><span>La próxima vez que toque «${esc(sname)}» aparecerán al final.</span>`;
 });
-$('finPdf').onclick = () => { if (lastRec) printReport(lastRec); };
+$('finPdf').onclick = () => {
+  if (!lastRec) return;
+  // PDF real generado en el móvil y compartido en el mismo toque (en iPhone, imprimir no funciona en la app instalada)
+  try { const r = lastRec.rec, blob = reportPDF(lastRec, { EX, kgf, mmss, e1rm, MNAME }); deliverPDF(blob, `REPSCOPE ${r.d} ${r.name}.pdf`.replace(/[\\/:*?"<>|]/g, '-'), toast); }
+  catch (e) { console.error(e); printReport(lastRec); }
+};
 $('finShare').onclick = () => { if (lastRec) sharePlan(lastRec.rec); };
 $('finOk').onclick = () => { $('finish').close(); go('home'); };
 
