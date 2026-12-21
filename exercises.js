@@ -59,7 +59,7 @@ export function backCurve(P, mask, W, H) {
   return { pts, dev, round: Math.max(0, ...v), arch: Math.max(0, ...v.map(x => -x)) };
 }
 // comprobaciones de espalda (solo cuentan si hay silueta; si no, no penalizan)
-const backChecks = (rg = 4, rb = 8, ag = 4, ab = 8) => [
+const backChecks = (rg = 3, rb = 6.5, ag = 4, ab = 8) => [
   C('backRound', 'Espalda neutra (no redondeada)', 2, R => R.max('backRound'), rg, rb, 'cm', 'Espalda redondeada: saca pecho y bloquea la zona lumbar'),
   C('backArch', 'Zona lumbar sin arquear de más', 1, R => R.max('backArch'), ag, ab, 'cm', 'Arqueas demasiado la zona lumbar: aprieta abdomen y glúteo'),
 ];
@@ -112,7 +112,7 @@ const T = {
       ...(o.kneeMin ? [C('knees', 'Rodilla casi fija', 2, R => R.min('knee'), o.kneeMin, o.kneeMin - 25, '°', 'Flexionas mucho la rodilla: es bisagra de cadera, no sentadilla')] : []),
       C('bar', 'Barra pegada a las piernas', 2, R => R.max('bar'), o.barG ?? 12, (o.barG ?? 12) + 15, 'cm', 'Mantén la barra pegada a las piernas, sobre el medio del pie'),
       C('lock', 'Cadera extendida arriba', 1, R => R.max('hipA'), 165, 150, '°', 'Termina arriba extendiendo la cadera y apretando glúteo'),
-      ...backChecks(3.5, 7),
+      ...backChecks(3, 6),
       ecc(o.ecc ?? 1.2, 0.5, 'Baja controlando, sin dejar caer el peso'),
     ],
     spine: true,

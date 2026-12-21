@@ -1213,7 +1213,7 @@ function renderNums(r) {
 }
 function setPhase(i) { [...$('tabs').children].forEach((t, j) => t.classList.toggle('on', j === i)); if (S.ready !== false) { $('hudPhase').textContent = S.ex.phases[i] || ''; $('farPh').textContent = S.ex.phases[i] || ''; } }
 function liveUI(on) {
-  document.body.classList.toggle('live', on); document.body.classList.toggle('far', on && S.far !== false); $('hudFar').setAttribute('aria-pressed', S.far !== false); if (on) { $('farReps').textContent = '0'; $('farScore').textContent = ''; $('farRing').style.borderColor = 'transparent'; $('farRomF').style.height = '0'; $('farSpdF').style.height = '0'; $('farSpdF').style.background = ''; $('farVn').textContent = ''; $('farVd').textContent = ''; for (const k of ['farRomP', 'farSpdP']) $(k).style.display = 'none'; S.romPk = 0; S.spdPk = 0; } document.body.classList.toggle('setting', on && !S.ready); if (!on) { document.body.classList.remove('info'); $('hudInfo').setAttribute('aria-pressed', 'false'); }
+  document.body.classList.toggle('live', on); document.body.classList.toggle('far', on && S.far !== false); $('hudFar').setAttribute('aria-pressed', S.far !== false); if (on) { $('farReps').textContent = '0'; $('farScore').textContent = ''; $('farRing').style.borderColor = 'transparent'; $('farRomF').style.height = '0'; $('farSpdF').style.height = '0'; $('farSpdF').style.background = ''; $('farVn').textContent = ''; $('farVd').textContent = ''; $('farV').style.visibility = 'hidden'; for (const k of ['farRomP', 'farSpdP']) $(k).style.display = 'none'; S.romPk = 0; S.spdPk = 0; } document.body.classList.toggle('setting', on && !S.ready); if (!on) { document.body.classList.remove('info'); $('hudInfo').setAttribute('aria-pressed', 'false'); }
   if (on) { $('hudName').textContent = S.ex.name; $('hudReps').textContent = '0'; $('hudScore').textContent = '–'; $('hudScore').style.color = ''; $('hudRepsL').textContent = S.ex.mode === 'hold' ? 'intentos' : 'reps'; $('hudPhase').textContent = S.mode === 'live' ? 'Colocación' : 'Analizando'; $('hudFlip').hidden = S.mode !== 'live'; }
 }
 $('hudExit').onclick = () => { stopMedia(); liveUI(false); $('emptyStage').hidden = false; out.style.display = 'none'; };
@@ -1308,6 +1308,13 @@ function frame(raw, t, mask) {
   }
   const vis = Math.min(...ex.need.map(k => parts[k] ? parts[k].v : 1));
   const sig = ex.sig(m); farRom(sig);
+  // aviso en directo, sin esperar al final de la rep: espalda redondeada (o lumbar muy arqueada) más de medio segundo
+  if (S.ready && S.spine && S.running !== false) {
+    const cR = ex.checks.find(c => c.id === 'backRound'), cA = ex.checks.find(c => c.id === 'backArch');
+    const badR = cR && S.spine.round > (cR.g + cR.b) / 2, badA = cA && S.spine.arch > cA.b;
+    if (badR || badA) { S.backBad ??= t; if (t - S.backBad > .5 && t > (S.backWarn || 0)) { S.backWarn = t + 3; farMsg(badR ? '¡Espalda recta!' : '¡No arquees!', 'bad', 2200, true); const r = $('farRing'); r.style.borderColor = COL.bad; r.style.color = COL.bad; r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop'); showCue(badR ? cR.cue : cA.cue, false, 2600); speak(badR ? 'Espalda recta' : 'No arquees la espalda'); } }
+    else S.backBad = null;
+  }
   // velocidad vertical estimada del punto de referencia (m/s, positiva hacia arriba)
   const pt = parts[ex.spd];
   if (S.prevPt && t > S.prevPt.t) { const vy = -(pt.y - S.prevPt.y) * parts.K / 100 / (t - S.prevPt.t); S.v += (vy - S.v) * 0.35; }
@@ -1480,7 +1487,10 @@ class RepEngine {
 }
 function scoreChecks(ex, R) {
   const checks = ex.checks.map(c => { let v; try { v = c.m(R); } catch { v = NaN; } if (!isFinite(v)) v = NaN; const s = lin(v, c.g, c.b); return { id: c.id, label: c.label, v, s, w: c.w, cue: typeof c.cue === 'function' ? c.cue(R) : c.cue }; });
-  const score = Math.round(100 * checks.reduce((a, c) => a + c.s * c.w, 0) / checks.reduce((a, c) => a + c.w, 0));
+  let score = Math.round(100 * checks.reduce((a, c) => a + c.s * c.w, 0) / checks.reduce((a, c) => a + c.w, 0));
+  // seguridad primero: con la espalda claramente redondeada la rep no puede salir bien, aunque el resto esté perfecto
+  const back = checks.find(c => c.id === 'backRound');
+  if (back && back.s < .5) { score = Math.min(score, 55); back.safety = true; }
   return { score, checks };
 }
 /* ---------- Detector de posiciones aguantadas (plancha, pino, front lever…) ---------- */
@@ -1526,6 +1536,7 @@ function farRepBars(rep) {
   mark('farRomP', S.romPk || 0); S.romPk = 0;
   const ref = Math.max(.5, (S.reps[0]?.vpk || rep.vpk || 0) * 1.25); mark('farSpdP', (rep.vpk || 0) / ref); S.spdPk = 0;
   const v0 = S.reps[0]?.vpk, drop = v0 > .05 ? (v0 - rep.vpk) / v0 : 0, c = drop > .2 ? COL.bad : drop > .1 ? COL.mid : COL.ok;
+  $('farV').style.visibility = '';
   $('farVn').textContent = (rep.vpk || 0).toFixed(2).replace('.', ','); $('farVn').style.color = c;
   $('farVd').textContent = S.reps.length > 1 ? (drop > .02 ? `▼ ${Math.round(drop * 100)} %` : '▲ =') : ''; $('farVd').style.color = c;
   $('farSpdF').style.background = c;
@@ -1556,7 +1567,7 @@ function onRep(rep) {
   $('hudReps').textContent = n; $('hudScore').textContent = rep.score; $('hudScore').style.color = scoreCol(rep.score);
   $('lastScore').textContent = rep.score; $('lastScore').style.color = scoreCol(rep.score);
   $('exMeta').textContent = `vista ${ex.view} · ${unit} ${n}`;
-  const worst = rep.checks.filter(c => c.s < 0.7).sort((a, b) => a.s * a.w - b.s * b.w)[0];
+  const worst = rep.checks.find(c => c.safety) || rep.checks.filter(c => c.s < 0.7).sort((a, b) => a.s * a.w - b.s * b.w)[0];
   const U1 = unit[0].toUpperCase() + unit.slice(1), extra = ex.mode === 'hold' ? ` (${rep.hold.toFixed(1)} s)` : '';
   farRep(n, rep.score, worst); if (ex.mode !== 'hold') farRepBars(rep);
   if (worst) { showCue(`${U1} ${n}${extra}: ${worst.cue}`, false, 3200); speak(`${n}. ${worst.cue}`); }
