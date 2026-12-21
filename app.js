@@ -589,12 +589,59 @@ function renderHW() {
     : `${hrA ? 'Activa en tu reloj o banda la opción de emitir el pulso por Bluetooth (en Amazfit, desde la app Zepp) y pulsa «Conectar pulsómetro».' : ''} ${hA ? 'Con Salud conectada, el informe añade el pulso y las calorías de tu reloj, y al empezar te avisa si has dormido o recuperado mal.' : ''}`;
   c.innerHTML = `<div class="hwh"><b>Reloj y pulsómetro</b><span>${HL.hrLive() ? `♥ ${HL.hr.bpm} lpm · ${esc(HL.hr.name || '')}` : HL.hr.status === 'connecting' ? 'Conectando…' : ''}</span></div>
     ${hrA || hA ? `<div class="hwrow">${hrA ? `<button class="btn" id="hwHR"${on ? ' disabled' : ''}>${on ? 'Pulsómetro conectado' : 'Conectar pulsómetro'}</button>` : ''}${hA ? `<button class="btn" id="hwHealth"${hs ? ' disabled' : ''}>${hs ? 'Salud conectada' : IOS ? 'Conectar Apple Salud' : 'Conectar Health Connect'}</button>` : ''}</div>` : ''}
-    <p class="note">${help}</p>`;
+    <p class="note">${help}</p>
+    <div class="hwrow" style="margin-top:10px"><button class="btn" id="hwWatch" aria-pressed="${store.get('watchCtl', false)}">${store.get('watchCtl', false) ? '✓ Control con el reloj activado' : 'Controlar con el reloj'}</button></div>
+    <p class="note">Usa los botones de música de cualquier reloj o auriculares: ▶/⏸ o ⏭ hace lo siguiente que toque (Listo, Terminar serie, Siguiente serie o Saltar descanso) y ⏮ repite la serie. En la pantalla de música del reloj verás qué hará el botón. Mientras está activado, la app se queda con los controles de música, así que pausa la música de otras apps.</p>`;
 }
 $('hwCard')?.addEventListener('click', async e => {
   if (e.target.closest('#hwHR')) { try { await HL.hrConnect(); toast('Pulsómetro conectado'); } catch (er) { if (er?.name !== 'NotFoundError') toast('No se pudo conectar: ¿está emitiendo el pulso?'); } renderHW(); }
+  if (e.target.closest('#hwWatch')) { const v = !store.get('watchCtl', false); store.set('watchCtl', v); if (v) { watchStart(); toast('Control con el reloj activado: abre los controles de música del reloj'); } else watchStop(); renderHW(); }
   if (e.target.closest('#hwHealth')) { try { await HL.healthConnect(); store.set('healthOn', true); toast('Salud conectada'); } catch { toast('No se pudo conectar con Salud'); } renderHW(); }
 });
+// Control desde el reloj o los auriculares: botones de música (Media Session). Una pista silenciosa en bucle
+// convierte la app en «lo que suena», y así cualquier reloj (Apple Watch, Amazfit, Garmin, Wear OS…) puede pulsar ▶ ⏸ ⏭ ⏮.
+const WR = { el: null, t: 0, last: '' };
+function silentWav() {
+  const sr = 8000, n = sr * 2, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+const watchOn = () => store.get('watchCtl', false) && 'mediaSession' in navigator;
+function watchStart() {
+  if (!watchOn()) return;
+  if (!WR.el) { WR.el = new Audio(silentWav()); WR.el.loop = true; }
+  WR.el.play().catch(() => { });
+  const ms = navigator.mediaSession; ms.playbackState = 'playing';
+  for (const a of ['play', 'pause', 'nexttrack']) try { ms.setActionHandler(a, () => watchGo()); } catch { }
+  try { ms.setActionHandler('previoustrack', () => watchBack()); } catch { }
+  clearInterval(WR.t); WR.t = setInterval(watchMeta, 1000); watchMeta();
+}
+function watchStop() { clearInterval(WR.t); WR.el?.pause(); if ('mediaSession' in navigator) { navigator.mediaSession.playbackState = 'none'; navigator.mediaSession.metadata = null; } }
+// lo que hará el botón ahora mismo
+function watchAction() {
+  if ($('report').open) return ['Siguiente serie', '⏮ Repetir serie'];
+  if (rest) return [rest.onGo || rest.goNext ? 'Empezar serie' : 'Saltar descanso', 'Descanso · ' + (rest.next || '')];
+  if (document.body.classList.contains('live')) return S.ready ? ['Terminar serie', `${S.reps?.length || 0} reps`] : ['Listo, empezar', 'Colócate'];
+  if (view === 'session' && S.ex && !S.ex.nocam) return ['Abrir cámara', S.ex.name];
+  return ['REPSCOPE', ''];
+}
+function watchMeta() {
+  if (!watchOn()) return; const [a, b] = watchAction(), k = a + b; if (k === WR.last) return; WR.last = k;
+  try { navigator.mediaSession.metadata = new MediaMetadata({ title: '▶ ' + a, artist: b || (S.ex?.name ?? ''), album: 'REPSCOPE', artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] }); } catch { }
+  navigator.mediaSession.playbackState = 'playing'; if (WR.el?.paused) WR.el.play().catch(() => { });
+}
+function watchGo() {
+  beep(1000, 80); try { navigator.vibrate?.(60); } catch { }
+  if ($('report').open) { $('nextSet').click(); }
+  else if (rest) { if (guide) guideNext(); else { const go = rest.onGo || rest.goNext; stopRest(); go?.(); } }
+  else if (document.body.classList.contains('live')) {
+    if (!S.ready) { S.cd = null; S.ready = true; $('setupBox').hidden = true; document.body.classList.remove('setting'); $('hudPhase').textContent = S.ex.phases[0]; farMsg('¡Ya!', 'good', 1500, true); speak('Empezamos'); }
+    else endSet();
+  } else if (view === 'session' && S.ex && !S.ex.nocam) startCamera();
+  WR.last = ''; setTimeout(watchMeta, 300);
+}
+function watchBack() { if ($('report').open) $('closeRep').click(); WR.last = ''; setTimeout(watchMeta, 300); }
 const ZCOL = ['', '#8e9bbd', '#22e3ff', '#c6ff3d', '#ffb020', '#ff3d7f'];
 let hwT = 0;
 HL.hr.on.add(h => {
@@ -814,7 +861,8 @@ function startRest(wo, i, j, reps = null) {
   closeRest(); woMutate(w => { w.restFrom = Date.now(); });
   // manos libres: si la serie se hizo con cámara, al acabar el descanso se abre sola la cámara de la siguiente serie
   const hfGo = S.hfAuto && ti >= 0 && !EX(wo.items[ti].ex).nocam ? () => { const w = store.get('wo', null), x = w?.items[ti]; if (!x) return; const j = x.sets.findIndex(q => !q.done); if (j < 0) return; openExercise(x.ex, { i: ti, j, kg: x.sets[j].kg, reps: x.reps }); startCamera(); } : null;
-  runRest(total, next, kind, hfGo, reps, i); if (hfGo) rest.auto = true;
+  const goNext = ti >= 0 && !EX(wo.items[ti].ex).nocam ? () => { const w = store.get('wo', null), x = w?.items[ti]; if (!x) return; const j = x.sets.findIndex(q => !q.done); if (j < 0) return; openExercise(x.ex, { i: ti, j, kg: x.sets[j].kg, reps: x.reps }); startCamera(); } : null;
+  runRest(total, next, kind, hfGo, reps, i); if (hfGo) rest.auto = true; rest.goNext = goNext;
 }
 // Descanso grande (se lee a 3 m): entre series usa el descanso del ejercicio; entre ejercicios, el suyo propio (2 min por defecto).
 // Los ±15 s se recuerdan para la próxima vez. Pitidos en 3-2-1 y al terminar, y voz a los 10 s y al acabar.
@@ -1375,7 +1423,7 @@ function leaveSession() { stopMedia(); $('emptyStage').hidden = false; out.style
 $('back').onclick = leaveSession;
 
 async function startCamera() {
-  askTilt(); stopMedia();
+  askTilt(); watchStart(); stopMedia();
   try {
     await loadModel();
     S.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
@@ -1953,7 +2001,7 @@ $('bodyAsk').addEventListener('close', () => {
 // fuera la pantalla de carga cuando la app ya está pintada
 { const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = rm ? 300 : Math.max(0, 3600 - (performance.now() - (window.__boot0 || 0)));
   setTimeout(() => { const b = $('boot'); if (!b) return; b.classList.add('out'); setTimeout(() => document.body.classList.add('enter'), 900); setTimeout(() => { b.remove(); }, 1400); setTimeout(() => document.body.classList.remove('enter'), 2200); }, wait); }
-window.__pt = { HL, openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store, exFig, startRest, finishWorkout, planImage, workouts }; // para pruebas
+window.__pt = { HL, watchGo, watchBack, watchAction, openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store, exFig, startRest, finishWorkout, planImage, workouts }; // para pruebas
 
 // ---------- Visor 3D de medallas ----------
 function fmtAch(d) { return 'Conseguido el ' + new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); }
