@@ -2,6 +2,9 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<!-- Misma política que en _headers (aquí sin frame-ancestors, que no vale en meta) para que también rija dentro de la app empaquetada con Capacitor. Si cambias el importmap, recalcula su sha256. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-uLhD/r2Bu+yRMzVNGyOPQhGusfjjpgJEKiXwWQIiBOQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Repscope</title>
 <meta name="claude:search" content="Entrenador personal que usa la cámara del móvil para seguir tu postura con un esqueleto y marcadores numerados sobre el vídeo, contar repeticiones, medir ángulos, tiempos y velocidad, y puntuar cada una. Incluye inicio con racha semanal y entreno del día, programas por fases de halterofilia, calistenia, hipertrofia y fuerza, entreno guiado con tabla de series y descanso, biblioteca de ejercicios, correcciones en pantalla, informe de laboratorio por serie y recomendación de subir o bajar peso. Estética tecnológica oscura con colores eléctricos y cifras grandes.">
@@ -13,8 +16,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Repscope">
 <meta name="application-name" content="Repscope">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* VOICE: consola de análisis biomecánico, técnica y precisa, con energía de alto rendimiento
    IDEA: la pantalla de un sistema de captura de movimiento de laboratorio deportivo
@@ -960,6 +963,11 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
         <p class="note">El rango sale de tu mejor serie con técnica de 60 o más: peso frente a tu peso corporal, reps en calistenia o segundos en posiciones. Novato, Bronce, Plata, Oro, Platino y Élite.</p></div>
     </div>
     <div class="panel" style="margin-top:12px"><h3>Logros <span id="achCount"></span></h3><div class="medals" id="medals"></div></div>
+      <div class="card hwcard" id="privCard" style="margin-top:12px"><div class="hwh"><b>Privacidad y datos</b></div>
+      <p class="note">Todo lo que guarda Repscope (perfil, entrenos, biometría y pulso) está solo en este móvil. Haz una copia de vez en cuando: si borras la app o los datos del navegador, se pierde.</p>
+      <div class="hwrow" style="margin-top:10px"><button class="btn" id="pvExport" type="button">Exportar copia</button><label class="btn" id="pvImportL" tabindex="0">Importar copia<input type="file" id="pvImport" accept="application/json,.json" hidden></label><a class="btn ghost" href="privacidad.html">Política de privacidad</a></div>
+      <p class="note" id="pvConsent"></p>
+    </div>
   </section>
 
   <!-- Entreno guiado -->
@@ -1088,7 +1096,7 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
       <label><input type="radio" name="equip" value="mancuernas"><b>Casa con mancuernas</b><span>Mancuernas y banco</span></label>
       <label><input type="radio" name="equip" value="calle"><b>Parque o casa</b><span>Barra de dominadas y suelo</span></label>
     </div></fieldset>
-    <fieldset><legend>Tus medidas <span style="color:var(--mute);font-weight:400">(opcional)</span></legend><div class="setup" style="margin:0"><label>Altura (cm)<input name="h" type="number" inputmode="numeric" min="120" max="230" placeholder="175"></label><label>Peso (kg)<input name="bw" type="number" inputmode="decimal" min="30" max="250" placeholder="75"></label><label>Edad<input name="age" type="number" inputmode="numeric" min="12" max="99" placeholder="30"></label></div><p class="note" style="margin:8px 0 0">La altura convierte lo que mide la cámara en centímetros reales. El peso sirve para calorías, potencia y fuerza relativa.</p><button type="button" class="btn" id="obCal" style="margin-top:10px">Calibrar proporciones con la cámara</button><p class="note" id="obCalSt" style="margin:6px 0 0"></p></fieldset>
+    <fieldset><legend>Tus medidas <span style="color:var(--mute);font-weight:400">(opcional)</span></legend><div class="setup" style="margin:0"><label>Altura (cm)<input name="h" type="number" inputmode="numeric" min="120" max="230" placeholder="175"></label><label>Peso (kg)<input name="bw" type="number" inputmode="decimal" min="30" max="250" placeholder="75"></label><label>Edad<input name="age" type="number" inputmode="numeric" min="12" max="99" placeholder="30"></label></div><p class="note" style="margin:8px 0 0">La altura convierte lo que mide la cámara en centímetros reales. El peso sirve para calorías, potencia y fuerza relativa. Todo se guarda solo en este móvil (<a href="privacidad.html">privacidad</a>).</p><button type="button" class="btn" id="obCal" style="margin-top:10px">Calibrar proporciones con la cámara</button><p class="note" id="obCalSt" style="margin:6px 0 0"></p></fieldset>
     <fieldset><legend>Días por semana</legend><div class="opts row5">
       <label><input type="radio" name="days" value="2" required>2</label><label><input type="radio" name="days" value="3" required checked>3</label><label><input type="radio" name="days" value="4" required>4</label><label><input type="radio" name="days" value="5" required>5</label><label><input type="radio" name="days" value="6" required>6</label>
     </div></fieldset>
@@ -1138,6 +1146,12 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
     <div id="calRes"></div>
     <div class="ractions" style="justify-content:center"><button class="btn pri big" id="calGo">Empezar</button><button class="btn big" id="calClose">Cerrar</button></div></div>
 </dialog>
+<dialog id="consentDlg" class="sm" aria-labelledby="csTitle">
+  <div class="fin"><span class="eyebrow">Datos de salud</span><h1 id="csTitle">¿Nos das permiso?</h1>
+    <p class="lead">Para mostrarte el pulso y tu recuperación, Repscope necesita usar datos de salud: <b>pulso</b> de tu banda o reloj y, si conectas Salud, <b>calorías, sueño, pulso en reposo y variabilidad</b>.</p>
+    <p class="note">Se usan y se guardan <b>solo en este móvil</b>, nunca se envían a ningún servidor. Puedes retirar el permiso cuando quieras en Progreso → Privacidad y datos. <a href="privacidad.html">Política de privacidad</a></p></div>
+  <div class="ractions" style="justify-content:center"><button class="btn big" id="csNo" type="button">Ahora no</button><button class="btn pri big" id="csYes" type="button">Doy mi consentimiento</button></div>
+</dialog>
 <dialog id="bodyAsk" class="sm" aria-labelledby="baTitle">
   <form method="dialog" class="ob" id="baForm"><span class="eyebrow">Nuevo · Biometría</span><h1 id="baTitle">Tus medidas</h1>
     <p class="lead">Con tu altura la cámara mide en centímetros reales: profundidad, recorrido, apertura y velocidad. Con el peso calculamos calorías, potencia y fuerza relativa.</p>
@@ -1150,6 +1164,6 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
 <div id="wrap" hidden role="dialog" aria-label="Tu resumen"><div id="wrapBars"></div><button type="button" id="wrapX" aria-label="Cerrar">×</button><canvas id="wrapCv" width="1080" height="1920"></canvas><div class="wrapact"><button type="button" class="btn pri" id="wrapShare">Compartir esta</button><button type="button" class="btn" id="wrapAll">Compartir todas</button></div></div>
 <div id="toast" hidden role="status"></div>
 <script type="module" src="app.js"></script>
-<script>window.__boot0=performance.now();setTimeout(function(){var b=document.getElementById("boot");if(b)b.remove()},11000)</script>
+<script src="boot.js"></script>
 </body>
 </html>

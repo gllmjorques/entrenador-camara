@@ -594,10 +594,77 @@ function renderHW() {
     <p class="note">Usa los botones de música de cualquier reloj o auriculares: ▶/⏸ o ⏭ hace lo siguiente que toque (Listo, Terminar serie, Siguiente serie o Saltar descanso) y ⏮ repite la serie. En la pantalla de música del reloj verás qué hará el botón. Mientras está activado, la app se queda con los controles de música, así que pausa la música de otras apps.</p>`;
 }
 $('hwCard')?.addEventListener('click', async e => {
-  if (e.target.closest('#hwHR')) { try { await HL.hrConnect(); toast('Pulsómetro conectado'); } catch (er) { if (er?.name !== 'NotFoundError') toast('No se pudo conectar: ¿está emitiendo el pulso?'); } renderHW(); }
+  if (e.target.closest('#hwHR')) { if (!await askHealthConsent()) return; try { await HL.hrConnect(); toast('Pulsómetro conectado'); } catch (er) { if (er?.name !== 'NotFoundError') toast('No se pudo conectar: ¿está emitiendo el pulso?'); } renderHW(); }
   if (e.target.closest('#hwWatch')) { const v = !store.get('watchCtl', false); store.set('watchCtl', v); if (v) { watchStart(); toast('Control con el reloj activado: abre los controles de música del reloj'); } else watchStop(); renderHW(); }
-  if (e.target.closest('#hwHealth')) { try { await HL.healthConnect(); store.set('healthOn', true); toast('Salud conectada'); } catch { toast('No se pudo conectar con Salud'); } renderHW(); }
+  if (e.target.closest('#hwHealth')) { if (!await askHealthConsent()) return; try { await HL.healthConnect(); store.set('healthOn', true); toast('Salud conectada'); } catch { toast('No se pudo conectar con Salud'); } renderHW(); }
 });
+// Consentimiento explícito para datos de salud (pulso, Salud / Health Connect): RGPD art. 9.2.a
+const CONSENT_V = 1;
+const healthConsent = () => { const c = store.get('consent', null); return c?.v === CONSENT_V && c.health ? c : null; };
+function askHealthConsent() {
+  if (healthConsent()) return Promise.resolve(true);
+  return new Promise(res => {
+    const d = $('consentDlg'); let done = false;
+    const end = ok => { if (done) return; done = true; if (ok) store.set('consent', { v: CONSENT_V, health: new Date().toISOString() }); d.close(); renderPriv(); res(ok); };
+    $('csYes').onclick = () => end(true); $('csNo').onclick = () => end(false); d.onclose = () => end(false);
+    d.showModal();
+  });
+}
+// Quita del historial todo lo que viene del pulsómetro o de Salud
+const HEALTH_KEYS = new Set(['hr', 'watch', 'ready']);
+const stripHealth = v => Array.isArray(v) ? v.map(stripHealth) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => !HEALTH_KEYS.has(k)).map(([k, x]) => [k, stripHealth(x)])) : v;
+function revokeHealth() {
+  store.del('consent'); store.set('healthOn', false);
+  for (const k of ['workouts', 'wo', 'hist']) { const v = store.get(k, null); if (v != null) store.set(k, stripHealth(v)); }
+  HL.hr.samples.length = 0; HL.hr.bpm = null;
+  toast('Permiso retirado y datos de pulso borrados'); renderHW(); renderPriv();
+}
+// Copia de seguridad: todo lo de la app (claves pt.*) en un JSON que guarda el propio usuario
+const BACKUP_APP = 'repscope', BACKUP_V = 1;
+function exportData() {
+  const data = {}; Object.keys(localStorage).filter(k => k.startsWith('pt.')).forEach(k => { try { data[k.slice(3)] = JSON.parse(localStorage.getItem(k)); } catch { } });
+  const name = `repscope-copia-${isoDay()}.json`, blob = new Blob([JSON.stringify({ app: BACKUP_APP, v: BACKUP_V, exported: new Date().toISOString(), data })], { type: 'application/json' });
+  const f = new File([blob], name, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer: coarse)').matches) { navigator.share({ files: [f], title: 'Copia de Repscope' }).catch(() => { }); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Copia descargada');
+}
+let pendingImport = null;
+async function readBackup(file) {
+  if (!file) return; if (file.size > 20e6) { toast('Ese archivo es demasiado grande para ser una copia'); return; }
+  let j; try { j = JSON.parse(await file.text()); } catch { toast('Ese archivo no es una copia de Repscope'); return; }
+  const ok = j && j.app === BACKUP_APP && Number.isInteger(j.v) && j.v <= BACKUP_V && j.data && typeof j.data === 'object' && !Array.isArray(j.data) && Object.keys(j.data).every(k => /^[a-zA-Z][a-zA-Z0-9.]{0,40}$/.test(k));
+  if (!ok) { toast('Ese archivo no es una copia de Repscope'); return; }
+  pendingImport = j; renderPriv();
+}
+function applyImport() {
+  const j = pendingImport; pendingImport = null; if (!j) return;
+  Object.keys(localStorage).filter(k => k.startsWith('pt.')).forEach(k => localStorage.removeItem(k));
+  // los datos de salud solo vuelven si hay consentimiento vigente en la copia
+  const data = j.data.consent?.v === CONSENT_V && j.data.consent.health ? j.data : stripHealth(j.data);
+  for (const [k, v] of Object.entries(data)) store.set(k, v);
+  location.reload();
+}
+function renderPriv() {
+  const el = $('pvConsent'); if (!el) return; const c = healthConsent();
+  if (pendingImport) {
+    const when = new Date(pendingImport.exported || 0);
+    el.innerHTML = `<b>¿Reemplazar tus datos por la copia${isNaN(when) ? '' : ' del ' + esc(when.toLocaleDateString('es-ES'))}?</b> Se borrará lo que hay ahora en este móvil.<span class="hwrow" style="margin-top:8px;display:flex"><button class="btn pri" id="pvImpOk" type="button">Reemplazar</button><button class="btn ghost" id="pvImpNo" type="button">Cancelar</button></span>`;
+    return;
+  }
+  el.innerHTML = c ? `Permiso para datos de salud dado el ${esc(new Date(c.health).toLocaleDateString('es-ES'))}. <button class="btn ghost" id="pvRevoke" type="button" style="margin-top:6px">Retirar permiso y borrar datos de pulso</button>`
+    : 'No has dado permiso para usar datos de salud. Se te pedirá al conectar un pulsómetro o Salud.';
+}
+$('privCard')?.addEventListener('click', e => {
+  if (e.target.closest('#pvExport')) exportData();
+  if (e.target.closest('#pvRevoke')) { const b = e.target.closest('#pvRevoke'); if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Pulsa otra vez para confirmar'; return; } revokeHealth(); }
+  if (e.target.closest('#pvImpOk')) applyImport();
+  if (e.target.closest('#pvImpNo')) { pendingImport = null; renderPriv(); }
+});
+$('pvImportL')?.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('pvImport').click(); } });
+$('pvImport')?.addEventListener('change', e => { readBackup(e.target.files[0]); e.target.value = ''; });
+// Pide al navegador que no borre los datos por falta de espacio (en iPhone y Android lo concede si la app está instalada)
+navigator.storage?.persist?.().catch(() => { });
+
 // Control desde el reloj o los auriculares: botones de música (Media Session). Una pista silenciosa en bucle
 // convierte la app en «lo que suena», y así cualquier reloj (Apple Watch, Amazfit, Garmin, Wear OS…) puede pulsar ▶ ⏸ ⏭ ⏮.
 const WR = { el: null, t: 0, last: '' };
@@ -651,7 +718,7 @@ HL.hr.on.add(h => {
   if (view === 'progress' && Date.now() - hwT > 2000) { hwT = Date.now(); renderHW(); }
 });
 function renderProgress() {
-  renderHW();
+  renderHW(); renderPriv();
   const wos = workouts(), hist = store.get('hist', []), days = activeDays();
   const m0 = monday(), wkKey = d => isoDay(monday(new Date(d + 'T12:00')));
   const volBy = {}; wos.forEach(w => { const k = wkKey(w.d); volBy[k] = (volBy[k] || 0) + (w.vol || 0); });
@@ -729,7 +796,7 @@ function buildItem(it) {
   return { ex: it.ex, reps: String(it.reps), rest: it.rest, repRest: +it.repRest || 0, note: it.note || '', up: sug.up, ...(it.extra ? { extra: it.extra } : {}), sets: Array.from({ length: it.sets }, (_, i) => ({ kg: kgOf(i), reps: null, score: null, done: false, prev: sug.prev[i] ? { kg: sug.prev[i].kg, reps: sug.prev[i].reps } : null, target: lo })) };
 }
 function startSession(meta, items) {
-  if (HL.healthAvailable() && store.get('healthOn', false)) HL.healthReadiness().then(r => { if (r?.low) { toast(`Recuperación baja: ${r.why[0]}. Hoy mejor mantén los pesos.`); speakWo?.('Recuperación baja. Hoy mejor mantén los pesos'); } }).catch(() => { });
+  if (HL.healthAvailable() && store.get('healthOn', false) && healthConsent()) HL.healthReadiness().then(r => { if (r?.low) { toast(`Recuperación baja: ${r.why[0]}. Hoy mejor mantén los pesos.`); speakWo?.('Recuperación baja. Hoy mejor mantén los pesos'); } }).catch(() => { });
   const wo = { ...meta, start: Date.now(), cur: 0, items: items.map(buildItem) };
   store.set('wo', wo); stopRest(); go('workout');
 }
@@ -1009,7 +1076,7 @@ function finishWorkout() {
     <p style="color:var(--mute)">Racha: <b style="color:var(--amb)">${streakWeeks(days)} ${streakWeeks(days) === 1 ? 'semana' : 'semanas'}</b>. ${act && act.id === wo.prog ? `Llevas ${act.done} entrenos de ${esc(wo.progName)}.` : ''}</p>`;
   lastRec = { rec, prs, ml }; $('finish').showModal();
   if (rec.hr) $('finWrap').querySelector('.pkpis')?.insertAdjacentHTML('beforeend', `<div><small>Pulso medio</small><span class="num" style="color:#ff3d7f">${rec.hr.avg}</span><span class="u">máx ${rec.hr.max} lpm</span></div>`);
-  if (HL.healthAvailable() && store.get('healthOn', false)) Promise.all([HL.healthWorkout(rec.start || rec.ts - dur, rec.ts), HL.healthReadiness()]).then(([w, r]) => {
+  if (HL.healthAvailable() && store.get('healthOn', false) && healthConsent()) Promise.all([HL.healthWorkout(rec.start || rec.ts - dur, rec.ts), HL.healthReadiness()]).then(([w, r]) => {
     if (!w && !r) return; rec.watch = w; rec.ready = r;
     const all2 = workouts(), k = all2.findIndex(x => x.ts === rec.ts); if (k >= 0) { all2[k] = rec; store.set('workouts', all2); }
     const parts = [w?.avg && `pulso medio <b>${w.avg}</b> lpm (máx ${w.max})`, w?.kcal && `<b>${w.kcal}</b> kcal según tu reloj`, r?.sleepMin && `sueño <b>${Math.floor(r.sleepMin / 60)} h ${r.sleepMin % 60} min</b>`, r?.rhr && `pulso en reposo <b>${Math.round(r.rhr)}</b>`, r?.hrv && `variabilidad <b>${Math.round(r.hrv)}</b> ms`].filter(Boolean);
