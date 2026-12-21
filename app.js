@@ -261,9 +261,9 @@ function renderHome() {
   $('quick').innerHTML = pick.map(e => { const last = hist.filter(h => h.ex === e.id).at(-1); return `<button class="qcard" data-ex="${e.id}">${exFig(e, DISC(e.disc[0]).color)}<b>${esc(e.name)}</b><span>${last ? `Última nota <b style="color:${scoreCol(last.avg)}">${last.avg}</b>` : 'Vista ' + esc(e.view)}</span></button>`; }).join('');
   $('quick').querySelectorAll('[data-ex]').forEach(b => b.onclick = () => openExercise(b.dataset.ex));
   // últimos
-  const rec = [...wos.map(w => ({ ts: w.ts, d: w.d, t: w.name, s: `${w.progName || 'Entreno libre'} · ${mmss(w.dur / 1000).replace(/:\d+$/, '')} min · ${w.nSets} series${w.vol ? ' · ' + kgf(w.vol) + ' kg' : ''}`, sc: w.tech })),
+  const rec = [...wos.map(w => ({ wo: 1, ts: w.ts, d: w.d, t: w.name, s: `${w.progName || 'Entreno libre'} · ${mmss(w.dur / 1000).replace(/:\d+$/, '')} min · ${w.nSets} series${w.vol ? ' · ' + kgf(w.vol) + ' kg' : ''}`, sc: w.tech })),
     ...hist.filter(h => h.d && !h.wo).map(h => ({ ts: h.ts || 0, d: h.d, t: EX(h.ex)?.name || h.ex, s: `Análisis · ${h.weight ? h.weight + ' kg × ' : ''}${h.reps} reps`, sc: h.avg }))].sort((a, b) => b.ts - a.ts).slice(0, 5);
-  $('recent').innerHTML = rec.length ? rec.map(r => { const dt = new Date(r.d + 'T12:00'); return `<li><div class="d"><span class="num">${dt.getDate()}</span><small>${dt.toLocaleDateString('es-ES', { month: 'short' })}</small></div><div><b>${esc(r.t)}</b><span>${esc(r.s)}</span></div><span class="sc" style="color:${r.sc != null ? scoreCol(r.sc) : 'var(--dim)'}">${r.sc ?? '–'}</span></li>`; }).join('')
+  $('recent').innerHTML = rec.length ? rec.map(r => { const dt = new Date(r.d + 'T12:00'); return `<li${r.wo ? ` data-rep="${r.ts}" class="tap" role="button" tabindex="0" aria-label="Ver informe de ${esc(r.t)}"` : ''}><div class="d"><span class="num">${dt.getDate()}</span><small>${dt.toLocaleDateString('es-ES', { month: 'short' })}</small></div><div><b>${esc(r.t)}</b><span>${esc(r.s)}</span></div><span class="sc" style="color:${r.sc != null ? scoreCol(r.sc) : 'var(--dim)'}">${r.sc ?? '–'}</span></li>`; }).join('')
     : '<li class="emptyc" style="display:block">Aún no hay entrenos. Empieza el de hoy o analiza un ejercicio con la cámara.</li>';
 }
 
@@ -729,7 +729,7 @@ HL.hr.on.add(h => {
   if (view === 'progress' && Date.now() - hwT > 2000) { hwT = Date.now(); renderHW(); }
 });
 function renderProgress() {
-  renderHW(); renderPriv();
+  renderHW(); renderPriv(); renderHistory();
   const wos = workouts(), hist = store.get('hist', []), days = activeDays();
   const m0 = monday(), wkKey = d => isoDay(monday(new Date(d + 'T12:00')));
   const volBy = {}; wos.forEach(w => { const k = wkKey(w.d); volBy[k] = (volBy[k] || 0) + (w.vol || 0); });
@@ -1069,6 +1069,7 @@ function finishWorkout() {
   closeRest(); const tm = woTimes(store.get('wo', wo));
   const rec = { ts: Date.now(), start: wo.start, d: isoDay(), prog: wo.prog, progName: wo.progName, disc: wo.disc, name: wo.name, dur, restMs: tm.rest, activeMs: tm.active, sets, nSets: sets.length, vol: Math.round(vol), tech, ...(wo.type === 'amrap' ? { amrap: amrapScore(wo) } : {}) };
   rec.hr = HL.hrStats(wo.start);
+  if (prs.length) rec.prs = prs;
   const prevW = workouts(); rec.plan = wo.items.filter(it => it.sets.some(s => s.done)).map(it => exPlan(it.ex, rec.sets.filter(s => s.ex === it.ex), it.reps, prevW));
   const all = workouts(); all.push(rec); store.set('workouts', all.slice(-300));
   const act = store.get('active', null); if (act && act.id === wo.prog) { act.done++; store.set('active', act); }
@@ -1108,7 +1109,30 @@ $('finPdf').onclick = () => {
   catch (e) { console.error(e); printReport(lastRec); }
 };
 $('finShare').onclick = () => { if (lastRec) sharePlan(lastRec.rec); };
-$('finOk').onclick = () => { $('finish').close(); go('home'); };
+$('finOk').onclick = () => { $('finish').close(); if (!lastRec?.past) go('home'); };
+// Informe de un entreno ya hecho (desde Inicio → Últimos entrenos o Progreso → Historial)
+function openPastReport(ts) {
+  const rec = workouts().find(w => w.ts === ts); if (!rec) return;
+  const ml = muscleLoad(rec.sets, 8), prs = rec.prs || [], dt = new Date(rec.start || rec.ts);
+  const byEx = []; rec.sets.forEach(s => { let g = byEx.find(q => q.ex === s.ex); if (!g) byEx.push(g = { ex: s.ex, sets: [] }); g.sets.push(s); });
+  $('finWrap').innerHTML = `<span class="eyebrow">Informe · ${esc(dt.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))}</span><h1 id="finTitle">${esc(rec.name)}</h1><p class="note">${esc(rec.progName || 'Entreno libre')}</p>
+    <div class="pkpis"><div><small>Duración</small><span class="num">${Math.round(rec.dur / 60000)}</span><span class="u">min</span></div><div><small>Series</small><span class="num" style="color:var(--lime)">${rec.nSets ?? rec.sets.length}</span><span class="u">hechas</span></div>
+    <div><small>Volumen</small><span class="num">${kgf(rec.vol || 0)}</span><span class="u">kg</span></div>${rec.kcal != null ? `<div><small>Calorías</small><span class="num" style="color:var(--amb)">≈${rec.kcal}</span><span class="u">kcal</span></div>` : ''}<div><small>Técnica</small><span class="num" style="color:${rec.tech != null ? scoreCol(rec.tech) : 'var(--dim)'}">${rec.tech ?? '–'}</span><span class="u">${rec.tech != null ? 'media /100' : 'sin cámara'}</span></div>${rec.hr ? `<div><small>Pulso medio</small><span class="num" style="color:#ff3d7f">${rec.hr.avg}</span><span class="u">máx ${rec.hr.max} lpm</span></div>` : ''}</div>
+    ${rec.plan?.length ? `<h3 class="planh">Plan para la siguiente sesión</h3><div class="plans">${rec.plan.map(planCard).join('')}</div>` : ''}
+    <h3 style="margin:10px 0 6px">Series</h3><div class="pastsets">${byEx.map(g => `<div><b>${esc(EX(g.ex).name)}</b><span>${g.sets.map(s => `${s.kg ? kgf(s.kg) + ' kg × ' : ''}${s.reps}${s.score != null ? ` <i style="color:${scoreCol(s.score)}">${s.score}</i>` : ''}`).join(' · ')}</span></div>`).join('')}</div>
+    <h3 style="margin:10px 0 8px">Músculos trabajados</h3><div class="finbody">${bodyOf(ml.rel)}</div><div class="chips" style="justify-content:center;margin-top:8px">${musclesList(ml.raw)}</div>`;
+  $('finOk').textContent = 'Cerrar';
+  lastRec = { rec, prs, ml, past: true }; $('finish').showModal(); $('finish').scrollTop = 0;
+}
+$('finish').addEventListener('close', () => { $('finOk').textContent = 'Hecho'; });
+document.addEventListener('click', e => { const li = e.target.closest('[data-rep]'); if (li) openPastReport(+li.dataset.rep); });
+document.addEventListener('keydown', e => { const li = e.target.closest?.('[data-rep]'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPastReport(+li.dataset.rep); } });
+function renderHistory() {
+  const el = $('prHist'); if (!el) return; const wos = workouts().slice().sort((a, b) => b.ts - a.ts);
+  el.innerHTML = `<div class="shead" style="margin:0 0 6px"><h2 style="font-size:22px">Historial de entrenos</h2><span class="note">${wos.length} ${wos.length === 1 ? 'entreno' : 'entrenos'}</span></div>` + (wos.length ? `<ul class="recent">${wos.slice(0, histN).map(w => { const dt = new Date(w.d + 'T12:00'); return `<li data-rep="${w.ts}" class="tap" role="button" tabindex="0"><div class="d"><span class="num">${dt.getDate()}</span><small>${dt.toLocaleDateString('es-ES', { month: 'short' })}</small></div><div><b>${esc(w.name)}</b><span>${esc(w.progName || 'Entreno libre')} · ${w.nSets ?? w.sets.length} series${w.vol ? ' · ' + kgf(w.vol) + ' kg' : ''}</span></div><span class="sc" style="color:${w.tech != null ? scoreCol(w.tech) : 'var(--dim)'}">${w.tech ?? '–'}</span></li>`; }).join('')}</ul>${wos.length > histN ? `<button class="btn ghost" id="histMore" type="button" style="width:100%;margin-top:6px">Ver más</button>` : ''}` : '<p class="note">Aún no has terminado ningún entreno.</p>');
+  $('histMore')?.addEventListener('click', () => { histN += 20; renderHistory(); });
+}
+let histN = 10;
 
 /* ---------- Selector de ejercicios ---------- */
 let pickMode = 'wo', pickSel = new Set(), pickDisc = 'all', pickEq = 'all', pickMus = new Set();

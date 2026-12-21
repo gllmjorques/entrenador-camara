@@ -108,11 +108,32 @@ export function reportPDF({ rec, prs, ml }, H) {
     y += 18;
   }
 
-  // Músculos trabajados (barras)
-  const mus = Object.entries(ml?.raw || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  // Músculos trabajados: reparto del trabajo (bloques proporcionales con el % de cada músculo)
+  let mus = Object.entries(ml?.raw || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   if (mus.length) {
-    h2('Músculos trabajados'); const mx = mus[0][1], bx = M + 220, bw = PW - 2 * M - 220 - 150;
-    for (const [m, v] of mus) { need(44); font(500, 22); text(MNAME[m] || m, M, y + 26); rr(bx, y + 8, bw, 22, 11, '#eef1f5'); const t = v / mx; rr(bx, y + 8, Math.max(22, bw * t), 22, 11, `rgb(${[46 + (198 - 46) * t, 125 + (255 - 125) * t, 10 + (61 - 10) * t].map(Math.round).join(',')})`); font(400, 19); text(`${kgf(v)} series`, PW - M, y + 27, MUTE, 'right'); y += 44; }
+    const tot = mus.reduce((a, m) => a + m[1], 0), mx = mus[0][1];
+    if (mus.length > 9) { const rest = mus.slice(8).reduce((a, m) => a + m[1], 0); mus = [...mus.slice(0, 8), ['__otros', rest]]; }
+    const rows = mus.length <= 3 ? [mus] : [mus.slice(0, 3), mus.slice(3)], sums = rows.map(r => r.reduce((a, m) => a + m[1], 0));
+    const W = PW - 2 * M, Hh = rows.length > 1 ? 440 : 230, gap = 10;
+    h2('Músculos trabajados'); need(Hh + 50);
+    let yy = y;
+    rows.forEach((row, ri) => {
+      const rh = rows.length > 1 ? (Hh - gap) * Math.max(.38, Math.min(.62, sums[ri] / tot)) : Hh;
+      const h = rows.length > 1 && ri === 1 ? Hh - gap - ((Hh - gap) * Math.max(.38, Math.min(.62, sums[0] / tot))) : rh;
+      let xx = M; const aw = W - gap * (row.length - 1);
+      row.forEach(([m, v]) => {
+        const w = aw * v / sums[ri], t = m === '__otros' ? 0.15 : v / mx;
+        rr(xx, yy, w, h, 14, `rgb(${[46 + (198 - 46) * t, 125 + (255 - 125) * t, 10 + (61 - 10) * t].map(Math.round).join(',')})`);
+        x.save(); x.beginPath(); x.rect(xx, yy, w, h); x.clip();
+        const name = m === '__otros' ? 'Otros' : (MNAME[m] || m);
+        font(700, w < 130 ? 18 : 22); text(name, xx + 14, yy + 34, '#0b1a00');
+        if (w >= 110) { font(400, 17); text(`${kgf(v)} series`, xx + 14, yy + 58, '#1f3a00'); }
+        const fs = Math.max(26, Math.min(64, w / 2.6, h / 2.6)); font(700, fs, COND); text(`${Math.round(v / tot * 100)}%`, xx + w - 14, yy + h - 16, '#0b1a00', 'right');
+        x.restore(); xx += w + gap;
+      });
+      yy += h + gap;
+    });
+    y = yy + 4; font(400, 18); text(`Reparto del trabajo de la sesión (${kgf(tot)} series efectivas).`, M, y + 20, MUTE); y += 34;
   }
 
   // Qué corregir

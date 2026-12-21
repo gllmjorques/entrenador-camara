@@ -250,7 +250,7 @@ svg.fig{background:var(--grid),#060912;border-radius:8px;border:1px solid var(--
 .qcard span{color:var(--mute);font-size:12px}
 .recent{list-style:none;margin:0;padding:0}
 .recent li{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
-.recent li:last-child{border:0}
+.recent li:last-child{border:0}.recent li.tap{cursor:pointer}.recent li.tap:active{background:var(--s1)}.pastsets div{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px solid var(--line)}.pastsets span{color:var(--mute);font-size:14px}.pastsets i{font-style:normal;font-weight:700}
 .recent .d{text-align:center;font-family:"Barlow Condensed";line-height:1}.recent .d .num{font-size:28px;display:block}.recent .d small{color:var(--mute);font-size:12px;text-transform:uppercase}
 .recent b{font-weight:600;display:block}.recent span{color:var(--mute);font-size:13px}
 .recent .sc{font-family:"Barlow Condensed";font-size:30px;font-weight:700}
@@ -943,6 +943,7 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
     <div class="hello"><div><span class="eyebrow">Progreso</span><h1>Tu evolución</h1><p id="prSub"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="prCal">Calibrar cuerpo</button><button class="btn" id="prEdit">Editar perfil</button></div></div>
     <div class="card hwcard" id="hwCard"></div>
     <div class="pkpis" id="prKpis"></div>
+    <div class="card" id="prHist" style="padding:14px 4px 6px;margin-top:12px"></div>
     <div class="panel cmp" id="cmpPanel"><div class="cmph"><h3>Comparativa <span id="cmpSub"></span></h3><div class="seg" id="cmpMode" role="group" aria-label="Periodo"><button type="button" data-cm="m" aria-pressed="true">Mes</button><button type="button" data-cm="y" aria-pressed="false">Año</button></div></div>
       <div class="cmpnav"><button type="button" class="hbtn sm" id="cmpPrev" aria-label="Periodo anterior">‹</button><b id="cmpTitle"></b><button type="button" class="hbtn sm" id="cmpNext" aria-label="Periodo siguiente">›</button></div>
       <div class="cmpbody"><div id="cmpRadar"></div><div id="cmpStats"></div></div><div id="cmpBars"></div><button type="button" class="btn pri wrapbtn" id="wrapBtn">▶ Ver mi resumen para compartir</button></div>
