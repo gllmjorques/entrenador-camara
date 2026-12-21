@@ -647,7 +647,7 @@ function suggestion(item) {
   const e = EX(item.ex), prev = lastSetsFor(item.ex), [, hi] = repRange(item.reps);
   if (!e.loaded || e.mode === 'hold') return { kg: null, up: false, prev };
   if (!prev.length) return { kg: store.get('w.' + e.id, null), up: false, prev };
-  const kg = Math.max(...prev.map(s => s.kg || 0)), allTop = prev.length >= item.sets && prev.every(s => s.reps >= hi && (s.score == null || s.score >= 70));
+  const kg = Math.max(...prev.map(s => s.kg || 0)), allTop = prev.length >= item.sets && prev.every(s => s.reps >= hi && (s.score == null || s.score >= 85));
   return allTop && kg ? { kg: kg + (e.step || 2.5), up: true, prev } : { kg: kg || null, up: false, prev };
 }
 function buildItem(it) {
@@ -1489,6 +1489,8 @@ function scoreChecks(ex, R) {
   const checks = ex.checks.map(c => { let v; try { v = c.m(R); } catch { v = NaN; } if (!isFinite(v)) v = NaN; const s = lin(v, c.g, c.b); return { id: c.id, label: c.label, v, s, w: c.w, cue: typeof c.cue === 'function' ? c.cue(R) : c.cue }; });
   let score = Math.round(100 * checks.reduce((a, c) => a + c.s * c.w, 0) / checks.reduce((a, c) => a + c.w, 0));
   // seguridad primero: con la espalda claramente redondeada la rep no puede salir bien, aunque el resto esté perfecto
+  // modo estricto: un fallo claro en cualquier comprobación impide aprobar la rep; uno a medias impide que sea buena
+  for (const c of checks) { if (isNaN(c.v)) continue; if (c.s < .3) score = Math.min(score, 59); else if (c.s < .6) score = Math.min(score, 79); }
   const back = checks.find(c => c.id === 'backRound');
   if (back && back.s < .5) { score = Math.min(score, 55); back.safety = true; }
   return { score, checks };
@@ -1524,7 +1526,7 @@ const SHORT = s => { let w = String(s).replace(/\(.*?\)/g, '').split(/[:,.]/)[0]
 function farRep(n, score, worst) {
   $('farReps').textContent = n; const c = scoreCol(score); $('farScore').textContent = score; $('farScore').style.color = c;
   const r = $('farRing'); r.style.borderColor = c; r.style.color = c; r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop');
-  farMsg(worst ? SHORT(worst.label) : '¡Muy bien!', worst ? (score >= 60 ? 'mid' : 'bad') : 'good', worst ? 2600 : 1400, true);
+  farMsg(worst ? (score < 70 ? 'No cuenta · ' : '') + SHORT(worst.label) : '¡Muy bien!', worst ? (score >= 60 ? 'mid' : 'bad') : 'good', worst ? 2600 : 1400, true);
 }
 // barras de lejos: rango (derecha) y velocidad (izquierda). La raya blanca marca el pico de la rep anterior.
 function farSpeed() {
@@ -1607,25 +1609,29 @@ new ResizeObserver(drawGraph).observe($('graph'));
 
 /* ---------- Informe y recomendación de peso ---------- */
 const roundTo = (v, s) => Math.round(v / s) * s;
+// Progresión estricta: solo cuentan las reps válidas (nota 70 o más). Se sube con todas las reps válidas, media 85 o más
+// y ninguna con la espalda comprometida; se baja si la media cae de 65 o hay 2 reps con la espalda redondeada.
+const VALID = 70, UP_AVG = 85;
 function recommend(ex, reps, w, rmin, rmax, loss, avg) {
-  const n = reps.length;
-  if (!n) return null;
-  const s = ex.step || 1;
+  const all = reps.length; if (!all) return null;
+  const n = reps.filter(r => r.score >= VALID).length, unsafe = reps.filter(r => r.checks?.some(c => c.safety)).length;
+  const s = ex.step || 1, nv = all - n, inv = nv ? ` (${nv} de ${all} no cuentan por técnica)` : '';
+  if (unsafe >= 2 && ex.loaded && w) { const nw = roundTo(w * 0.9, s); return { k: 'down', t: `Baja a ${nw} kg`, w: nw, d: `${unsafe} reps con la espalda redondeada. Con este peso no proteges la espalda: baja un 10% y mantén la columna neutra.` }; }
   if (!ex.loaded || !w) {
-    if (avg < 60) return { k: 'down', t: 'Variante más fácil', d: 'La técnica se rompe. Usa una versión más sencilla (por ejemplo, flexiones con rodillas apoyadas o inclinadas) hasta dominar el patrón.' };
-    if (n >= rmax && avg >= 75) return { k: 'up', t: 'Variante más difícil', d: `Has superado ${rmax} reps con buena técnica. Añade lastre, pausa abajo o una variante más exigente.` };
-    if (n < rmin) return { k: 'keep', t: 'Mantén y suma reps', d: `Te quedaste en ${n}. Repite la serie buscando llegar a ${rmin}.` };
+    if (avg < 65) return { k: 'down', t: 'Variante más fácil', d: 'La técnica se rompe. Usa una versión más sencilla (por ejemplo, flexiones con rodillas apoyadas o inclinadas) hasta dominar el patrón.' };
+    if (n >= rmax && avg >= UP_AVG && !unsafe) return { k: 'up', t: 'Variante más difícil', d: `Has hecho ${rmax} reps válidas con nota ${avg}. Añade lastre, pausa abajo o una variante más exigente.` };
+    if (n < rmin) return { k: 'keep', t: 'Mantén y suma reps', d: `${n} reps válidas${inv}. Repite la serie buscando llegar a ${rmin} con buena técnica.` };
     return { k: 'keep', t: 'Mantén la variante', d: `Estás dentro del rango (${rmin}–${rmax}). Intenta 1 o 2 reps más la próxima vez.` };
   }
-  if (avg < 60) { const nw = roundTo(w * 0.9, s); return { k: 'down', t: `Baja a ${nw} kg`, w: nw, d: `Nota media ${avg}: con este peso la técnica se rompe. Baja un 10% y consolida el movimiento.` }; }
-  if (n < rmin) { const nw = roundTo(w * (n < rmin - 2 ? 0.9 : 0.95), s); return { k: 'down', t: `Baja a ${nw} kg`, w: nw, d: `Solo ${n} reps para un objetivo de ${rmin}–${rmax}. Baja el peso para entrar en el rango.` }; }
-  if (n >= rmax && avg >= 75) {
+  if (avg < 65) { const nw = roundTo(w * 0.9, s); return { k: 'down', t: `Baja a ${nw} kg`, w: nw, d: `Nota media ${avg}: con este peso la técnica se rompe. Baja un 10% y consolida el movimiento.` }; }
+  if (n < rmin) { const nw = roundTo(w * (n < rmin - 2 ? 0.9 : 0.95), s); return { k: 'down', t: `Baja a ${nw} kg`, w: nw, d: `Solo ${n} reps válidas${inv} para un objetivo de ${rmin}–${rmax}. Baja el peso para hacerlas bien.` }; }
+  if (n >= rmax && avg >= UP_AVG && !unsafe) {
     const inc = loss < 0.25 ? Math.max(s, roundTo(w * 0.05, s)) : s; const nw = w + inc;
     return { k: 'up', t: `Sube a ${nw} kg`, w: nw, d: `${n} reps con nota ${avg}${loss < 0.25 ? ' y la velocidad apenas cayó: te sobraban reps' : ''}. Sube ${inc} kg en la próxima serie.` };
   }
   if (loss > 0.45) return { k: 'keep', t: `Mantén ${w} kg`, w, d: `La velocidad pico cayó un ${Math.round(loss * 100)}%: estás cerca del fallo. Mantén el peso hasta que salgan más reps.` };
-  if (avg < 75) return { k: 'keep', t: `Mantén ${w} kg`, w, d: `Reps en rango pero técnica mejorable (nota ${avg}). Corrige los puntos de abajo antes de subir.` };
-  return { k: 'keep', t: `Mantén ${w} kg`, w, d: `Dentro del rango. Llega a ${rmax} reps con esta técnica y entonces sube.` };
+  if (avg < UP_AVG) return { k: 'keep', t: `Mantén ${w} kg`, w, d: `Reps en rango pero para subir necesitas nota ${UP_AVG} o más (tienes ${avg})${inv}. Corrige los puntos de abajo.` };
+  return { k: 'keep', t: `Mantén ${w} kg`, w, d: `Dentro del rango${inv}. Llega a ${rmax} reps válidas con esta técnica y entonces sube.` };
 }
 function ring(r, i, ex) {
   const n = r.checks.length, R = 33;
