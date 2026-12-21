@@ -3,6 +3,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "entrenador-camara",
   "compatibility_date": "2026-12-01",
+  // Vistas previas de cada PR (Workers Builds ejecuta `npx wrangler preview` en las ramas)
+  "previews": {},
   "assets": {
     "directory": "./",
     "not_found_handling": "single-page-application"
