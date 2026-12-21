@@ -2067,7 +2067,8 @@ function endHold(ex, reps, date) {
 
 out.style.display = 'none';
 checkAchievements();
-go('home');
+// Se pinta al terminar de cargar el módulo: el inicio puede dibujar figuras que usan MANI_3D, que se declara más abajo
+queueMicrotask(() => go('home'));
 if (!store.get('obSeen', false) && !store.get('profile', null)) setTimeout(openOnboarding, 400);
 else if (store.get('profile', null) && !store.get('profile', null).h && !store.get('askBody', false)) setTimeout(() => { const p = store.get('profile', null), f = $('baForm'); f.bw.value = p.bw || ''; f.age.value = p.age || ''; $('bodyAsk').showModal(); }, 700);
 $('bodyAsk').addEventListener('close', () => {
