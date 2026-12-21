@@ -856,6 +856,10 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
 .plm{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}.plm div{background:rgba(255,255,255,.04);border-radius:10px;padding:6px 8px}.plm small{display:block;color:var(--mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em}.plm span{font:700 20px "Barlow Condensed",Inter,sans-serif}
 .plw{margin:8px 0 0;font-size:13.5px;color:var(--ink2,#cfd8ea)}.plw em{color:var(--mute);font-style:normal}
 @media print{#printRep .rp-plan td,#printRep .rp-plan th{font-size:10.5px;padding:4px 5px}}
+.hwcard{padding:14px 16px;margin-bottom:14px}.hwh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}.hwh b{font:700 20px "Barlow Condensed",Inter,sans-serif}.hwh span{color:#ff3d7f;font-weight:700}
+.hwrow{display:flex;gap:8px;flex-wrap:wrap}.hwcard .note{margin:8px 0 0;font-size:13px}
+.resthr{display:block;color:#ff3d7f;font-size:.8em;margin-top:2px}
+.hwfin{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;background:var(--s1)}.hwfin.low{border-color:#ffb020}.hwfin b{color:#ff3d7f}.hwfin p{margin:6px 0 0}
 </style>
 </head>
 <body>
@@ -934,6 +938,7 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
   <!-- Progreso -->
   <section id="v-progress" data-view hidden>
     <div class="hello"><div><span class="eyebrow">Progreso</span><h1>Tu evolución</h1><p id="prSub"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="prCal">Calibrar cuerpo</button><button class="btn" id="prEdit">Editar perfil</button></div></div>
+    <div class="card hwcard" id="hwCard"></div>
     <div class="pkpis" id="prKpis"></div>
     <div class="panel cmp" id="cmpPanel"><div class="cmph"><h3>Comparativa <span id="cmpSub"></span></h3><div class="seg" id="cmpMode" role="group" aria-label="Periodo"><button type="button" data-cm="m" aria-pressed="true">Mes</button><button type="button" data-cm="y" aria-pressed="false">Año</button></div></div>
       <div class="cmpnav"><button type="button" class="hbtn sm" id="cmpPrev" aria-label="Periodo anterior">‹</button><b id="cmpTitle"></b><button type="button" class="hbtn sm" id="cmpNext" aria-label="Periodo siguiente">›</button></div>
@@ -986,7 +991,7 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
           <div class="empty guide" id="emptyStage"><div id="camHint"></div></div>
           <div class="setupbox" id="setupBox" hidden aria-live="polite"></div>
           <div class="farring" id="farRing" aria-hidden="true"></div>
-          <div class="farbig" id="farBig" aria-hidden="true"><span class="num" id="farReps">0</span><div class="farcol"><b class="num" id="farScore"></b><div class="farv" id="farV"><span class="num" id="farVn"></span><small>m/s</small><em id="farVd"></em></div></div><small id="farPh"></small></div>
+          <div class="farbig" id="farBig" aria-hidden="true"><span class="num" id="farReps">0</span><div class="farcol"><b class="num" id="farScore"></b><div class="farv" id="farV"><span class="num" id="farVn"></span><small>m/s</small><em id="farVd"></em></div><div class="farv farhr" id="farHR" hidden><span class="num" id="farHRn"></span><small>lpm</small></div></div><small id="farPh"></small></div>
           <div class="farrom" id="farRom" aria-hidden="true"><i class="tg"></i><i class="fl" id="farRomF"></i><i class="pkm" id="farRomP"></i><small>RANGO</small></div>
           <div class="farrom farspd" id="farSpd" aria-hidden="true"><i class="fl" id="farSpdF"></i><i class="pkm" id="farSpdP"></i><small>VELOC.</small></div>
           <div class="farmsg" id="farMsg" aria-live="polite"></div>
@@ -1042,7 +1047,7 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
 
 <div class="restbar" id="restBar" hidden role="timer" aria-live="off">
   <span class="num" id="restT">1:30</span>
-  <div><small id="restLbl">Descanso · siguiente</small><b id="restNext"></b></div>
+  <div><small id="restLbl">Descanso · siguiente</small><b id="restNext"></b><b id="restHR" class="resthr" hidden></b></div>
   <div class="bs"><button class="btn" id="restMinus" aria-label="Quitar 15 segundos">−15</button><button class="btn" id="restPlus" aria-label="Añadir 15 segundos">+15</button><button class="btn pri" id="restSkip">Saltar</button></div>
   <div class="tr"><i id="restTr"></i></div>
   <div class="rsum" id="restSum"></div>

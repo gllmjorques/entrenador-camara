@@ -3,6 +3,7 @@ import { PROGRAMS, progPosition, progWeeks, sessionMinutes } from './programs.js
 import { MUSCLES, EX_MUSCLES, STANDARDS, RANKS, RANK_COL, rankScore, ACHIEVEMENTS, ACH2 } from './muscles.js';
 import { bodySVG, medalSVG, medalBackSVG, heat } from './visuals.js';
 import { BODY, BODY_META } from './bodymap.js';
+import * as HL from './health.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -579,7 +580,31 @@ $('wrapCv').addEventListener('pointerup', () => { if (wrapSt) wrapSt.paused = fa
 $('wrapX').onclick = closeWrap; $('wrapShare').onclick = () => shareWrap(false); $('wrapAll').onclick = () => shareWrap(true);
 document.addEventListener('keydown', e => { if (!wrapSt) return; if (e.key === 'Escape') closeWrap(); if (e.key === 'ArrowRight') wrapGo(1); if (e.key === 'ArrowLeft') wrapGo(-1); });
 
+// Reloj y pulsómetro: pulso en directo por Bluetooth y datos de Apple Salud / Health Connect (solo en la app empaquetada)
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+function renderHW() {
+  const c = $('hwCard'); if (!c) return;
+  const hrA = HL.hrAvailable(), hA = HL.healthAvailable(), hs = store.get('healthOn', false), on = HL.hr.status === 'on';
+  const help = !hrA && !hA ? 'En la app para iPhone y Android verás aquí tu pulso en directo con cualquier banda o reloj que emita el pulso por Bluetooth (Amazfit Helio Strap, Polar, Garmin…), y la app leerá de Apple Salud o Health Connect tu sueño, tu recuperación y las calorías reales.'
+    : `${hrA ? 'Activa en tu reloj o banda la opción de emitir el pulso por Bluetooth (en Amazfit, desde la app Zepp) y pulsa «Conectar pulsómetro».' : ''} ${hA ? 'Con Salud conectada, el informe añade el pulso y las calorías de tu reloj, y al empezar te avisa si has dormido o recuperado mal.' : ''}`;
+  c.innerHTML = `<div class="hwh"><b>Reloj y pulsómetro</b><span>${HL.hrLive() ? `♥ ${HL.hr.bpm} lpm · ${esc(HL.hr.name || '')}` : HL.hr.status === 'connecting' ? 'Conectando…' : ''}</span></div>
+    ${hrA || hA ? `<div class="hwrow">${hrA ? `<button class="btn" id="hwHR"${on ? ' disabled' : ''}>${on ? 'Pulsómetro conectado' : 'Conectar pulsómetro'}</button>` : ''}${hA ? `<button class="btn" id="hwHealth"${hs ? ' disabled' : ''}>${hs ? 'Salud conectada' : IOS ? 'Conectar Apple Salud' : 'Conectar Health Connect'}</button>` : ''}</div>` : ''}
+    <p class="note">${help}</p>`;
+}
+$('hwCard')?.addEventListener('click', async e => {
+  if (e.target.closest('#hwHR')) { try { await HL.hrConnect(); toast('Pulsómetro conectado'); } catch (er) { if (er?.name !== 'NotFoundError') toast('No se pudo conectar: ¿está emitiendo el pulso?'); } renderHW(); }
+  if (e.target.closest('#hwHealth')) { try { await HL.healthConnect(); store.set('healthOn', true); toast('Salud conectada'); } catch { toast('No se pudo conectar con Salud'); } renderHW(); }
+});
+const ZCOL = ['', '#8e9bbd', '#22e3ff', '#c6ff3d', '#ffb020', '#ff3d7f'];
+let hwT = 0;
+HL.hr.on.add(h => {
+  const live = HL.hrLive(), z = live ? HL.hrZone(h.bpm, (store.get('profile', null) || {}).age) : 0;
+  $('farHR').hidden = !live; if (live) { $('farHRn').textContent = '♥ ' + h.bpm; $('farHR').style.color = ZCOL[z]; }
+  $('restHR').hidden = !live; if (live) $('restHR').textContent = `♥ ${h.bpm} lpm`;
+  if (view === 'progress' && Date.now() - hwT > 2000) { hwT = Date.now(); renderHW(); }
+});
 function renderProgress() {
+  renderHW();
   const wos = workouts(), hist = store.get('hist', []), days = activeDays();
   const m0 = monday(), wkKey = d => isoDay(monday(new Date(d + 'T12:00')));
   const volBy = {}; wos.forEach(w => { const k = wkKey(w.d); volBy[k] = (volBy[k] || 0) + (w.vol || 0); });
@@ -657,6 +682,7 @@ function buildItem(it) {
   return { ex: it.ex, reps: String(it.reps), rest: it.rest, repRest: +it.repRest || 0, note: it.note || '', up: sug.up, ...(it.extra ? { extra: it.extra } : {}), sets: Array.from({ length: it.sets }, (_, i) => ({ kg: kgOf(i), reps: null, score: null, done: false, prev: sug.prev[i] ? { kg: sug.prev[i].kg, reps: sug.prev[i].reps } : null, target: lo })) };
 }
 function startSession(meta, items) {
+  if (HL.healthAvailable() && store.get('healthOn', false)) HL.healthReadiness().then(r => { if (r?.low) { toast(`Recuperación baja: ${r.why[0]}. Hoy mejor mantén los pesos.`); speakWo?.('Recuperación baja. Hoy mejor mantén los pesos'); } }).catch(() => { });
   const wo = { ...meta, start: Date.now(), cur: 0, items: items.map(buildItem) };
   store.set('wo', wo); stopRest(); go('workout');
 }
@@ -851,7 +877,8 @@ function exPlan(exId, sets, target, prevWos) {
   const avg = cam.length ? Math.round(cam.reduce((a, s) => a + s.score, 0) / cam.length) : null;
   const mean = k => { const v = B.map(b => b[k]).filter(x => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100) / 100 : null; };
   const rnd = v => v == null ? null : Math.round(v);
-  const bio = { rom: rnd(mean('rom')), loss: rnd(mean('loss')), v0: mean('v0'), back: B.some(b => b.back != null) ? Math.max(...B.map(b => b.back ?? 0)) : null, valid, reps, avg };
+  const H = B.map(b => b.hr).filter(Boolean);
+  const bio = { hr: H.length ? { avg: Math.round(H.reduce((a, h) => a + h.avg, 0) / H.length), max: Math.max(...H.map(h => h.max)) } : null, rom: rnd(mean('rom')), loss: rnd(mean('loss')), v0: mean('v0'), back: B.some(b => b.back != null) ? Math.max(...B.map(b => b.back ?? 0)) : null, valid, reps, avg };
   const down = sets.find(s => s.bio?.rk === 'down'), fails = [...new Set(B.flatMap(b => b.fails || []))];
   const allTop = sets.every(s => (s.bio ? s.bio.valid : s.reps) >= hi);
   let k, kg = top, t, why;
@@ -870,7 +897,7 @@ function exPlan(exId, sets, target, prevWos) {
 function planCard(P) {
   const col = { up: 'var(--lime)', keep: 'var(--cy2,#22e3ff)', down: 'var(--pink,#ff3d7f)' }[P.k], ic = { up: '▲', keep: '=', down: '▼' }[P.k], b = P.bio, sg = v => (v > 0 ? '+' : '') + kgf(v);
   const m = [b.avg != null && ['Técnica', `<b style="color:${scoreCol(b.avg)}">${b.avg}</b>`], b.valid != null && ['Reps válidas', `${b.valid}/${b.reps}`], b.rom != null && ['Rango', `${b.rom}%`],
-    b.loss != null && ['Caída veloc.', `<b style="color:${b.loss > 20 ? COL.bad : b.loss > 10 ? COL.mid : COL.ok}">${b.loss}%</b>`], b.v0 != null && ['Velocidad', `${kgf(b.v0)} m/s`], b.back != null && ['Espalda', `<b style="color:${b.back > 6.5 ? COL.bad : b.back > 3 ? COL.mid : COL.ok}">${kgf(b.back)} cm</b>`]].filter(Boolean);
+    b.loss != null && ['Caída veloc.', `<b style="color:${b.loss > 20 ? COL.bad : b.loss > 10 ? COL.mid : COL.ok}">${b.loss}%</b>`], b.v0 != null && ['Velocidad', `${kgf(b.v0)} m/s`], b.hr && ['Pulso', `<b style="color:#ff3d7f">${b.hr.avg}</b> <small>máx ${b.hr.max}</small>`], b.back != null && ['Espalda', `<b style="color:${b.back > 6.5 ? COL.bad : b.back > 3 ? COL.mid : COL.ok}">${kgf(b.back)} cm</b>`]].filter(Boolean);
   const c = P.cmp, imp = c ? [c.rm != null && c.rm !== 0 && `1RM ${sg(c.rm)} kg`, c.sc && `técnica ${c.sc > 0 ? '+' : ''}${c.sc}`, c.top && `peso ${sg(c.top)} kg`].filter(Boolean) : [];
   return `<div class="plan ${P.k}" style="--pc:${col}"><div class="plh"><b>${esc(P.name)}</b><span class="plv">${ic} ${esc(P.t)}</span></div>
     <div class="pls">${P.sets.map(s => `<span>${s.kg ? kgf(s.kg) + '×' : ''}${s.reps ?? '–'}${s.score != null ? `<i style="background:${scoreCol(s.score)}"></i>` : ''}</span>`).join('')}</div>
@@ -914,6 +941,7 @@ function finishWorkout() {
   sets.filter(s => s.kg && s.reps).sort((a, b) => e1rm(b.kg, b.reps) - e1rm(a.kg, a.reps)).forEach(s => { if (seen.has(s.ex)) return; seen.add(s.ex); const v = e1rm(s.kg, s.reps); if (prevBest[s.ex] != null && v > prevBest[s.ex] + 0.01) prs.push({ ex: s.ex, kg: s.kg, reps: s.reps, v, d: v - prevBest[s.ex] }); });
   closeRest(); const tm = woTimes(store.get('wo', wo));
   const rec = { ts: Date.now(), start: wo.start, d: isoDay(), prog: wo.prog, progName: wo.progName, disc: wo.disc, name: wo.name, dur, restMs: tm.rest, activeMs: tm.active, sets, nSets: sets.length, vol: Math.round(vol), tech, ...(wo.type === 'amrap' ? { amrap: amrapScore(wo) } : {}) };
+  rec.hr = HL.hrStats(wo.start);
   const prevW = workouts(); rec.plan = wo.items.filter(it => it.sets.some(s => s.done)).map(it => exPlan(it.ex, rec.sets.filter(s => s.ex === it.ex), it.reps, prevW));
   const all = workouts(); all.push(rec); store.set('workouts', all.slice(-300));
   const act = store.get('active', null); if (act && act.id === wo.prog) { act.done++; store.set('active', act); }
@@ -932,6 +960,13 @@ function finishWorkout() {
     ${achStrip(fresh)}
     <p style="color:var(--mute)">Racha: <b style="color:var(--amb)">${streakWeeks(days)} ${streakWeeks(days) === 1 ? 'semana' : 'semanas'}</b>. ${act && act.id === wo.prog ? `Llevas ${act.done} entrenos de ${esc(wo.progName)}.` : ''}</p>`;
   lastRec = { rec, prs, ml }; $('finish').showModal();
+  if (rec.hr) $('finWrap').querySelector('.pkpis')?.insertAdjacentHTML('beforeend', `<div><small>Pulso medio</small><span class="num" style="color:#ff3d7f">${rec.hr.avg}</span><span class="u">máx ${rec.hr.max} lpm</span></div>`);
+  if (HL.healthAvailable() && store.get('healthOn', false)) Promise.all([HL.healthWorkout(rec.start || rec.ts - dur, rec.ts), HL.healthReadiness()]).then(([w, r]) => {
+    if (!w && !r) return; rec.watch = w; rec.ready = r;
+    const all2 = workouts(), k = all2.findIndex(x => x.ts === rec.ts); if (k >= 0) { all2[k] = rec; store.set('workouts', all2); }
+    const parts = [w?.avg && `pulso medio <b>${w.avg}</b> lpm (máx ${w.max})`, w?.kcal && `<b>${w.kcal}</b> kcal según tu reloj`, r?.sleepMin && `sueño <b>${Math.floor(r.sleepMin / 60)} h ${r.sleepMin % 60} min</b>`, r?.rhr && `pulso en reposo <b>${Math.round(r.rhr)}</b>`, r?.hrv && `variabilidad <b>${Math.round(r.hrv)}</b> ms`].filter(Boolean);
+    $('finWrap').querySelector('.planh')?.insertAdjacentHTML('beforebegin', `<div class="hwfin${r?.low ? ' low' : ''}"><small class="eyebrow">Datos de tu reloj</small><p>${parts.join(' · ')}.</p>${r?.low ? `<p>Ojo: ${esc(r.why.join(' y '))}. Si en la próxima sesión sigues así, mantén los pesos aunque toque subir.</p>` : ''}</div>`);
+  }).catch(() => { });
 }
 let lastRec = null, pendExtras = null;
 $('finWrap').addEventListener('click', e => {
@@ -1290,7 +1325,7 @@ function openExercise(id, ctx = null) {
 function resetSet() {
   const ex = S.ex; S.blk = { i: 0, base: 0, part: 0, t0: Date.now(), done: false }; clearTimeout(S.blkT); hideRepPause(); setTimeout(updBlkHud, 0);
   S.eng = ex.mode === 'hold' ? new HoldEngine(ex) : new RepEngine(ex);
-  S.ready = S.mode !== 'live'; S.setupT0 = performance.now(); S.okRun = 0; S.cd = null; S.autoEnding = false; S.lastRepT = 0; S.hfLost = 0; S.hfAuto = false; S.badSince = 0; S.q = { n: 0, ok: 0, fails: {}, tips: {} }; S.uiTick = 0; $('setupBox').hidden = true; S.reps = []; S.hist = []; S.trail = []; S.frames = 0; S.posed = 0; S.prevPt = null; S.v = 0; S.lastCue = null;
+  S.ready = S.mode !== 'live'; S.setupT0 = performance.now(); S.okRun = 0; S.cd = null; S.liveT0 = Date.now(); S.autoEnding = false; S.lastRepT = 0; S.hfLost = 0; S.hfAuto = false; S.badSince = 0; S.q = { n: 0, ok: 0, fails: {}, tips: {} }; S.uiTick = 0; $('setupBox').hidden = true; S.reps = []; S.hist = []; S.trail = []; S.frames = 0; S.posed = 0; S.prevPt = null; S.v = 0; S.lastCue = null;
   $('exMeta').textContent = ex.nocam ? `${ex.group} · ${ex.equip} · ${ex.level} · ${ex.muscles}` : `vista ${ex.view} · ${ex.group.toLowerCase()} · sin reps aún`;
   $('lastScore').textContent = '–'; $('lastScore').style.color = '';
   $('tabs').innerHTML = ex.phases.map(p => `<span>${esc(p)}</span>`).join('');
@@ -1824,7 +1859,7 @@ function endSet() {
   const next = sum.filter(x => x.status !== 'ok').sort((a, b) => b.cost - a.cost).slice(0, 3);
   const hist = store.get('hist', []); hist.push({ ex: ex.id, date, d: isoDay(), ts: Date.now(), wo: !!S.ctx, weight: w, reps: n, avg, rec: rec?.t }); store.set('hist', hist.slice(-200));
   const backV = reps.flatMap(r => r.checks.filter(c => c.id === 'backRound' && isFinite(c.v)).map(c => c.v)), roms = reps.map(r => r.rom).filter(v => v != null);
-  const bio = { valid: reps.filter(r => r.score >= VALID).length, loss: n >= 3 ? Math.round(loss * 100) : null, v0: useV ? +first.toFixed(2) : null, v1: useV ? +lastS.toFixed(2) : null, vavg: +vavg.toFixed(2),
+  const bio = { hr: HL.hrStats(S.liveT0 || 0), valid: reps.filter(r => r.score >= VALID).length, loss: n >= 3 ? Math.round(loss * 100) : null, v0: useV ? +first.toFixed(2) : null, v1: useV ? +lastS.toFixed(2) : null, vavg: +vavg.toFixed(2),
     rom: roms.length ? Math.round(roms.reduce((a, b) => a + b, 0) / roms.length * 100) : null, back: backV.length ? +Math.max(...backV).toFixed(1) : null, fails: next.slice(0, 2).map(x => x.c.label), rk: rec?.k || null, rw: rec?.w ?? null };
   S.result = { bio, kg: w || null, reps: n, score: avg, next: rec?.w, fix: next[0] ? `${next[0].c.label}: ${next[0].cue || ''}`.trim().replace(/:$/, '') : null }; const fresh = checkAchievements();
   if (rec?.w) store.set('w.' + ex.id, rec.w);
@@ -1918,7 +1953,7 @@ $('bodyAsk').addEventListener('close', () => {
 // fuera la pantalla de carga cuando la app ya está pintada
 { const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = rm ? 300 : Math.max(0, 3600 - (performance.now() - (window.__boot0 || 0)));
   setTimeout(() => { const b = $('boot'); if (!b) return; b.classList.add('out'); setTimeout(() => document.body.classList.add('enter'), 900); setTimeout(() => { b.remove(); }, 1400); setTimeout(() => document.body.classList.remove('enter'), 2200); }, wait); }
-window.__pt = { openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store, exFig, startRest, finishWorkout, planImage, workouts }; // para pruebas
+window.__pt = { HL, openExercise, blockDone, curBlock, showSetup, RepEngine, HoldEngine, EXERCISES, PROGRAMS, recommend, S, onRep, endSet, go, startWorkout, progPosition, store, exFig, startRest, finishWorkout, planImage, workouts }; // para pruebas
 
 // ---------- Visor 3D de medallas ----------
 function fmtAch(d) { return 'Conseguido el ' + new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }); }
