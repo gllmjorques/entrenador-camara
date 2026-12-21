@@ -1856,37 +1856,65 @@ function angleTags(P, ex) {
 function drawAngleTags(P, ex, mirror) {
   if (!S.angTags || !P) return;
   // tamaños en píxeles de pantalla (r = píxeles del lienzo por píxel de pantalla); de lejos, más grandes y fuera de las barras laterales
-  const W = out.width, H = out.height, r = W / (out.getBoundingClientRect().width || W), far = S.far && document.body.classList.contains('far'), s = r * (far ? 2.5 : 1.9), tags = angleTags(P, ex), mg = r * (far ? 48 : 8);
+  const W = out.width, H = out.height, r = W / (out.getBoundingClientRect().width || W), far = S.far && document.body.classList.contains('far'), mg = r * (far ? 48 : 8), tags = angleTags(P, ex);
   S.tagV ??= {};
   for (const t of tags) { const o = S.tagV[t.id]; S.tagV[t.id] = t.v = o == null || !isFinite(o) ? t.v : o + (t.v - o) * .3; }
-  const bw = s * 50, bh = s * 27, gap = s * 4, top = H * .04, bot = H * .97 - bh;
+  const strip = $('angStrip'), toStrip = [];
+  if (!tags.length) { if (strip) strip.hidden = true; return; }
+  // silueta del cuerpo en pantalla: las cajitas van en el hueco libre a cada lado, nunca encima
+  const xs = P.filter(p => p && p.v >= .4).map(p => mirror ? W - p.x : p.x), pad = r * 10;
+  const b0 = Math.min(...xs) - pad, b1 = Math.max(...xs) + pad;
+  for (const t of tags) { t.sx = mirror ? W - t.p.x : t.p.x; t.sy = t.p.y; }
+  const room = { l: b0 - mg, r: W - mg - b1 };
+  // tamaño: completo si cabe; si no, compacto (solo cifra y estado); si tampoco, más pequeño y translúcido
+  // solo cajitas completas y legibles; si no caben al lado del cuerpo, van a la franja de abajo (fuera de la postura)
+  const sizeFor = w => { for (const k of far ? [2.5, 2.1] : [1.9, 1.6]) if (k * 50 * r <= w) return { s: k * r, full: true }; return null; };
   const cols = { l: [], r: [] };
-  for (const t of tags) { t.sx = mirror ? W - t.p.x : t.p.x; t.sy = t.p.y; (cols[t.col || (t.sx < W / 2 ? 'l' : 'r')]).push(t); }
+  for (const t of tags) {
+    let side = t.col || (t.sx < (b0 + b1) / 2 ? 'l' : 'r');
+    if (!sizeFor(room[side]) && sizeFor(room[side === 'l' ? 'r' : 'l'])) side = side === 'l' ? 'r' : 'l';
+    if (sizeFor(room[side])) cols[side].push(t); else toStrip.push(t);
+  }
   for (const [side, arr] of Object.entries(cols)) {
+    if (!arr.length) continue;
+    const fit = sizeFor(room[side]), s = fit.s, full = true, ghost = false;
+    const bw = s * (full ? 50 : 34), bh = s * (full ? 27 : 20), gap = s * 3, top = H * .04, bot = H * .97 - bh;
     arr.sort((a, b) => a.sy - b.sy);
     let y = top;
     for (const t of arr) { t.by = Math.max(y, Math.min(bot, t.sy - bh / 2)); y = t.by + bh + gap; }
-    // si se pasa por abajo, sube el bloque entero
-    const over = arr.length ? arr[arr.length - 1].by - bot : 0; if (over > 0) arr.forEach(t => t.by = Math.max(top, t.by - over));
+    const over = arr[arr.length - 1].by - bot; if (over > 0) arr.forEach(t => t.by = Math.max(top, t.by - over));
     for (const t of arr) {
       const bx = side === 'l' ? mg : W - mg - bw, ex0 = side === 'l' ? bx + bw : bx, ey = t.by + bh / 2;
-      ctx.save();
-      ctx.setLineDash([s * 2.5, s * 2]); ctx.strokeStyle = t.c; ctx.globalAlpha = .85; ctx.lineWidth = s * .8;
-      ctx.beginPath(); ctx.moveTo(ex0, ey); ctx.lineTo(t.sx, t.sy); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
-      ctx.beginPath(); ctx.arc(t.sx, t.sy, s * 3.2, 0, 7); ctx.lineWidth = s * 1.2; ctx.stroke();
-      ctx.fillStyle = 'rgba(7,10,18,.82)'; ctx.beginPath(); ctx.roundRect(bx, t.by, bw, bh, s * 3); ctx.fill();
-      ctx.fillStyle = t.c; ctx.beginPath(); ctx.roundRect(side === 'l' ? bx : bx + bw - s * 1.8, t.by, s * 1.8, bh, s * .9); ctx.fill();
-      const tx = side === 'l' ? bx + s * 5 : bx + s * 4;
+      ctx.save(); if (ghost) ctx.globalAlpha = .6;
+      // conector fino que no tapa: solo hasta el borde de la silueta, y un anillo pequeño en la articulación
+      const ed = side === 'l' ? Math.min(t.sx - s * 4, b0 + pad) : Math.max(t.sx + s * 4, b1 - pad);
+      ctx.setLineDash([s * 2, s * 2]); ctx.strokeStyle = t.c; ctx.lineWidth = s * .6; ctx.globalAlpha *= .7;
+      ctx.beginPath(); ctx.moveTo(ex0, ey); ctx.lineTo(ed, t.sy); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = ghost ? .6 : 1;
+      ctx.beginPath(); ctx.arc(t.sx, t.sy, s * 2.6, 0, 7); ctx.lineWidth = s * .9; ctx.stroke();
+      ctx.fillStyle = 'rgba(7,10,18,.78)'; ctx.beginPath(); ctx.roundRect(bx, t.by, bw, bh, s * 3); ctx.fill();
+      ctx.fillStyle = t.c; ctx.beginPath(); ctx.roundRect(side === 'l' ? bx : bx + bw - s * 1.6, t.by, s * 1.6, bh, s * .8); ctx.fill();
+      const tx = side === 'l' ? bx + s * 4.5 : bx + s * 3.5;
       ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.font = `700 ${Math.round(s * 5.6)}px "Barlow Condensed", sans-serif`;
-      ctx.fillText(t.lab.toUpperCase(), tx, t.by + s * 7.5);
-      ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(s * 13)}px "Barlow Condensed", sans-serif`;
-      const val = `${t.v < 0 ? '−' : ''}${Math.abs(t.v).toFixed(0)}${t.u}`; ctx.fillText(val, tx, t.by + s * 19.5);
-      ctx.fillStyle = t.c; ctx.font = `800 ${Math.round(s * 5.6)}px "Barlow Condensed", sans-serif`;
-      ctx.fillText(t.s, tx, t.by + s * 25);
+      const val = `${t.v < 0 ? '−' : ''}${Math.abs(t.v).toFixed(0)}${t.u}`;
+      if (full) {
+        ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.font = `700 ${Math.round(s * 5.6)}px "Barlow Condensed", sans-serif`; ctx.fillText(t.lab.toUpperCase(), tx, t.by + s * 7.5);
+        ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(s * 13)}px "Barlow Condensed", sans-serif`; ctx.fillText(val, tx, t.by + s * 19.5);
+        ctx.fillStyle = t.c; ctx.font = `800 ${Math.round(s * 5.6)}px "Barlow Condensed", sans-serif`; ctx.fillText(t.s, tx, t.by + s * 25);
+      } else {
+        ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(s * 11)}px "Barlow Condensed", sans-serif`; ctx.fillText(val, tx, t.by + s * 11);
+        ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `700 ${Math.round(s * 4.8)}px "Barlow Condensed", sans-serif`; const lw = ctx.measureText(val).width; ctx.fillText(t.lab.split(' ')[0].toUpperCase().slice(0, 7), tx + lw + s * 2 > bx + bw - s * 3 ? tx : tx + Math.min(lw + s * 2, bw), t.by + s * 11);
+        ctx.fillStyle = t.c; ctx.font = `800 ${Math.round(s * 5)}px "Barlow Condensed", sans-serif`; ctx.fillText(t.s, tx, t.by + s * 17.5);
+      }
       ctx.restore();
     }
   }
+  // franja: anillo de color en la articulación y la cifra abajo, en grande
+  for (const t of toStrip) { ctx.save(); ctx.strokeStyle = t.c; ctx.lineWidth = r * 2.2; ctx.beginPath(); ctx.arc(t.sx, t.sy, r * 6, 0, 7); ctx.stroke(); ctx.restore(); }
+  if (!strip) return;
+  strip.hidden = !toStrip.length;
+  const now = performance.now(); if (!toStrip.length || now - (S.stripT || 0) < 150) return; S.stripT = now;
+  strip.classList.toggle('big', far);
+  strip.innerHTML = toStrip.map(t => `<div style="--tc:${t.c}"><small>${esc(t.lab)}</small><b>${t.v < 0 ? '−' : ''}${Math.abs(t.v).toFixed(0)}${t.u}</b><em>${esc(t.s)}</em></div>`).join('');
 }
 function updateLive(m) {
   for (const el of $('metrics').querySelectorAll('[data-k]')) {
@@ -2010,7 +2038,7 @@ function farRom(sig) {
 S.far = store.get('far', true);
 S.angTags = store.get('angTags', true);
 $('hudAng').setAttribute('aria-pressed', S.angTags);
-$('hudAng').onclick = () => { S.angTags = !S.angTags; store.set('angTags', S.angTags); $('hudAng').setAttribute('aria-pressed', S.angTags); };
+$('hudAng').onclick = () => { S.angTags = !S.angTags; $('angStrip').hidden = true; store.set('angTags', S.angTags); $('hudAng').setAttribute('aria-pressed', S.angTags); };
 $('hudFar').onclick = () => { S.far = !S.far; store.set('far', S.far); document.body.classList.toggle('far', S.far && document.body.classList.contains('live')); $('hudFar').setAttribute('aria-pressed', S.far); };
 function showCue(text, good, ms = 2600) {
   const c = $('cue'); c.textContent = text; c.className = 'cue on' + (good ? ' good' : '');

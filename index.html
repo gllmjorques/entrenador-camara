@@ -856,6 +856,13 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
 .plh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;align-items:baseline}.plh b{font-size:16px}
 .plv{font:700 22px "Barlow Condensed",Inter,sans-serif;color:var(--pc);text-transform:uppercase;letter-spacing:.02em}
 .pls{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pls span{font:600 14px "Barlow Condensed",Inter,sans-serif;background:var(--s3);border-radius:8px;padding:3px 8px;display:inline-flex;align-items:center;gap:5px}.pls i{width:7px;height:7px;border-radius:4px;display:inline-block}
+.angstrip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 158px);z-index:6;display:flex;gap:5px;flex-wrap:nowrap;justify-content:center;max-width:calc(100% - 90px);pointer-events:none}
+.angstrip>div{background:rgba(7,10,18,.82);border-left:3px solid var(--tc);border-radius:9px;padding:4px 7px 5px;min-width:0}
+.angstrip small{display:block;font:700 10px "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.7)}
+.angstrip b{display:block;font:800 24px/1 "Barlow Condensed",sans-serif;color:#fff}
+.angstrip em{display:block;font:800 11px "Barlow Condensed",sans-serif;font-style:normal;color:var(--tc)}
+.angstrip.big b{font-size:30px}.angstrip.big small,.angstrip.big em{font-size:13px}
+body:not(.live) .angstrip{display:none}
 .mcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:8px 0}
 .mc{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-left:3px solid var(--mc);border-radius:12px;padding:8px 10px 7px}
 .mc small{display:block;color:var(--mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
@@ -1013,7 +1020,7 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
           <div class="farbig" id="farBig" aria-hidden="true"><span class="num" id="farReps">0</span><div class="farcol"><b class="num" id="farScore"></b><div class="farv" id="farV"><span class="num" id="farVn"></span><small>m/s</small><em id="farVd"></em></div><div class="farv farhr" id="farHR" hidden><span class="num" id="farHRn"></span><small>lpm</small></div></div><small id="farPh"></small></div>
           <div class="farrom" id="farRom" aria-hidden="true"><i class="tg"></i><i class="fl" id="farRomF"></i><i class="pkm" id="farRomP"></i><small>RANGO</small></div>
           <div class="farrom farspd" id="farSpd" aria-hidden="true"><i class="fl" id="farSpdF"></i><i class="pkm" id="farSpdP"></i><small>VELOC.</small></div>
-          <div class="farmsg" id="farMsg" aria-live="polite"></div>
+          <div class="angstrip" id="angStrip" hidden aria-hidden="true"></div><div class="farmsg" id="farMsg" aria-live="polite"></div>
           <div class="hud" id="hud">
             <div class="hudtop">
               <button class="hbtn" id="hudExit" aria-label="Salir">✕</button>
