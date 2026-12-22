@@ -451,17 +451,19 @@ $('grid').addEventListener('click', e => { const c = e.target.closest('.excard')
 
 /* ---------- Progreso ---------- */
 // Evolución de pesos por ejercicio
+// En ejercicios con peso se sigue el peso; en los demás, las reps o los segundos
+const kgUnit = id => { const e = EX(id); return e.loaded && e.mode !== 'hold' ? 'kg' : e.mode === 'hold' ? 's' : 'reps'; };
 function kgLog(wos, hist) {
   const L = {};
   const add = (ex, d, kg, reps, src) => {
-    if (!kg || !reps || !EX(ex)) return; const v = e1rm(kg, reps), a = (L[ex] ??= []); let x = a.find(y => y.d === d);
+    if (!reps || !EX(ex)) return; if (kgUnit(ex) !== 'kg') { kg = Math.round(reps); reps = 1; } if (!kg) return; const v = e1rm(kg, reps), a = (L[ex] ??= []); let x = a.find(y => y.d === d);
     if (!x) a.push(x = { d, kg, reps, v, top: kg, tr: reps, n: 1, sets: [], wo: src === 'wo' });
     else { x.n++; if (kg > x.top) { x.top = kg; x.tr = reps; } else if (kg === x.top) x.tr = Math.max(x.tr, reps); if (v > x.v) Object.assign(x, { kg, reps, v }); }
     // una serie de cámara hecha dentro de un entreno ya está en el entreno: no se lista dos veces
     if (src === 'wo' || src === 'free' || !x.wo) x.sets.push({ kg, reps });
   };
   wos.forEach(w => w.sets.forEach(s => add(s.ex, w.d, s.kg, s.reps, 'wo')));
-  hist.forEach(h => add(h.ex, h.d, h.weight, h.reps, h.wo === false ? 'free' : 'cam'));
+  hist.forEach(h => add(h.ex, h.d, h.weight, h.best ?? h.reps, h.wo === false ? 'free' : 'cam'));
   for (const a of Object.values(L)) a.sort((x, y) => (x.d < y.d ? -1 : 1));
   return L;
 }
@@ -482,8 +484,8 @@ function renderMyKg(ex) {
     ${sug.kg ? `<div class="nx"><small>Próxima vez empiezas con${sug.up ? ' <em class="up">▲ toca subir</em>' : sug.down ? ' <em class="dn">▼ toca bajar</em>' : ''}</small><span class="num" style="color:var(--cy)">${last.length ? last.map(x => kgf(sug.down ? Math.min(x.kg || sug.kg, sug.kg) : (x.kg || sug.kg) + (sug.up ? ex.step || 2.5 : 0))).join(' · ') : kgf(sug.kg)}</span> kg</div>` : ''}
   </div>${pts.length > 1 ? `<svg class="mykgsp" viewBox="-3 0 106 40" preserveAspectRatio="none" aria-label="Peso máximo por sesión"><polyline points="${path}" fill="none" stroke="var(--cy)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>${pts.map((x, i) => `<circle cx="${(i / (pts.length - 1) * 100).toFixed(1)}" cy="${(34 - (x.top - mn) / sp * 28).toFixed(1)}" r="1.4" fill="var(--cy)"/>`).join('')}</svg><p class="note" style="margin:2px 0 0">Peso máximo de tus últimas ${pts.length} sesiones (${kgf(mn)}–${kgf(mx)} kg)</p>` : ''}`;
 }
-// Tus pesos: resumen del mes y cinco ejercicios en Progreso, lista completa por músculo y pantalla de cada ejercicio
-const KG_MAX = 5, KG_ST = { up: 'Suben', eq: 'Igual', down: 'Bajan' };
+// Tus ejercicios en Progreso: resumen, todos los del programa activo por días, lista completa por músculo y pantalla de cada ejercicio
+const KG_MAX = 5, kgVal = (id, x) => `${kgf(x.top)} ${kgUnit(id)}`, KG_ST = { up: 'Suben', eq: 'Igual', down: 'Bajan' };
 const KG_GRP = { 'Cadena posterior': 'Femoral y glúteo', 'Glúteo': 'Femoral y glúteo', 'Hombros y piernas': 'Cuerpo completo', 'Piernas y hombros': 'Cuerpo completo', 'Cuerpo superior': 'Cuerpo completo' };
 const KG_ORD = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Piernas', 'Femoral y glúteo', 'Core', 'Cuerpo completo'];
 const KG_ASSIST = new Set(['dominadas-asistidas']); // aquí los kg son ayuda: menos es mejor
@@ -496,13 +498,21 @@ function kgTrend(id, a, days = 30) {
   const z = a.at(-1), from = kgBefore(days); if (z.d < from) return { k: 'old' };
   const base = a.filter(x => x.d < from).at(-1) || a[0]; if (base === z) return { k: 'new' };
   const dk = z.top - base.top, dr = z.tr - base.tr, sg = n => (n > 0 ? '+' : '−');
-  if (!dk && Math.abs(dr) < 2) return { k: 'eq', t: 'Igual', base };
-  return { k: kgBetter(id, z, base) ? 'up' : 'down', t: dk ? `${sg(dk)}${kgf(Math.abs(dk))} kg` : `${sg(dr)}${Math.abs(dr)} reps`, base };
+  if (dk ? kgUnit(id) !== 'kg' && Math.abs(dk) < 2 : Math.abs(dr) < 2) return { k: 'eq', t: 'Igual', base };
+  return { k: kgBetter(id, z, base) ? 'up' : 'down', t: dk ? `${sg(dk)}${kgf(Math.abs(dk))} ${kgUnit(id)}` : `${sg(dr)}${Math.abs(dr)} reps`, base };
 }
+const kgPins = L => store.get('kgPins', []).filter(id => L[id]);
+// Sin programa: los fijados y, hasta completar cinco, los que más haces
 function kgMain(L) {
-  const pins = store.get('kgPins', []).filter(id => L[id]);
-  const rest = Object.keys(L).filter(id => !pins.includes(id)).sort((a, b) => L[b].length - L[a].length || (L[b].at(-1).d > L[a].at(-1).d ? 1 : L[b].at(-1).d < L[a].at(-1).d ? -1 : L[b].at(-1).v - L[a].at(-1).v));
-  return [...pins, ...rest].slice(0, KG_MAX);
+  const pins = kgPins(L), rest = Object.keys(L).filter(id => !pins.includes(id)).sort((a, b) => L[b].length - L[a].length || (L[b].at(-1).d > L[a].at(-1).d ? 1 : L[b].at(-1).d < L[a].at(-1).d ? -1 : L[b].at(-1).v - L[a].at(-1).v));
+  return [...pins, ...rest.slice(0, Math.max(0, KG_MAX - pins.length))];
+}
+// Programa activo: los días de la fase actual con todos sus ejercicios (también los que añadiste tú) y cuál toca hoy
+function kgProg() {
+  const act = store.get('active', null), p = act && PROG(act.id); if (!p) return null;
+  const nd = Math.max(0, act.done - (doneToday(act) ? 1 : 0)), pos = progPosition(p, nd), S = pos.phase.sessions, names = new Set();
+  const days = S.filter(x => !names.has(x.name) && names.add(x.name)).map(x => ({ name: x.name, ids: [...new Set([...x.items, ...progExtras(p.id, x.name)].map(i => i.ex))].filter(EX) }));
+  return { p, days, ids: [...new Set(days.flatMap(d => d.ids))], now: pos.finished ? null : pos.session.name };
 }
 function kgSpark(a) {
   const p = a.slice(-10); if (p.length < 2) return '<i class="kgsp"></i>';
@@ -511,27 +521,42 @@ function kgSpark(a) {
 }
 function kgRow(id, a) {
   const z = a.at(-1), t = kgTrend(id, a), sub = t.k === 'new' ? 'Primera vez' : t.k === 'old' ? kgDay(z.d) : t.t;
-  return `<button type="button" class="kgrow" data-kgopen="${id}"><span class="nm">${esc(EX(id).name)}</span>${kgSpark(a)}<span class="v"><b class="num">${kgf(z.top)} kg</b><small class="${t.k}">${sub}</small></span></button>`;
+  return `<button type="button" class="kgrow" data-kgopen="${id}"><span class="nm">${esc(EX(id).name)}</span>${kgSpark(a)}<span class="v"><b class="num">${kgVal(id, z)}</b><small class="${t.k}">${sub}</small></span></button>`;
 }
-function kgCount(L) { const c = { up: 0, eq: 0, down: 0 }; for (const id in L) { const k = kgTrend(id, L[id]).k; if (k in c) c[k]++; } return c; }
+function kgCount(L, ids = Object.keys(L)) { const c = { up: 0, eq: 0, down: 0 }; for (const id of ids) if (L[id]) { const k = kgTrend(id, L[id]).k; if (k in c) c[k]++; } return c; }
+const kgOpenDays = new Map();
+function kgDayBox(d, L, now, tried) {
+  const c = kgCount(L, d.ids), has = d.ids.filter(id => L[id]).length, day = sDay(d.name);
+  const st = [c.up && `<i class="up">${c.up} ${c.up === 1 ? 'sube' : 'suben'}</i>`, c.eq && `<i>${c.eq} igual</i>`, c.down && `<i class="down">${c.down} ${c.down === 1 ? 'baja' : 'bajan'}</i>`].filter(Boolean).join('') || `<i>${has ? `${has} de ${d.ids.length} con marca` : 'Pendiente'}</i>`;
+  return `<details class="kggrp kgday" data-day="${esc(d.name)}" ${kgOpenDays.get(d.name) ?? d.name === now ? 'open' : ''}><summary><div><b>${day ? `${day}, ${esc(sName(d.name)[0].toLowerCase() + sName(d.name).slice(1))}` : esc(sName(d.name))}</b><span class="st">${st}</span></div></summary><div class="kgrows">${d.ids.map(id => L[id] ? kgRow(id, L[id]) : `<div class="kgrow none"><span class="nm">${esc(EX(id).name)}</span><small>${tried.has(id) ? 'Sin kilos apuntados' : 'Pendiente'}</small></div>`).join('')}</div></details>`;
+}
 function renderKgEvo(wos, hist) {
-  const L = kgLog(wos, hist), ids = Object.keys(L);
-  if (!ids.length) { $('kgEvo').innerHTML = '<h2>Tus pesos</h2><p class="lead">Apunta los kg de cada serie en el entreno y aquí verás si subes, mantienes o bajas.</p>'; return; }
-  const c = kgCount(L), n = c.up + c.eq + c.down;
-  const h = !n ? 'Tus pesos' : c.up ? `Subes en ${c.up} de ${n} ${n === 1 ? 'ejercicio' : 'ejercicios'}` : c.down ? `Bajas en ${c.down} de ${n} ${n === 1 ? 'ejercicio' : 'ejercicios'}` : 'Mantienes tus pesos';
-  $('kgEvo').innerHTML = `<h2>${h}</h2><p class="lead">${n ? 'Tu última sesión comparada con la de hace un mes.' : ids.some(id => L[id].length > 1) ? 'Este mes aún no has repetido ningún ejercicio con peso.' : 'Son tus primeras marcas. Cuando repitas un ejercicio, aquí verás si subes, mantienes o bajas.'}</p>
-    ${n ? `<div class="kgsum">${Object.entries(KG_ST).map(([k, l]) => `<button type="button" data-kgall="${k}" ${c[k] ? '' : 'disabled'}><b class="num ${k}">${c[k]}</b><span>${l}</span></button>`).join('')}</div>` : ''}
-    <div class="kgrows">${kgMain(L).map(id => kgRow(id, L[id])).join('')}</div>
-    ${ids.length > KG_MAX ? `<button type="button" class="btn kgmore" data-kgall="">Ver los ${ids.length} ejercicios</button>` : ''}`;
+  const L = kgLog(wos, hist), all = Object.keys(L), P = kgProg(), ids = P ? P.ids : all;
+  if (!all.length && !P) { $('kgEvo').innerHTML = '<h2>Tus ejercicios</h2><p class="lead">Apunta los kg de cada serie en el entreno y aquí verás si subes, mantienes o bajas.</p>'; return; }
+  const c = kgCount(L, ids), n = c.up + c.eq + c.down, has = ids.filter(id => L[id]).length, tot = P ? ids.length : n, exs = x => `${x} ${x === 1 ? 'ejercicio' : 'ejercicios'}`;
+  const h = !n ? (P ? 'Tu programa' : 'Tus ejercicios') : c.up ? `Subes en ${c.up} de ${exs(tot)}` : c.down ? `Bajas en ${c.down} de ${exs(tot)}` : 'Mantienes tus marcas', left = tot - n;
+  const lead = n ? `Tu última sesión frente a la de hace un mes, o a la primera si llevas menos.${P && left ? ` ${left === 1 ? 'Falta 1 por comparar' : `Faltan ${left} por comparar`}.` : ''}`
+    : P ? `${has ? `Ya tienes marca en ${has} de ${exs(tot)}` : `${exs(tot)} por estrenar`}. Cuando los repitas, aquí verás si subes, mantienes o bajas.` : all.some(id => L[id].length > 1) ? 'Este mes aún no has repetido ningún ejercicio.' : 'Son tus primeras marcas. Cuando repitas un ejercicio, aquí verás si subes, mantienes o bajas.';
+  const pins = P ? kgPins(L).filter(id => !ids.includes(id)) : [], tried = new Set(wos.flatMap(w => w.sets.map(x => x.ex)));
+  $('kgEvo').innerHTML = `<h2>${h}</h2><p class="lead">${P ? `${esc(P.p.name)}. ` : ''}${lead}</p>
+    ${n ? `<div class="kgsum">${Object.entries(KG_ST).map(([k, l]) => `<button type="button" data-kgall="${k}" ${P ? 'data-prog="1"' : ''} ${c[k] ? '' : 'disabled'}><b class="num ${k}">${c[k]}</b><span>${l}</span></button>`).join('')}</div>` : ''}
+    ${P ? `<button type="button" class="kgexp" id="kgExp"></button><div class="kgdays">${P.days.map(d => kgDayBox(d, L, P.now, tried)).join('')}</div>${pins.length ? `<h3 class="kgout">Fuera del programa</h3><div class="kgrows">${pins.map(id => kgRow(id, L[id])).join('')}</div>` : ''}` : `<div class="kgrows">${kgMain(L).map(id => kgRow(id, L[id])).join('')}</div>`}
+    ${(P ? all.some(id => !ids.includes(id)) : all.length > KG_MAX) ? `<button type="button" class="btn kgmore" data-kgall="">Ver los ${exs(all.length)} que has hecho</button>` : ''}`;
+  kgExpLabel();
 }
+const kgDaysOpen = () => [...$('kgEvo').querySelectorAll('.kgday')].every(d => d.open);
+const kgExpLabel = () => { if ($('kgExp')) $('kgExp').textContent = kgDaysOpen() ? 'Plegar todos los días' : 'Desplegar todos los días'; };
+$('kgEvo').addEventListener('toggle', e => { const d = e.target.dataset?.day; if (d) { kgOpenDays.set(d, e.target.open); kgExpLabel(); } }, true);
+$('kgEvo').addEventListener('click', e => { if (e.target.id !== 'kgExp') return; const o = !kgDaysOpen(); $('kgEvo').querySelectorAll('.kgday').forEach(d => { d.open = o; }); });
 // Lista completa
-const kgL = { q: '', k: '', open: new Set() };
-function openKgList(k = '') { kgL.q = ''; kgL.k = k; kgL.open.clear(); const ids = Object.keys(kgLoad()); if (ids.length <= 12) ids.forEach(id => kgL.open.add(KG_GRP[EX(id).group] || EX(id).group)); $('kgQ').value = ''; renderKgList(); $('kgList').showModal(); $('kgList').scrollTop = 0; }
+const kgL = { q: '', k: '', prog: false, open: new Set() };
+const kgScope = L => { const P = kgL.prog && kgProg(); return P ? P.ids.filter(id => L[id]) : Object.keys(L); };
+function openKgList(k = '', prog = false) { kgL.q = ''; kgL.k = k; kgL.prog = prog; kgL.open.clear(); const ids = kgScope(kgLoad()); $('kgListT').textContent = prog ? 'Tu programa' : 'Todos tus ejercicios'; if (ids.length <= 12) ids.forEach(id => kgL.open.add(KG_GRP[EX(id).group] || EX(id).group)); $('kgQ').value = ''; renderKgList(); $('kgList').showModal(); $('kgList').scrollTop = 0; }
 function renderKgList() {
-  const L = kgLoad(), c = kgCount(L), q = fold(kgL.q.trim()), grp = id => KG_GRP[EX(id).group] || EX(id).group;
-  const ids = Object.keys(L).filter(id => (!kgL.k || kgTrend(id, L[id]).k === kgL.k) && (!q || fold(EX(id).name + ' ' + grp(id)).includes(q))).sort((a, b) => (L[a].at(-1).d < L[b].at(-1).d ? 1 : L[a].at(-1).d > L[b].at(-1).d ? -1 : 0));
+  const L = kgLoad(), sc = kgScope(L), c = kgCount(L, sc), q = fold(kgL.q.trim()), grp = id => KG_GRP[EX(id).group] || EX(id).group;
+  const ids = sc.filter(id => (!kgL.k || kgTrend(id, L[id]).k === kgL.k) && (!q || fold(EX(id).name + ' ' + grp(id)).includes(q))).sort((a, b) => (L[a].at(-1).d < L[b].at(-1).d ? 1 : L[a].at(-1).d > L[b].at(-1).d ? -1 : 0));
   $('kgTabs').hidden = !(c.up + c.eq + c.down);
-  $('kgTabs').innerHTML = [['', 'Todos', Object.keys(L).length], ...Object.entries(KG_ST).map(([k, l]) => [k, l, c[k]])].map(([k, l, n]) => `<button type="button" data-kgk="${k}" aria-pressed="${kgL.k === k}">${l} ${n}</button>`).join('');
+  $('kgTabs').innerHTML = [['', 'Todos', sc.length], ...Object.entries(KG_ST).map(([k, l]) => [k, l, c[k]])].map(([k, l, n]) => `<button type="button" data-kgk="${k}" aria-pressed="${kgL.k === k}">${l} ${n}</button>`).join('');
   if (!ids.length) { $('kgAll').innerHTML = `<p class="lead">${q ? 'Ningún ejercicio coincide. Prueba con otro nombre o con el músculo.' : 'No hay ejercicios en este grupo este mes.'}</p>`; return; }
   if (q || kgL.k) { $('kgAll').innerHTML = `<div class="kgrows">${ids.map(id => kgRow(id, L[id])).join('')}</div>`; return; }
   const G = {}; ids.forEach(id => (G[grp(id)] ??= []).push(id));
@@ -549,18 +574,18 @@ function openKgEx(id) {
   renderKgEx(); $('kgEx').showModal(); $('kgEx').scrollTop = 0;
 }
 function renderKgEx() {
-  const { id } = kgE, a = kgLoad()[id], z = a.at(-1), rec = a.reduce((m, x) => (kgBetter(id, x, m) ? x : m)), pin = store.get('kgPins', []).includes(id);
-  const span = (new Date(z.d) - new Date(a[0].d)) / 864e5, p = kgE.per ? a.filter(x => x.d >= kgBefore(kgE.per)) : a, f = p[0], l = p.at(-1), dk = p.length > 1 ? l.top - f.top : 0, dr = p.length > 1 && Math.abs(l.tr - f.tr) > 1 ? l.tr - f.tr : 0;
-  $('kgPin').setAttribute('aria-pressed', pin); $('kgPin').textContent = pin ? 'Fijado en Progreso' : 'Fijar en Progreso';
-  const per = { 30: 'en el último mes', 91: 'en 3 meses', 365: 'en un año', 0: 'desde que empezaste' }[kgE.per], good = dk || dr ? kgBetter(id, l, f) : null, ab = Math.abs(dk || dr);
-  const msg = a.length < 2 ? 'Es tu primera sesión. Con la próxima saldrá aquí la gráfica.' : p.length < 2 ? (p.length ? 'Solo hay una sesión en este periodo.' : 'No hay sesiones en este periodo.') : good == null ? `Igual ${per}` : `<b class="${good ? 'up' : 'down'}">${(dk || dr) > 0 ? '+' : '−'}${kgf(ab)} ${dk ? 'kg' : 'reps'}</b> ${per}`;
+  const { id } = kgE, a = kgLoad()[id], z = a.at(-1), rec = a.reduce((m, x) => (kgBetter(id, x, m) ? x : m)), pin = store.get('kgPins', []).includes(id), U = kgUnit(id), kg = U === 'kg', rp = x => (kg ? `${x.tr} reps, ` : '');
+  const span = (new Date(z.d) - new Date(a[0].d)) / 864e5, p = kgE.per ? a.filter(x => x.d >= kgBefore(kgE.per)) : a, f = p[0], l = p.at(-1), dk = p.length > 1 ? l.top - f.top : 0, dr = p.length > 1 && Math.abs(l.tr - f.tr) > 1 ? l.tr - f.tr : 0, same = p.length > 1 && !kg && Math.abs(dk) < 2;
+  $('kgPin').hidden = !!kgProg()?.ids.includes(id); $('kgPin').setAttribute('aria-pressed', pin); $('kgPin').textContent = pin ? 'Fijado en Progreso' : 'Fijar en Progreso';
+  const per = { 30: 'en el último mes', 91: 'en 3 meses', 365: 'en un año', 0: 'desde que empezaste' }[kgE.per], good = !same && (dk || dr) ? kgBetter(id, l, f) : null, ab = Math.abs(dk || dr);
+  const msg = a.length < 2 ? 'Es tu primera sesión. Con la próxima saldrá aquí la gráfica.' : p.length < 2 ? (p.length ? 'Solo hay una sesión en este periodo.' : 'No hay sesiones en este periodo.') : good == null ? `Igual ${per}` : `<b class="${good ? 'up' : 'down'}">${(dk || dr) > 0 ? '+' : '−'}${kgf(ab)} ${dk ? U : 'reps'}</b> ${per}`;
   const months = {}, shown = a.slice().reverse().slice(0, kgE.all ? undefined : 8);
   shown.forEach(x => (months[x.d.slice(0, 7)] ??= []).push(x));
   $('kgExB').innerHTML = `<h1 class="pgt" id="kgExT">${esc(EX(id).name)}</h1>
-    <div class="kgnow"><b class="num" id="kgNowV">${kgf(z.top)} kg</b><span id="kgNowS">${z.tr} reps, ${kgDay(z.d)}</span></div><p class="kgmsg">${msg}</p>
+    <div class="kgnow"><b class="num" id="kgNowV">${kgVal(id, z)}</b><span id="kgNowS">${rp(z)}${kgDay(z.d)}</span></div><p class="kgmsg">${msg}</p>
     ${a.length > 1 ? `${span > 30 || kgE.per === 0 && z.d < kgBefore(30) ? `<div class="seg kgper" role="group" aria-label="Periodo">${KG_PER.map(([d, t]) => `<button type="button" data-kgper="${d}" aria-pressed="${kgE.per === d}">${t}</button>`).join('')}</div>` : ''}${p.length > 1 ? kgChart(p, rec) : ''}` : ''}
-    <dl class="kgfacts"><div><dt>${KG_ASSIST.has(id) ? 'Menos ayuda' : 'Récord'}</dt><dd><b class="num">${kgf(rec.top)} kg × ${rec.tr}</b><span>${kgDay(rec.d)}</span></dd></div>${KG_ASSIST.has(id) ? '' : `<div><dt>Máximo estimado a 1 rep</dt><dd><b class="num">${kgf(Math.round(Math.max(...a.map(x => x.v))))} kg</b></dd></div>`}<div><dt>Sesiones</dt><dd><b class="num">${a.length}</b></dd></div></dl>
-    <h2>Historial</h2>${Object.entries(months).map(([m, xs]) => `<h3 class="kgmon">${new Date(m + '-15T12:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())}</h3>${xs.map(x => `<div class="kgses"><span>${new Date(x.d + 'T12:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })}</span><span class="st">${x.sets.map(s => `<i>${kgf(s.kg)}<small>×${s.reps}</small></i>`).join('')}</span>${x === rec && a.length > 1 ? '<em>Récord</em>' : ''}</div>`).join('')}`).join('')}
+    <dl class="kgfacts"><div><dt>${KG_ASSIST.has(id) ? 'Menos ayuda' : 'Récord'}</dt><dd><b class="num">${kgVal(id, rec)}${kg ? ` × ${rec.tr}` : ''}</b><span>${kgDay(rec.d)}</span></dd></div>${KG_ASSIST.has(id) || !kg ? '' : `<div><dt>Máximo estimado a 1 rep</dt><dd><b class="num">${kgf(Math.round(Math.max(...a.map(x => x.v))))} kg</b></dd></div>`}<div><dt>Sesiones</dt><dd><b class="num">${a.length}</b></dd></div></dl>
+    <h2>Historial</h2>${Object.entries(months).map(([m, xs]) => `<h3 class="kgmon">${new Date(m + '-15T12:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase())}</h3>${xs.map(x => `<div class="kgses"><span>${new Date(x.d + 'T12:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })}</span><span class="st">${x.sets.map(s => `<i>${kgf(s.kg)}<small>${kg ? `×${s.reps}` : ` ${U}`}</small></i>`).join('')}</span>${x === rec && a.length > 1 ? '<em>Récord</em>' : ''}</div>`).join('')}`).join('')}
     ${shown.length < a.length ? `<button type="button" class="btn kgmore" id="kgHistAll">Ver las ${a.length} sesiones</button>` : ''}`;
 }
 function kgChart(p, rec) {
@@ -568,7 +593,7 @@ function kgChart(p, rec) {
   const st = [1, 2, 2.5, 5, 10, 20, 25, 50, 100].find(s => (hi - lo) / s <= 3) || 100; lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st; if (hi === lo) { lo = Math.max(0, lo - st); hi += st; }
   const t0 = +new Date(p[0].d), t1 = +new Date(p.at(-1).d), X = d => pl + (+new Date(d) - t0) / (t1 - t0 || 1) * (W - pl - pr), Y = v => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb), ticks = []; for (let v = lo; v <= hi + 1e-6; v += st) ticks.push(v);
   const s = p.find(x => x.d === kgE.sel);
-  return `<svg class="kgc" id="kgChart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Peso más alto por sesión, de ${kgf(p[0].top)} a ${kgf(p.at(-1).top)} kg">
+  return `<svg class="kgc" id="kgChart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mejor marca por sesión, de ${kgVal(kgE.id, p[0])} a ${kgVal(kgE.id, p.at(-1))}">
     ${ticks.map(v => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--s2)"/><text x="${pl - 8}" y="${(Y(v) + 4.5).toFixed(1)}" text-anchor="end">${kgf(v)}</text>`).join('')}
     <text x="${pl}" y="${H - 5}">${kgDay(p[0].d)}</text><text x="${W - pr}" y="${H - 5}" text-anchor="end">${kgDay(p.at(-1).d)}</text>
     ${s ? `<line x1="${X(s.d).toFixed(1)}" x2="${X(s.d).toFixed(1)}" y1="${pt}" y2="${H - pb}" stroke="var(--mute)"/>` : ''}
@@ -584,17 +609,16 @@ $('kgExB').addEventListener('click', e => {
   const c = e.target.closest('#kgChart'); if (!c) return;
   const a = kgLoad()[kgE.id], p = kgE.per ? a.filter(x => x.d >= kgBefore(kgE.per)) : a, r = c.getBoundingClientRect(), f = Math.min(1, Math.max(0, ((e.clientX - r.left) / r.width * 360 - 36) / 312)), t0 = +new Date(p[0].d), t = t0 + f * (+new Date(p.at(-1).d) - t0);
   const x = p.reduce((m, y) => (Math.abs(+new Date(y.d) - t) < Math.abs(+new Date(m.d) - t) ? y : m)); kgE.sel = x.d; renderKgEx();
-  $('kgNowV').textContent = `${kgf(x.top)} kg`; $('kgNowS').textContent = `${x.tr} reps, ${kgDay(x.d)}`;
+  $('kgNowV').textContent = kgVal(kgE.id, x); $('kgNowS').textContent = `${kgUnit(kgE.id) === 'kg' ? `${x.tr} reps, ` : ''}${kgDay(x.d)}`;
 });
 $('kgExX').onclick = () => $('kgEx').close();
 $('kgPin').onclick = () => {
-  const L = kgLoad(), pins = store.get('kgPins', []).filter(id => L[id]), i = pins.indexOf(kgE.id);
-  if (i >= 0) pins.splice(i, 1); else if (pins.length >= KG_MAX) { $('kgPin').textContent = `Ya hay ${KG_MAX} fijados`; return; } else pins.push(kgE.id);
+  const pins = kgPins(kgLoad()), i = pins.indexOf(kgE.id); if (i >= 0) pins.splice(i, 1); else pins.push(kgE.id);
   store.set('kgPins', pins); renderKgEx(); renderKgEvo(workouts(), store.get('hist', []));
 };
 document.addEventListener('click', e => {
   const o = e.target.closest('[data-kgopen]'); if (o) return openKgEx(o.dataset.kgopen);
-  const l = e.target.closest('[data-kgall]'); if (l) return openKgList(l.dataset.kgall);
+  const l = e.target.closest('[data-kgall]'); if (l) return openKgList(l.dataset.kgall, !!l.dataset.prog);
   const tr = e.target.closest('#records tr[data-kgex]'); if (tr) openKgEx(tr.dataset.kgex);
 });
 

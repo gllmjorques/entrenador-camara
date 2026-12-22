@@ -252,3 +252,9 @@ h1,h2,.today-c h2,.pcard h3,.phero h1,.wohead h2,.fin h1,.chead h2,.demo .dh h3{
 .kgfacts{margin:22px 0 0}.kgfacts>div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--s2)}.kgfacts dt{font-weight:600}.kgfacts dd{margin:0;text-align:right}.kgfacts dd b{font-size:25px}.kgfacts dd span{margin-left:10px;color:var(--mute)}
 .kgbody h2{font-size:28px;margin:32px 0 0}.kgmon{margin:18px 0 2px;font:600 15px Barlow,sans-serif;color:var(--mute)}
 .kgses{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;min-height:50px;padding:6px 0;border-bottom:1px solid var(--s2)}.kgses>span:first-child{color:var(--mute);font-weight:600}.kgses .st{display:flex;flex-wrap:wrap;gap:4px 14px}.kgses i{font:600 21px "Barlow Condensed",sans-serif}.kgses small{color:var(--mute);font-size:17px}.kgses em{font-style:normal;font-weight:600;font-size:15px;color:var(--cy)}
+.kgday summary{min-height:72px;padding:8px 0}.kgday summary b{display:block;line-height:1.2}.kggrp summary .st{display:flex;flex-wrap:wrap;gap:0 12px;margin-top:4px;font-size:15px}.kggrp .st i{font-style:normal}.kgday .kgrows{padding-left:0}
+.kgdays{margin-top:10px;border-top:1px solid var(--s2)}.kgout{margin:26px 0 0;font-size:22px}
+.kgrow.none{grid-template-columns:minmax(0,1fr) auto;cursor:default}.kgrow.none .nm{color:var(--mute)}.kgrow.none small{color:var(--dim)}
+.kgexp{display:block;margin:8px 0 0 auto;min-height:44px;padding:0;border:0;background:none;color:var(--cy);font-weight:600;cursor:pointer}.kgexp+.kgdays{margin-top:0}
+.kgrow.none{min-height:48px}
+@media(max-width:360px){.kgsum button{gap:6px;font-size:15px}.kgsum b{font-size:28px}}
