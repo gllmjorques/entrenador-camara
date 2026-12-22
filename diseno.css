@@ -219,3 +219,6 @@ h1,h2,.today-c h2,.pcard h3,.phero h1,.wohead h2,.fin h1,.chead h2,.demo .dh h3{
 .fig3.fig{flex:none;width:72px;height:60px;aspect-ratio:auto!important}.fig3.fig img{width:100%;height:100%;object-fit:contain}
 .exf3 .fig3.fig{width:100%;height:126px}.qcard .fig3.fig{width:100%;height:96px}.exhero .fig3.fig{width:44%;height:190px}
 @media(max-width:350px){.hoy h1{font-size:50px}.pgt{font-size:36px}.exhero h1{font-size:38px}.nav button{font-size:11px}}
+/* Reloj de descanso pequeño: el texto deja sitio a los botones de cerrar y agrandar; sin menú abajo, se pega al borde */
+.restbar:not(.big)>div:nth-child(2){padding-right:80px}
+@media(max-width:760px){body.focus .restbar:not(.big){bottom:calc(12px + env(safe-area-inset-bottom))}}
