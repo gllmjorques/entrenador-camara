@@ -20,7 +20,6 @@
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></symbol>
 </svg>
 
-<div id="cifra" aria-hidden="true"></div>
 <canvas id="escena" aria-hidden="true"></canvas>
 
 <header id="barra">
@@ -29,7 +28,7 @@
 </header>
 
 <main>
-  <section id="inicio" class="acto tinta" style="--alto:210">
+  <section id="inicio" class="acto tinta" style="--alto:160">
     <div class="plano">
       <div class="texto">
         <h1>Nadie te mira la espalda</h1>
@@ -39,7 +38,7 @@
     </div>
   </section>
 
-  <section id="espejo" class="acto" style="--alto:230">
+  <section id="espejo" class="acto" style="--alto:160">
     <div class="plano">
       <div class="texto">
         <h2>En el espejo parece una buena rep</h2>
@@ -48,7 +47,7 @@
     </div>
   </section>
 
-  <section id="perfil" class="acto tinta" style="--alto:230">
+  <section id="perfil" class="acto tinta" style="--alto:170">
     <div class="plano">
       <div class="texto">
         <h2>De perfil tienes la espalda doblada</h2>
@@ -57,16 +56,7 @@
     </div>
   </section>
 
-  <section id="repite" class="acto tinta" style="--alto:320">
-    <div class="plano">
-      <div class="texto">
-        <h2>Y la repites</h2>
-        <p>Una serie entera igual, porque nadie te lo ha dicho.</p>
-      </div>
-    </div>
-  </section>
-
-  <section id="movil" class="acto" style="--alto:300">
+  <section id="movil" class="acto" style="--alto:210">
     <div class="plano">
       <div class="texto">
         <h2>Apoya el móvil y entrena</h2>
@@ -75,22 +65,38 @@
     </div>
   </section>
 
-  <section id="mide" class="acto" style="--alto:260">
+  <section id="mide" class="acto" style="--alto:330">
     <div class="plano">
-      <div class="texto">
-        <h2>Ve lo que tú no ves</h2>
-        <p>Sigue 33 puntos de tu cuerpo y dibuja la línea de tu espalda mientras levantas.</p>
+      <div class="texto pasos">
+        <div data-paso>
+          <h2>Mide todo tu cuerpo en directo</h2>
+          <p>Sigue 33 puntos y calcula el ángulo de cada articulación, el recorrido, la velocidad y la línea de tu espalda.</p>
+        </div>
+        <div data-paso>
+          <h2>Compara un lado con el otro</h2>
+          <p>De frente ve si un hombro cae, si la pelvis se ladea o si las rodillas se desvían.</p>
+        </div>
       </div>
-      <dl class="medidas" id="medidas">
+      <div class="barras" data-paso aria-hidden="true">
+        <div><i id="bVel"></i><span>Velocidad<b id="tVel"></b></span></div>
+        <div><i id="bRan"></i><span>Recorrido<b id="tRan"></b></span></div>
+      </div>
+      <dl class="medidas" data-paso>
         <div><dt>Cadera</dt><dd data-m="cadera">–</dd></div>
         <div><dt>Rodilla</dt><dd data-m="rodilla">–</dd></div>
         <div><dt>Tronco</dt><dd data-m="tronco">–</dd></div>
         <div class="alerta"><dt>Espalda</dt><dd data-m="espalda">–</dd></div>
       </dl>
+      <dl class="medidas" data-paso>
+        <div class="alerta"><dt>Hombros</dt><dd data-m="hombros">–</dd></div>
+        <div><dt>Pelvis</dt><dd data-m="pelvis">–</dd></div>
+        <div><dt>Rodilla izq.</dt><dd data-m="izq">–</dd></div>
+        <div><dt>Rodilla der.</dt><dd data-m="der">–</dd></div>
+      </dl>
     </div>
   </section>
 
-  <section id="corrige" class="acto tinta" style="--alto:340">
+  <section id="corrige" class="acto tinta" style="--alto:250">
     <div class="plano">
       <div class="texto">
         <h2 class="orden"><span id="antes">Saca pecho</span><span id="despues">Espalda recta</span></h2>
@@ -99,26 +105,33 @@
     </div>
   </section>
 
-  <section id="cuenta" class="acto" style="--alto:300">
+  <section id="informe" class="acto" style="--alto:290">
     <div class="plano">
       <div class="texto">
-        <h2>Solo cuentan las reps bien hechas</h2>
-        <p>Cada columna es tu espalda en una repetición. En la séptima se dobló, y esa no suma.</p>
-        <figure class="reps"><div id="reps"></div><figcaption>Mantén 80 kg. Han valido 9 de 10.</figcaption></figure>
+        <h2>Cada serie acaba en un informe</h2>
+        <p>Qué has hecho bien, qué repeticiones no cuentan y qué peso toca la próxima vez. Lo guardas en PDF.</p>
       </div>
+      <div class="hoja"><div id="hoja">
+        <header><img src="icon.svg" alt="" width="38" height="38"><div><b>Peso muerto rumano</b><span>Serie 1, 80 kg, datos de ejemplo</span></div></header>
+        <h3 class="veredicto">Mantén 80 kg</h3>
+        <p>9 de 10 reps válidas y nota 84. Para subir necesitas todas válidas y un 85.</p>
+        <div id="reps"></div>
+        <div id="fichasMetricas"></div>
+        <h3>En la rep 7 doblaste la espalda</h3>
+        <p>5,8 cm al bajar. Saca pecho antes de tirar y mantén la barra pegada a las piernas.</p>
+        <h3>Músculos trabajados</h3>
+        <div class="reparto"><div style="flex:36">Isquios<b>36 %</b></div><div style="flex:34">Glúteo<b>34 %</b></div><div style="flex:30">Lumbar y antebrazo<b>30 %</b></div></div>
+        <h3>Próxima sesión</h3>
+        <ul>
+          <li>Peso muerto rumano<b style="color:#22e3ff">Mantén 80 kg</b></li>
+          <li>Curl con mancuernas<b style="color:#c6ff3d">Sube a 13 kg</b></li>
+          <li>Remo con barra<b style="color:#ff5c93">Baja a 57,5 kg</b></li>
+        </ul>
+      </div></div>
     </div>
   </section>
 
-  <section id="peso" class="acto tinta" style="--alto:300">
-    <div class="plano">
-      <div class="texto">
-        <h2>Y te dice cuándo subir peso</h2>
-        <p>Todas las reps válidas y una nota de 85 o más: subes. Si la técnica se rompe, bajas.</p>
-      </div>
-    </div>
-  </section>
-
-  <section id="ejercicios" class="acto" style="--alto:640">
+  <section id="ejercicios" class="acto" style="--alto:290">
     <div class="plano">
       <div class="texto">
         <h2>Más de 250 ejercicios con cámara</h2>
@@ -171,7 +184,7 @@
     </section>
   </div>
 
-  <section id="descargar" class="acto tinta ultimo" style="--alto:170">
+  <section id="descargar" class="acto tinta ultimo" style="--alto:130">
     <div class="plano">
       <div class="texto">
         <h2>Que alguien te mire la espalda</h2>

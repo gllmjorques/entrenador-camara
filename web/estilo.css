@@ -19,9 +19,8 @@ p{margin:0;text-wrap:pretty}
 a{color:inherit}
 :focus-visible{outline:3px solid currentColor;outline-offset:4px;border-radius:6px}
 
-/* Capas: fondo de color, cifra gigante, atleta 3D y texto */
-#cifra,#escena{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;pointer-events:none}
-#cifra{z-index:0;display:grid;place-items:center;overflow:hidden;font:700 min(94vh,88vw)/.78 "Barlow Condensed",sans-serif;letter-spacing:-.04em;opacity:0;white-space:nowrap}
+/* Capas: fondo de color, atleta 3D y texto */
+#escena{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;pointer-events:none}
 #escena{z-index:1}
 main,footer{position:relative;z-index:2}
 
@@ -40,7 +39,8 @@ main,footer{position:relative;z-index:2}
 .texto{width:min(46%,680px);pointer-events:auto}
 .texto>p{margin-top:clamp(14px,2vh,26px);font-size:clamp(1.1rem,1.55vw,1.5rem);line-height:1.4;max-width:29em;font-weight:500}
 .tinta{color:var(--tinta)}
-.js .plano{opacity:var(--ver,0)}
+.js .plano{opacity:0}
+.js #inicio .plano{opacity:1}
 .js .plano.fuera{visibility:hidden}
 
 .tiendas{display:flex;flex-wrap:wrap;gap:12px;margin-top:clamp(20px,3.4vh,38px)}
@@ -60,12 +60,44 @@ a.tienda:active{transform:scale(.97)}
 .orden span{grid-area:1/1;width:min-content}
 #despues{opacity:0}
 
-.reps{margin:clamp(18px,4vh,44px) 0 0}
-.reps #reps{display:flex;gap:clamp(2px,.8vw,12px);max-width:560px}
-.reps svg{flex:1;overflow:visible;width:100%}
-.reps path{fill:none;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
-.reps text{font:700 17px "Barlow Condensed",sans-serif;text-anchor:middle}
-.reps figcaption{margin-top:12px;font:600 clamp(1.4rem,2vw,1.9rem)/1.1 "Barlow Condensed",sans-serif;color:var(--lima)}
+.pasos{display:grid}
+.pasos>*{grid-area:1/1}
+.pasos p{margin-top:clamp(14px,2vh,26px);font-size:clamp(1.1rem,1.55vw,1.5rem);line-height:1.4;max-width:29em;font-weight:500}
+.barras>div{position:absolute;bottom:clamp(110px,24vh,210px);height:42vh;width:72px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.barras>div:first-child{left:51%}
+.barras>div:last-child{right:var(--borde)}
+.barras i{flex:1;width:15px;border-radius:8px;background:var(--lima);transform-origin:bottom;box-shadow:none}
+.barras>div::before{content:"";position:absolute;top:0;bottom:56px;width:15px;border-radius:8px;background:var(--marino);z-index:-1}
+.barras span{height:46px;font-size:.9rem;line-height:1.2;text-align:center;color:var(--gris);font-weight:500}
+.barras b{display:block;color:var(--hielo);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.hoja{position:absolute;right:max(var(--borde),7vw);top:92px;bottom:28px;width:min(38vw,470px);overflow:hidden;border-radius:26px;background:#111a33}
+#hoja{padding:24px 24px 30px;will-change:transform}
+#hoja header{display:flex;gap:12px;align-items:center;margin-bottom:20px}
+#hoja header img{border-radius:10px}
+#hoja header b,#hoja header span{display:block;line-height:1.25}
+#hoja header b{font-weight:600}
+#hoja header span{font-size:.9rem;color:var(--gris)}
+#hoja h3{font-size:1.65rem;line-height:1.05;margin:26px 0 6px}
+#hoja .veredicto{font-size:3.1rem;color:#22e3ff;margin-top:0}
+#hoja p{color:#c9d1e4}
+#reps{display:flex;gap:4px;margin-top:18px}
+#reps svg{flex:1;width:100%;overflow:visible}
+#reps path{fill:none;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+#reps text{font:700 19px "Barlow Condensed",sans-serif;text-anchor:middle}
+#fichasMetricas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 22px;margin-top:22px;padding-top:20px;border-top:1px solid #2a3860}
+#fichasMetricas span{display:block;font-size:.9rem;line-height:1.25;color:var(--gris)}
+#fichasMetricas b{display:block;font:700 2.5rem/1.05 "Barlow Condensed",sans-serif;margin-top:2px}
+#fichasMetricas small{font-size:1.2rem}
+#fichasMetricas svg{width:100%;height:42px;display:block;margin:4px 0}
+#fichasMetricas polyline{fill:none;stroke:#7d8bb0;stroke-width:2}
+.reparto{display:flex;gap:4px;margin-top:10px;color:var(--tinta);font-weight:600;font-size:.95rem;line-height:1.15}
+.reparto div{background:var(--lima);border-radius:9px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;min-height:100px}
+.reparto div:nth-child(2){background:#a9dd2f}.reparto div:nth-child(3){background:#83ad22}
+.reparto b{font:700 1.7rem/1 "Barlow Condensed",sans-serif}
+#hoja ul{list-style:none;margin:8px 0 0;padding:0}
+#hoja li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid #2a3860}
+#hoja li b{font:700 1.4rem/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
 
 .fichas{display:flex;flex-wrap:wrap;gap:8px;margin-top:clamp(16px,3vh,32px)}
 .fichas button{font:600 1rem/1 Barlow,sans-serif;color:var(--hielo);background:var(--marino);border:0;border-radius:11px;min-height:44px;padding:0 16px;cursor:pointer;transition:background .2s,color .2s}
@@ -115,6 +147,14 @@ footer{background:var(--tinta);color:var(--gris);padding:34px var(--borde);displ
   .medidas{left:var(--borde);right:var(--borde);justify-content:space-between;gap:8px}
   .medidas dd{font-size:clamp(1.75rem,8vw,3.4rem)}
   .orden{font-size:clamp(4.2rem,21vw,10rem)}
+  .pasos p{margin-top:12px}
+  .barras>div{height:27vh;height:27svh;bottom:128px;width:62px}
+  .barras>div:first-child{left:8px}
+  .barras>div:last-child{right:8px}
+  .barras i,.barras>div::before{width:12px}
+  .barras span{font-size:.8125rem}
+  #informe .plano{flex-direction:column;gap:18px;padding-bottom:0}
+  .hoja{position:static;flex:1;width:100%;max-width:520px;align-self:center;border-radius:24px 24px 0 0}
   .tiendas{gap:10px;margin-top:18px}
   .tienda{padding:7px 14px 7px 11px;min-height:54px;gap:9px;flex:0 1 auto}
   .tienda small{font-size:.75rem}
@@ -135,16 +175,14 @@ footer{background:var(--tinta);color:var(--gris);padding:34px var(--borde);displ
   .plano{padding-top:72px}
   h2{font-size:2.35rem}
   .orden{font-size:4rem}
-  .texto>p{font-size:1.02rem;margin-top:8px}
-  .reps{margin-top:14px}
-  .reps svg{height:88px}
-  .reps figcaption{margin-top:6px;font-size:1.3rem}
+  .texto>p,.pasos p{font-size:1.02rem;margin-top:8px}
 }
 @media (max-width:350px){#barra nav{gap:12px;font-size:.95rem}.marca{gap:7px;font-size:1.25rem}}
 @media (max-height:500px) and (orientation:landscape){
   .plano{padding-top:60px}
   h1{font-size:3rem}h2{font-size:2.5rem}
-  .texto>p{font-size:1rem;margin-top:8px}
+  .texto>p,.pasos p{font-size:1rem;margin-top:8px}
+  .barras{display:none}
   .tiendas{margin-top:12px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
