@@ -1,0 +1,7 @@
+{
+  // Web de presentación de Repscope. Es un proyecto aparte de la app: se publica con
+  // `npx wrangler deploy` desde esta carpeta.
+  "name": "repscope-web",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./" }
+}

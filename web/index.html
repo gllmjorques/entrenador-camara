@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Repscope</title>
+<meta name="claude:search" content="Web de presentación de Repscope, una app que corrige la postura en el gimnasio con la cámara del móvil. Página de scroll cinemático con un atleta en 3D que cuenta el problema de entrenar sin que nadie te corrija y cómo lo resuelve la app. Incluye ejercicios, precios y descarga.">
+<meta name="description" content="Repscope te corrige la postura con la cámara del móvil, repetición a repetición, y te dice cuándo subir peso.">
+<meta name="theme-color" content="#c6ff3d">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fuentes/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-apple" viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></symbol>
+</svg>
+
+<div id="cifra" aria-hidden="true"></div>
+<canvas id="escena" aria-hidden="true"></canvas>
+
+<header id="barra">
+  <a class="marca" href="#inicio"><img src="icon.svg" alt="" width="34" height="34">Repscope</a>
+  <nav aria-label="Principal"><a href="#movil" class="ancho">Cómo funciona</a><a href="#precios">Precios</a><a href="#descargar">Descargar</a></nav>
+</header>
+
+<main>
+  <section id="inicio" class="acto tinta" style="--alto:210">
+    <div class="plano">
+      <div class="texto">
+        <h1>Nadie te mira la espalda</h1>
+        <p>Repscope sí. Apoya el móvil, entrena y te corrige la postura en cada repetición.</p>
+        <div class="tiendas" data-tiendas></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="espejo" class="acto" style="--alto:230">
+    <div class="plano">
+      <div class="texto">
+        <h2>En el espejo parece una buena rep</h2>
+        <p>Peso muerto, 80 kilos. De frente todo está en su sitio.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="perfil" class="acto tinta" style="--alto:230">
+    <div class="plano">
+      <div class="texto">
+        <h2>De perfil tienes la espalda doblada</h2>
+        <p>Casi seis centímetros de curva que el espejo no te enseña.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="repite" class="acto tinta" style="--alto:320">
+    <div class="plano">
+      <div class="texto">
+        <h2>Y la repites</h2>
+        <p>Una serie entera igual, porque nadie te lo ha dicho.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="movil" class="acto" style="--alto:300">
+    <div class="plano">
+      <div class="texto">
+        <h2>Apoya el móvil y entrena</h2>
+        <p>De perfil, a unos dos metros y a la altura de la cadera. No necesitas sensores ni accesorios.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="mide" class="acto" style="--alto:260">
+    <div class="plano">
+      <div class="texto">
+        <h2>Ve lo que tú no ves</h2>
+        <p>Sigue 33 puntos de tu cuerpo y dibuja la línea de tu espalda mientras levantas.</p>
+      </div>
+      <dl class="medidas" id="medidas">
+        <div><dt>Cadera</dt><dd data-m="cadera">–</dd></div>
+        <div><dt>Rodilla</dt><dd data-m="rodilla">–</dd></div>
+        <div><dt>Tronco</dt><dd data-m="tronco">–</dd></div>
+        <div class="alerta"><dt>Espalda</dt><dd data-m="espalda">–</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="corrige" class="acto tinta" style="--alto:340">
+    <div class="plano">
+      <div class="texto">
+        <h2 class="orden"><span id="antes">Saca pecho</span><span id="despues">Espalda recta</span></h2>
+        <p>Te lo dice en voz alta en plena repetición, cuando todavía puedes corregirlo.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="cuenta" class="acto" style="--alto:300">
+    <div class="plano">
+      <div class="texto">
+        <h2>Solo cuentan las reps bien hechas</h2>
+        <p>Cada columna es tu espalda en una repetición. En la séptima se dobló, y esa no suma.</p>
+        <figure class="reps"><div id="reps"></div><figcaption>Mantén 80 kg. Han valido 9 de 10.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="peso" class="acto tinta" style="--alto:300">
+    <div class="plano">
+      <div class="texto">
+        <h2>Y te dice cuándo subir peso</h2>
+        <p>Todas las reps válidas y una nota de 85 o más: subes. Si la técnica se rompe, bajas.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="ejercicios" class="acto" style="--alto:640">
+    <div class="plano">
+      <div class="texto">
+        <h2>Más de 250 ejercicios con cámara</h2>
+        <p id="queMira" aria-live="polite"></p>
+        <div class="fichas" id="fichas" role="group" aria-label="Elige un ejercicio"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="solido">
+    <section id="privacidad" class="bloque">
+      <h2>El vídeo no sale de tu móvil</h2>
+      <div class="columnas">
+        <p>La cámara analiza tu postura en el propio teléfono. No se graba, no se envía y nadie más la ve.</p>
+        <p>Tus entrenos, tus pesos y tus medidas también se guardan ahí. Los exportas o los borras cuando quieras.</p>
+      </div>
+    </section>
+
+    <section id="precios" class="bloque">
+      <h2>Empieza gratis</h2>
+      <div class="planes">
+        <div class="gratis">
+          <h3>Gratis</h3>
+          <p class="precio"><b>0 €</b></p>
+          <ul>
+            <li>Corrección con cámara en sentadilla, press de banca y peso muerto</li>
+            <li>Registro de entrenos, pesos y descansos</li>
+            <li>Un programa de entrenamiento</li>
+          </ul>
+        </div>
+        <div class="pro">
+          <h3>Pro</h3>
+          <p class="precio" aria-live="polite"><b id="importe">39,99 €</b><span id="periodo">al año</span></p>
+          <fieldset>
+            <legend>Elige cómo pagar</legend>
+            <label><input type="radio" name="plan" id="plan-mes" value="mes"><span>Mensual</span><em>6,99 €</em></label>
+            <label><input type="radio" name="plan" id="plan-ano" value="ano" checked><span>Anual</span><em>39,99 €</em></label>
+            <label><input type="radio" name="plan" id="plan-vida" value="vida"><span>De por vida</span><em>99,99 €</em></label>
+          </fieldset>
+          <p class="nota" id="notaPlan"></p>
+          <ul>
+            <li>Más de 250 ejercicios con cámara</li>
+            <li>Plan de peso para la próxima sesión</li>
+            <li>Todos los programas y progresiones</li>
+            <li>Informes en PDF y evolución mes a mes</li>
+          </ul>
+        </div>
+      </div>
+      <p class="aviso">Precios provisionales hasta el lanzamiento.</p>
+    </section>
+  </div>
+
+  <section id="descargar" class="acto tinta ultimo" style="--alto:170">
+    <div class="plano">
+      <div class="texto">
+        <h2>Que alguien te mire la espalda</h2>
+        <div class="tiendas" data-tiendas></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Repscope orienta sobre técnica y no sustituye a un profesional sanitario. Si tienes una lesión o dolor, consulta antes de entrenar.</p>
+  <p>Modelo 3D basado en <a href="https://sketchfab.com/3d-models/free-base-model-fit-male-type-character-5fba35bf8057445c826c0e2debfcc9ef">Free Base Model - Fit Male Type Character</a> de Michael Fry, <a href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, modificado. Apple y App Store son marcas de Apple Inc. Google Play es una marca de Google LLC.</p>
+</footer>
+
+<script type="module" src="web.js"></script>
+</body>
+</html>
