@@ -2590,7 +2590,7 @@ function renderDemo(ex) {
 const MANI_ANG = { squat: 35, ohs: 30, swing: 115, rdl: 50, deadlift: 125, pull: 70, press: 25, raise: 20, pullup: 20, pulldown: 25, bench: 55, curl: 30, pushdown: 35, frenchpress: 60,
   row: 55, cablerow: 60, invrow: 60, pushup: 55, dip: 40, pike: 60, lunge: 40, pistol: 45, legpress: 65, legext: 65, legcurl: 65, thrust: 60, bridge: 60, plank: 55, lsit: 55,
   handstand: 45, frontlever: 60, planche: 55, muscleup: 55, snatch: 75, clean: 75, calf: 40, legraise: 55, jerk: 70, adduct: 25, abduct: 25,
-  fly: 18, flyhi: 18, flylo: 18, cablepress: 50, seatpress: 55, seatfly: 40, revfly: 150, revflystand: 150, facepull: 60, frontraise: 55, seatcalf: 70, seatcurl: 65, kickback: 55, carry: 20, shrug: 15, hollow: 60 };
+  fly: 18, flyhi: 18, flylo: 18, cablepress: 50, seatpress: 55, seatfly: 40, revfly: 150, revflystand: 150, facepull: 60, frontraise: 55, seatcalf: 70, seatcurl: 65, kickback: 55, carry: 20, shrug: 15, hollow: 60, standcurl: 70, nordic: 75 };
 const SEAT3 = (kx, ax) => { const j = { h: [0, 22, -4] }; for (const [s, g] of [['L', -1], ['R', 1]]) Object.assign(j, { ['s' + s]: [7.2 * g, 32, -5], ['e' + s]: [10 * g, 46, -3], ['w' + s]: [11 * g, 58, 1], ['h' + s]: [4.6 * g, 60, 0], ['k' + s]: [kx * g, 61, 18], ['a' + s]: [ax * g, 78, 21] }); return { j3: j }; };
 // brazos por dirección: [fuera, abajo, delante] del brazo y del antebrazo (lado derecho; el izquierdo en espejo)
 const ARM3 = (j, du, df) => {
