@@ -130,7 +130,9 @@ function streakWeeks(days) {
 }
 /* ---------- Músculos, rangos y logros ---------- */
 const MNAME = Object.fromEntries(MUSCLES.map(m => [m.id, m.name]));
-const bodyOf = (lv, cf = null) => bodySVG(lv, MNAME, cf, store.get('profile', null)?.sex === 'f' ? 'f' : 'm');
+const bodyOf = (lv, cf = null, back = false) => bodySVG(lv, MNAME, cf, store.get('profile', null)?.sex === 'f' ? 'f' : 'm', back);
+// ¿el músculo principal se ve mejor de espaldas? (dorsal, glúteo, femoral…)
+const backFirst = m => { const side = id => MUSCLES.find(x => x.id === id)?.side || 'f'; const p = m.p || []; return p.length > 0 && p.filter(k => side(k) === 'b').length > p.filter(k => side(k) === 'f').length; };
 // tgt: series que cuentan como «muy duro» (semana ≈ 16, un entreno ≈ 8). Sin tgt, relativo al más trabajado.
 function muscleLoad(sets, tgt = 0) {
   const L = {}; for (const s of sets) { const m = EX_MUSCLES[s.ex]; if (!m) continue; m.p.forEach(k => L[k] = (L[k] || 0) + 1); m.s.forEach(k => L[k] = (L[k] || 0) + 0.5); }
@@ -1518,7 +1520,7 @@ const S = { ctx: null, ex: null, stream: null, facing: store.get('facing', 'user
 const vid = $('vid'), out = $('out'), ctx = out.getContext('2d');
 
 /* ---------- Colocación de la cámara: guía paso a paso y comprobación en directo ---------- */
-const LYING = new Set(['bench', 'frenchpress', 'pushup', 'plank', 'invrow', 'bridge', 'legcurl', 'planche', 'legpress', 'frontlever', 'pike']);
+const LYING = new Set(['hollow', 'bench', 'frenchpress', 'pushup', 'plank', 'invrow', 'bridge', 'legcurl', 'planche', 'legpress', 'frontlever', 'pike']);
 function camPlan(ex) {
   const full = ex.mode === 'hold' || ex.need.some(k => /^(an|kn)/.test(k)) || ['halterofilia'].some(d => ex.disc.includes(d));
   const lat = ex.view === 'lateral', lying = LYING.has(ex.fig);
@@ -2702,7 +2704,7 @@ function renderDemo(ex) {
   d.innerHTML = `<div class="dh"><h3>Cómo se hace</h3><span style="display:flex;gap:8px">${ex.nocam ? '' : `<button type="button" id="demoTg">${off ? 'Ver demo' : 'Ocultar'}</button>`}</span></div>
     ${ex.nocam ? `<p class="dnocam">${ICON.cam}<span>Este ejercicio no se analiza con cámara. Síguelo con la demo y apunta ${ex.mode === 'hold' ? 'los segundos' : 'kilos y reps'} en tu entreno.</span></p>` : ''}
     ${ex.nodemo ? '' : `<div class="dg"><div class="dfig${use3d ? ' m3d' : ''}"><span class="dph">${esc(ex.phases[0])}</span>${fig}${use3d ? '<canvas class="d3c"></canvas><svg class="d3cue"></svg><span class="d3load">Cargando 3D…</span>' : ''}<span class="dtempo">${hold ? `Aguanta ${ex.target} s` : 'Ritmo: 2 s en cada fase'}</span></div></div>`}
-    <div class="drow"><div class="dmus">${bodyOf(lv, k => lv[k] ? (lv[k] === 1 ? '#c6ff3d' : '#c6ff3d66') : null)}<p>${m.p.map(k => esc(MNAME[k])).join(', ')}${m.s.length ? `<br><span style="opacity:.7">y ${m.s.map(k => esc(MNAME[k]).toLowerCase()).join(', ')}</span>` : ''}</p></div>
+    <div class="drow"><div class="dmus">${bodyOf(lv, k => lv[k] ? (lv[k] === 1 ? '#c6ff3d' : '#c6ff3d66') : null, backFirst(m))}<p>${m.p.map(k => esc(MNAME[k])).join(', ')}${m.s.length ? `<br><span style="opacity:.7">y ${m.s.map(k => esc(MNAME[k]).toLowerCase()).join(', ')}</span>` : ''}</p></div>
     <ol>${ex.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>
     <a class="dvid" href="${yt}" target="_blank" rel="noopener">${ICON.play}<span>Ver vídeos de ejemplo en YouTube</span></a>${use3d ? `<p class="dcred">Modelo 3D basado en <a href="https://sketchfab.com/3d-models/free-base-model-fit-male-type-character-5fba35bf8057445c826c0e2debfcc9ef" target="_blank" rel="noopener">«Free Base Model - Fit Male Type Character»</a> de <a href="https://sketchfab.com/michael.fry" target="_blank" rel="noopener">Michael Fry</a>, licencia <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Esqueleto de Mixamo (Adobe).</p>` : ''}`;
   if (!ex.nocam) $('demoTg').onclick = () => { store.set('demoOff', !off); renderDemo(ex); };
@@ -2715,7 +2717,7 @@ function renderDemo(ex) {
 const MANI_ANG = { squat: 35, ohs: 30, swing: 115, rdl: 50, deadlift: 125, pull: 70, press: 25, raise: 20, pullup: 20, pulldown: 25, bench: 55, curl: 30, pushdown: 35, frenchpress: 60,
   row: 55, cablerow: 60, invrow: 60, pushup: 55, dip: 40, pike: 60, lunge: 40, pistol: 45, legpress: 65, legext: 65, legcurl: 65, thrust: 60, bridge: 60, plank: 55, lsit: 55,
   handstand: 45, frontlever: 60, planche: 55, muscleup: 55, snatch: 75, clean: 75, calf: 40, legraise: 55, jerk: 70, adduct: 25, abduct: 25,
-  fly: 18, flyhi: 18, flylo: 18, cablepress: 50, seatpress: 55, seatfly: 40, revfly: 150, revflystand: 150, facepull: 60, frontraise: 55, seatcalf: 70 };
+  fly: 18, flyhi: 18, flylo: 18, cablepress: 50, seatpress: 55, seatfly: 40, revfly: 150, revflystand: 150, facepull: 60, frontraise: 55, seatcalf: 70, seatcurl: 65, kickback: 55, carry: 20, shrug: 15, hollow: 60 };
 const SEAT3 = (kx, ax) => { const j = { h: [0, 22, -4] }; for (const [s, g] of [['L', -1], ['R', 1]]) Object.assign(j, { ['s' + s]: [7.2 * g, 32, -5], ['e' + s]: [10 * g, 46, -3], ['w' + s]: [11 * g, 58, 1], ['h' + s]: [4.6 * g, 60, 0], ['k' + s]: [kx * g, 61, 18], ['a' + s]: [ax * g, 78, 21] }); return { j3: j }; };
 // brazos por dirección: [fuera, abajo, delante] del brazo y del antebrazo (lado derecho; el izquierdo en espejo)
 const ARM3 = (j, du, df) => {
