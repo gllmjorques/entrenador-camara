@@ -933,7 +933,7 @@ function renderPosture() {
   $('prZones').innerHTML = zs.length ? `<h2>Nota por zona, últimos 30 días</h2>${zs.map(k => { const v = Math.round(mean(Z[k])), c = scoreCol(v); return `<div class="zrow"><span>${ZONES[k][0]}</span><i><b style="width:${v}%;background:${c}"></b></i><span class="num" style="color:${c}">${v}</span></div>`; }).join('')}` : '';
 }
 function renderProgress() {
-  renderHW(); renderPriv(); renderHistory(); renderPosture();
+  renderHW(); renderPriv(); renderHistory(); renderCamSets(); renderPosture();
   const wos = workouts(), hist = store.get('hist', []), days = activeDays();
   const m0 = monday(), wkKey = d => isoDay(monday(new Date(d + 'T12:00')));
   const volBy = {}; wos.forEach(w => { const k = wkKey(w.d); volBy[k] = (volBy[k] || 0) + (w.vol || 0); });
@@ -1385,7 +1385,7 @@ function openPastReport(ts) {
     ${rec.plan?.length ? `<h3 class="planh">Plan para la siguiente sesión</h3><div class="plans">${rec.plan.map(planCard).join('')}</div>` : ''}
     <h3 style="margin:10px 0 6px">Series</h3><div class="pastsets">${byEx.map(g => `<div><b>${esc(EX(g.ex).name)}</b><span>${g.sets.map(s => `${s.kg ? kgf(s.kg) + ' kg × ' : ''}${s.reps}${s.score != null ? ` <i style="color:${scoreCol(s.score)}">${s.score}</i>` : ''}`).join(' · ')}</span></div>`).join('')}</div>
     <h3 style="margin:10px 0 8px">Músculos trabajados</h3><div class="finbody">${bodyOf(ml.rel)}</div><div class="chips" style="justify-content:center;margin-top:8px">${musclesList(ml.raw)}</div>`;
-  $('finOk').textContent = 'Cerrar';
+  $('finOk').textContent = 'Cerrar'; $('finDel').hidden = false;
   lastRec = { rec, prs, ml, past: true }; showFinDate(rec); $('finish').showModal(); $('finish').scrollTop = 0;
 }
 // Fecha del entreno: se puede cambiar (p. ej. apuntar hoy el entreno de ayer). Mueve también las series con cámara de ese entreno
@@ -1410,7 +1410,51 @@ $('finDate').addEventListener('change', () => {
   if ($('v-home') && !$('v-home').hidden) renderHome?.(); if (typeof renderProgress === 'function' && $('v-progress') && !$('v-progress').hidden) renderProgress();
 });
 const d0 = d => d + 'T12:00';
-$('finish').addEventListener('close', () => { $('finOk').textContent = 'Hecho'; });
+/* ---------- Borrar series o entrenos (p. ej. los que ha hecho otra persona con tu móvil) ---------- */
+// guarda una copia de lo que toca y devuelve la función que lo deshace
+function snapshot(keys) { const o = keys.map(k => [k, JSON.stringify(store.get(k, null))]); return () => { for (const [k, v] of o) if (v === 'null') localStorage.removeItem('pt.' + k); else store.set(k, JSON.parse(v)); }; }
+const sameSet = (s, h) => s.ex === h.ex && s.score === h.avg && (s.reps || 0) === (h.best != null ? Math.round(h.best) : h.reps);
+// recalcula los totales de un entreno guardado tras quitarle series
+function retotal(w) {
+  const sc = w.sets.filter(s => s.score != null), exs = new Set(w.sets.map(s => s.ex));
+  w.nSets = w.sets.length; w.vol = Math.round(w.sets.reduce((a, s) => a + (EX(s.ex)?.mode === 'hold' ? 0 : (s.kg || 0) * (s.reps || 0)), 0));
+  w.tech = sc.length ? Math.round(sc.reduce((a, s) => a + s.score, 0) / sc.length) : null;
+  if (w.prs) { w.prs = w.prs.filter(p => w.sets.some(s => s.ex === p.ex && s.kg === p.kg && s.reps === p.reps)); if (!w.prs.length) delete w.prs; }
+  if (w.plan) w.plan = w.plan.filter(p => exs.has(p.ex));
+}
+// el peso sugerido salió de la serie borrada: vuelve al de la última que queda
+function reWeight(ex, hist) { const h = hist.filter(h => h.ex === ex).at(-1); if (h?.weight) store.set('w.' + ex, h.weight); else localStorage.removeItem('pt.w.' + ex); }
+function deleteSet(ts) {
+  const hist = store.get('hist', []), i = hist.findIndex(h => h.ts === ts); if (i < 0) return null;
+  const h = hist[i], undo = snapshot(['hist', 'workouts', 'wo', 'w.' + h.ex]); hist.splice(i, 1); store.set('hist', hist); reWeight(h.ex, hist);
+  if (h.wo) {
+    const wos = workouts(), w = wos.find(w => h.ts >= (w.start || w.ts - (w.dur || 0)) - 6e4 && h.ts <= w.ts + 6e4), k = w ? w.sets.findIndex(s => sameSet(s, h)) : -1;
+    if (k >= 0) { w.sets.splice(k, 1); if (w.sets.length) retotal(w); store.set('workouts', wos.filter(x => x !== w || w.sets.length)); }
+    else { const wo = store.get('wo', null); for (const it of wo?.items || []) { const s = it.sets?.find(s => s.done && sameSet({ ...s, ex: it.ex }, h)); if (s && h.ts >= wo.start - 6e4) { Object.assign(s, { done: false, reps: null, score: null, fix: null, bio: null }); store.set('wo', wo); break; } } }
+  }
+  return undo;
+}
+function deleteWorkout(ts) {
+  const wos = workouts(), w = wos.find(x => x.ts === ts); if (!w) return null;
+  const t0 = w.start || w.ts - (w.dur || 0), mine = h => h.wo && h.ts >= t0 - 6e4 && h.ts <= w.ts + 6e4, hist = store.get('hist', []), exs = [...new Set(hist.filter(mine).map(h => h.ex))], undo = snapshot(['hist', 'workouts', ...exs.map(x => 'w.' + x)]);
+  const left = hist.filter(h => !mine(h)); store.set('workouts', wos.filter(x => x !== w)); store.set('hist', left); exs.forEach(x => reWeight(x, left)); return undo;
+}
+let camN = 5;
+function renderCamSets() {
+  const el = $('prCam'); if (!el) return; const L = store.get('hist', []).filter(h => h.ts && EX(h.ex)).sort((a, b) => b.ts - a.ts); el.hidden = !L.length;
+  el.innerHTML = `<div class="shead" style="margin:0 0 6px"><h2 style="font-size:22px">Series grabadas</h2><span class="note">${L.length} con la cámara</span></div><p class="note" style="padding:0 16px">¿La ha hecho otra persona o salió mal? Bórrala y deja de contar en tu técnica.</p><ul class="recent">${L.slice(0, camN).map(h => { const dt = new Date(h.ts); return `<li class="camset"><div class="d"><span class="num">${dt.getDate()}</span><small>${dt.toLocaleDateString('es-ES', { month: 'short' })}</small></div><div><b>${esc(EX(h.ex).name)}</b><span>${dt.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} · ${h.weight ? kgf(h.weight) + ' kg × ' : ''}${h.reps} ${h.reps === 1 ? 'rep' : 'reps'} · nota <b class="num" style="display:inline;color:${scoreCol(h.avg)}">${h.avg}</b></span></div><button class="btn ghost" type="button" data-delset="${h.ts}" aria-label="Borrar la serie de ${esc(EX(h.ex).name)}">Borrar</button></li>`; }).join('')}</ul>${L.length > camN ? '<button class="btn ghost" id="camMore" type="button" style="width:100%">Ver más series</button>' : ''}`;
+  $('camMore')?.addEventListener('click', () => { camN += 20; renderCamSets(); });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-delset]'); if (!b) return; const h = store.get('hist', []).find(h => h.ts === +b.dataset.delset), undo = deleteSet(+b.dataset.delset); if (!undo) return;
+  renderProgress(); toastUndo(`Serie de ${EX(h.ex).name} borrada.`, () => { undo(); renderProgress(); });
+});
+$('finDel').onclick = () => {
+  const b = $('finDel'); if (!lastRec?.past) return;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Pulsa otra vez para borrar'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Borrar entreno'; }, 3000); return; }
+  const undo = deleteWorkout(lastRec.rec.ts); $('finish').close(); if (!undo) return; const re = () => view === 'progress' ? renderProgress() : view === 'home' ? renderHome() : 0; re(); toastUndo('Entreno borrado.', () => { undo(); re(); });
+};
+$('finish').addEventListener('close', () => { $('finOk').textContent = 'Hecho'; $('finDel').hidden = true; });
 document.addEventListener('click', e => { const li = e.target.closest('[data-rep]'); if (li) openPastReport(+li.dataset.rep); });
 document.addEventListener('keydown', e => { const li = e.target.closest?.('[data-rep]'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPastReport(+li.dataset.rep); } });
 function renderHistory() {
