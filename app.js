@@ -1439,14 +1439,24 @@ function deleteWorkout(ts) {
   const left = hist.filter(h => !mine(h)); store.set('workouts', wos.filter(x => x !== w)); store.set('hist', left); exs.forEach(x => reWeight(x, left)); return undo;
 }
 let camN = 5;
+function camRow(h) {
+  const dt = new Date(h.ts);
+  return `<li class="camset"><div class="d"><span class="num">${dt.getDate()}</span><small>${dt.toLocaleDateString('es-ES', { month: 'short' })}</small></div><div><b>${esc(EX(h.ex).name)}</b><span>${dt.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} · ${h.weight ? kgf(h.weight) + ' kg × ' : ''}${h.reps} ${h.reps === 1 ? 'rep' : 'reps'} · nota <b class="num" style="display:inline;color:${scoreCol(h.avg)}">${h.avg}</b></span></div><button class="btn ghost" type="button" data-delset="${h.ts}" aria-label="Borrar la serie de ${esc(EX(h.ex).name)}">Borrar</button></li>`;
+}
+// en la ficha del ejercicio: sus últimas series grabadas, para borrar la que no sea tuya
+function renderExSets(id) {
+  const el = $('exSets'), L = store.get('hist', []).filter(h => h.ts && h.ex === id).sort((a, b) => b.ts - a.ts); el.hidden = !L.length;
+  el.innerHTML = L.length ? `<h3 style="margin:0 0 6px">Tus series grabadas</h3><ul class="recent">${L.slice(0, 10).map(camRow).join('')}</ul>` : '';
+}
 function renderCamSets() {
   const el = $('prCam'); if (!el) return; const L = store.get('hist', []).filter(h => h.ts && EX(h.ex)).sort((a, b) => b.ts - a.ts); el.hidden = !L.length;
-  el.innerHTML = `<div class="shead" style="margin:0 0 6px"><h2 style="font-size:22px">Series grabadas</h2><span class="note">${L.length} con la cámara</span></div><p class="note" style="padding:0 16px">¿La ha hecho otra persona o salió mal? Bórrala y deja de contar en tu técnica.</p><ul class="recent">${L.slice(0, camN).map(h => { const dt = new Date(h.ts); return `<li class="camset"><div class="d"><span class="num">${dt.getDate()}</span><small>${dt.toLocaleDateString('es-ES', { month: 'short' })}</small></div><div><b>${esc(EX(h.ex).name)}</b><span>${dt.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} · ${h.weight ? kgf(h.weight) + ' kg × ' : ''}${h.reps} ${h.reps === 1 ? 'rep' : 'reps'} · nota <b class="num" style="display:inline;color:${scoreCol(h.avg)}">${h.avg}</b></span></div><button class="btn ghost" type="button" data-delset="${h.ts}" aria-label="Borrar la serie de ${esc(EX(h.ex).name)}">Borrar</button></li>`; }).join('')}</ul>${L.length > camN ? '<button class="btn ghost" id="camMore" type="button" style="width:100%">Ver más series</button>' : ''}`;
+  el.innerHTML = `<div class="shead" style="margin:0 0 6px"><h2 style="font-size:22px">Series grabadas</h2><span class="note">${L.length} con la cámara</span></div><p class="note" style="padding:0 16px">¿La ha hecho otra persona o salió mal? Bórrala y deja de contar en tu técnica.</p><ul class="recent">${L.slice(0, camN).map(camRow).join('')}</ul>${L.length > camN ? '<button class="btn ghost" id="camMore" type="button" style="width:100%">Ver más series</button>' : ''}`;
   $('camMore')?.addEventListener('click', () => { camN += 20; renderCamSets(); });
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-delset]'); if (!b) return; const h = store.get('hist', []).find(h => h.ts === +b.dataset.delset), undo = deleteSet(+b.dataset.delset); if (!undo) return;
-  renderProgress(); toastUndo(`Serie de ${EX(h.ex).name} borrada.`, () => { undo(); renderProgress(); });
+  const re = () => { if (view === 'session') { renderExSets(h.ex); renderMyKg(EX(h.ex)); $('weight').value = store.get('w.' + h.ex, null) ?? ''; } else if (view === 'library') renderLibrary(); else renderProgress(); };
+  re(); toastUndo(`Serie de ${EX(h.ex).name} borrada.`, () => { undo(); re(); });
 });
 $('finDel').onclick = () => {
   const b = $('finDel'); if (!lastRec?.past) return;
@@ -1805,7 +1815,7 @@ function openExercise(id, ctx = null) {
   $('camHint').innerHTML = setupGuide(ex);
   $('tips').innerHTML = ex.tips.map(t => `<li>${esc(t)}</li>`).join('');
   $('session').classList.toggle('nocam', !!ex.nocam);
-  renderDemo(ex); renderMyKg(ex);
+  renderDemo(ex); renderMyKg(ex); renderExSets(id);
   const w = ctx?.kg ?? store.get('w.' + id, null);
   $('weight').value = w ?? ''; $('weight').closest('label').hidden = !ex.loaded || ex.mode === 'hold';
   const hold = ex.mode === 'hold';
