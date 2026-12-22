@@ -19,7 +19,7 @@ const centroid = d => { const n = d.match(/-?\d+(\.\d+)?/g).map(Number); let x =
 const mirror = d => `<g transform="translate(200 0) scale(-1 1)">${d}</g>`;
 
 // levels: { músculo: 0..1 }; names: nombres visibles; colorOf: color fijo por músculo (rangos); sex: 'm' | 'f'
-export function bodySVG(levels, names = {}, colorOf = null, sex = 'm') {
+export function bodySVG(levels, names = {}, colorOf = null, sex = 'm', back = false) {
   const sx = sex === 'f' ? 'f' : 'm';
   const view = (side, label) => {
     const V = BODY[sx][side], M = BODY_META[sx + side], id = 'bd' + (++uid);
@@ -63,8 +63,8 @@ export function bodySVG(levels, names = {}, colorOf = null, sex = 'm') {
       ${callouts}
       <text x="${M.cx}" y="${(by + bh + 22 * k).toFixed(1)}" text-anchor="middle" class="vl" style="font-size:${(9 * k).toFixed(1)}px;letter-spacing:${(3 * k).toFixed(1)}px">${label.toUpperCase()}</text></svg>`;
   };
-  return `<div class="body3d flip" data-ang="0"><div class="bodyrot"><div class="face fr">${view('front', 'frente')}</div><div class="face bk">${view('back', 'espalda')}</div></div>
-    <div class="flipbar"><button type="button" class="flipbtn" data-flip><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 0115.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 01-15.5 6.2L3 16M3 21v-5h5"/></svg><span>Ver espalda</span></button><small>o arrastra para girar</small></div></div>`;
+  return `<div class="body3d flip" data-ang="${back ? 180 : 0}"><div class="bodyrot"${back ? ' style="transform:rotateY(180deg)"' : ''}><div class="face fr">${view('front', 'frente')}</div><div class="face bk">${view('back', 'espalda')}</div></div>
+    <div class="flipbar"><button type="button" class="flipbtn" data-flip><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 0115.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 01-15.5 6.2L3 16M3 21v-5h5"/></svg><span>${back ? 'Ver frente' : 'Ver espalda'}</span></button><small>o arrastra para girar</small></div></div>`;
 }
 // Girar la figura en 3D: arrastrando (ratón o dedo) o con el botón
 if (typeof document !== 'undefined' && !window.__flipInit) {

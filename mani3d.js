@@ -295,7 +295,7 @@ export class Demo3D {
     const bench = (len, wd = .3) => { const g = new THREE.Group(), t = box(wd, .08, len, dark); g.add(t); for (const z of [-len / 2 + .1, len / 2 - .1]) { const l = box(.05, 1, .05, iron); l.position.z = z; l.userData.post = true; g.add(l); } return g; };
     if (['bench', 'frenchpress', 'legcurl'].includes(fig)) add('bench', bench(1.2));
     if (fig === 'thrust') add('shb', bench(1, .34));
-    if (['abduct', 'adduct', 'legext', 'legpress', 'cablerow', 'seatpress', 'seatfly', 'revfly', 'seatcalf'].includes(fig)) { add('seat', bench(.42, .44)); if (['abduct', 'adduct', 'legext', 'legpress', 'seatpress', 'seatfly'].includes(fig)) add('back', box(.44, .62, .07, dark)); if (fig === 'revfly') add('chest', box(.36, .5, .07, dark)); }
+    if (['abduct', 'adduct', 'legext', 'seatcurl', 'legpress', 'cablerow', 'seatpress', 'seatfly', 'revfly', 'seatcalf'].includes(fig)) { add('seat', bench(.42, .44)); if (['abduct', 'adduct', 'legext', 'seatcurl', 'legpress', 'seatpress', 'seatfly'].includes(fig)) add('back', box(.44, .62, .07, dark)); if (fig === 'revfly') add('chest', box(.36, .5, .07, dark)); }
     // contractora: almohadillas en los antebrazos; press y pájaro en máquina: asas en las manos
     if (fig === 'seatfly') for (const s of ['L', 'R']) add('pad' + s, box(.07, .3, .08, dark));
     if (['seatpress', 'revfly'].includes(fig)) for (const s of ['L', 'R']) add('hd' + s, cyl(.016, .13, metal));
@@ -358,7 +358,7 @@ export class Demo3D {
     const hb = out.eq === 'barra de dominadas' || (['pullup', 'muscleup', 'frontlever'].includes(out.fig) && out.eq !== 'máquina') || (out.fig === 'legraise' && out.eq === 'barra');
     const pb = out.eq === 'paralelas' || (['dip', 'lsit'].includes(out.fig) && !['máquina', 'anillas'].includes(out.eq));
     this.hang = hb ? 2.25 : pb ? 1.15 : 0;
-    this.seated = ['abduct', 'adduct', 'legext', 'legpress', 'cablerow', 'seatpress', 'seatfly', 'revfly', 'seatcalf'].includes(out.fig);
+    this.seated = ['abduct', 'adduct', 'legext', 'seatcurl', 'legpress', 'cablerow', 'seatpress', 'seatfly', 'revfly', 'seatcalf'].includes(out.fig);
     this.propsFor(out.fig, out.eq);
     this.pose(out.J, out.low, out.ang);
     this.paint(mus, out.bad || []);
