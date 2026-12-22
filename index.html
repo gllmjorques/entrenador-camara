@@ -873,6 +873,8 @@ body:not(.live) .angstrip{display:none}
 .pvpages.lt img{border:1px solid #333}
 .restbar .rclose{position:absolute;top:6px;right:48px;width:34px;height:34px;border:0;border-radius:17px;background:var(--s3);color:#fff;font-size:16px;display:block;z-index:2}
 .restbar.big .rclose{top:calc(14px + env(safe-area-inset-top));right:66px;width:44px;height:44px;border-radius:22px;font-size:18px}
+.wodate{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 10px;font-size:13px;color:var(--mute)}
+.wodate input{background:var(--s2,#151b26);color:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:600 15px Inter,sans-serif;color-scheme:dark}
 .mcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:8px 0}
 .mc{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-left:3px solid var(--mc);border-radius:12px;padding:8px 10px 7px}
 .mc small{display:block;color:var(--mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
@@ -1161,6 +1163,7 @@ body:not(.live) .angstrip{display:none}
 </dialog>
 <dialog id="pdfView" class="pdfview" aria-label="Informe en PDF"><div class="pvbar"><button class="btn" id="pdfClose" aria-label="Cerrar">✕</button><div class="pvth"><button class="chip" data-th="dark" aria-pressed="true">Oscuro</button><button class="chip" data-th="light" aria-pressed="false">Claro</button></div><button class="btn big" id="pdfShare">Compartir / Guardar</button></div><div class="pvpages" id="pdfPages"></div></dialog>
 <dialog id="finish" class="sm" aria-labelledby="finTitle">
+  <label class="wodate">Fecha del entreno <input type="date" id="finDate"></label>
   <div class="fin" id="finWrap"></div>
   <div class="ractions" style="justify-content:center;flex-wrap:wrap"><button class="btn big" id="finShare">Compartir</button><button class="btn big" id="finPdf">Ver informe PDF</button><button class="btn pri big" id="finOk">Hecho</button></div>
 </dialog>

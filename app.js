@@ -203,6 +203,9 @@ function recommendPrograms(prof) {
 }
 
 /* ---------- Inicio ---------- */
+// Entreno del programa activo hecho hoy (por su fecha d, así que si se mueve a otro día deja de contar), o null
+let homeAhead = null; // «Adelantar el siguiente»: solo para hoy
+function doneToday(act) { if (!act) return null; const t = isoDay(); return workouts().filter(w => w.prog === act.id && w.d === t).at(-1) || null; }
 function renderHome() {
   const now = new Date(), prof = store.get('profile', null), act = store.get('active', null), wo = store.get('wo', null), wos = workouts();
   const hr = now.getHours();
@@ -227,7 +230,14 @@ function renderHome() {
       <div class="cta" style="margin-top:18px"><button class="btn pri big" id="resumeWo">${ICON.play}Continuar</button></div></div>`;
   } else if (prog) {
     const pos = progPosition(prog, act.done), dc = DISC(prog.disc).color;
-    if (pos.finished) html = `<div class="today-c" style="--dc:${dc}"><div class="k"><span class="chip"><i style="background:${dc}"></i>${esc(prog.name)}</span></div><h2>Programa completado</h2><p class="sub">Has hecho las ${pos.total} semanas. Elige el siguiente paso.</p><div class="cta" style="margin-top:18px"><button class="btn pri big" data-go="programs">Elegir programa</button></div></div>`;
+    const dt = doneToday(act);
+    if (dt && homeAhead !== isoDay()) {
+      const sc = dt.sets.filter(x => x.score != null), avg = sc.length ? Math.round(sc.reduce((a, x) => a + x.score, 0) / sc.length) : null;
+      html = `<div class="today-c" style="--dc:${dc}"><div class="k"><span class="eyebrow" style="color:${COL.ok}">✓ Hecho hoy</span><span class="chip">${esc(prog.name)}</span></div>
+        <h2>${esc(dt.name)}</h2><p class="sub">Entreno de hoy completado. Mañana te toca ${esc(pos.finished ? 'elegir el siguiente paso' : pos.session.name)}.</p>
+        <div class="meta3"><div><span class="num">${Math.round((dt.dur || 0) / 60000)}</span><small>minutos</small></div><div><span class="num">${dt.nSets ?? dt.sets.length}</span><small>series</small></div><div><span class="num" style="color:${avg != null ? scoreCol(avg) : 'inherit'}">${avg ?? kgf(dt.vol || 0)}</span><small>${avg != null ? 'técnica' : 'kg'}</small></div></div>
+        <div class="cta" style="margin-top:18px"><button class="btn pri big" data-rep="${dt.ts}">Ver informe</button><button class="btn" id="homeAhead">Adelantar el siguiente</button></div></div>`;
+    } else if (pos.finished) html = `<div class="today-c" style="--dc:${dc}"><div class="k"><span class="chip"><i style="background:${dc}"></i>${esc(prog.name)}</span></div><h2>Programa completado</h2><p class="sub">Has hecho las ${pos.total} semanas. Elige el siguiente paso.</p><div class="cta" style="margin-top:18px"><button class="btn pri big" data-go="programs">Elegir programa</button></div></div>`;
     else {
       const s = pos.session, nEx = s.items.length, nSets = s.items.reduce((a, it) => a + it.sets, 0);
       html = `<div class="today-c" style="--dc:${dc}"><div class="k"><span class="eyebrow" style="color:${dc}">Hoy toca</span><span class="chip">${esc(prog.name)}</span><span class="chip">Semana ${pos.week} de ${pos.total} · ${esc(pos.phase.name)}</span></div>
@@ -247,6 +257,7 @@ function renderHome() {
   $('hCustom').onclick = () => openBuilder(); $('hAmrap').onclick = () => openBuilder(null, 'amrap');
   $('todayBox').querySelectorAll('[data-cstart]').forEach(b => b.onclick = () => startCustom(customs().find(c => c.id === b.dataset.cstart)));
   $('resumeWo')?.addEventListener('click', () => go('workout'));
+  $('homeAhead')?.addEventListener('click', () => { homeAhead = isoDay(); renderHome(); });
   $('startToday')?.addEventListener('click', () => startWorkout(prog, progPosition(prog, act.done)));
   $('seeProg')?.addEventListener('click', () => go('program', prog.id));
   $('openOb')?.addEventListener('click', openOnboarding);
@@ -1126,7 +1137,7 @@ function finishWorkout() {
     ${pendExtras ? `<div class="xsave" id="xsave"><b>Has añadido ${pendExtras.items.length === 1 ? '1 ejercicio' : pendExtras.items.length + ' ejercicios'} a «${esc(wo.name)}»</b><span>${pendExtras.items.map(x => esc(EX(x.ex).name)).join(' · ')}</span><button class="btn pri" id="xsaveBtn" type="button">Guardar en el programa</button><small>Saldrán siempre en esta sesión. Puedes quitarlos desde el entreno con «Quitar del programa».</small></div>` : ''}
     ${achStrip(fresh)}
     <p style="color:var(--mute)">Racha: <b style="color:var(--amb)">${streakWeeks(days)} ${streakWeeks(days) === 1 ? 'semana' : 'semanas'}</b>. ${act && act.id === wo.prog ? `Llevas ${act.done} entrenos de ${esc(wo.progName)}.` : ''}</p>`;
-  lastRec = { rec, prs, ml }; $('finish').showModal();
+  lastRec = { rec, prs, ml }; showFinDate(rec); $('finish').showModal();
   if (rec.hr) $('finWrap').querySelector('.pkpis')?.insertAdjacentHTML('beforeend', `<div><small>Pulso medio</small><span class="num" style="color:#ff3d7f">${rec.hr.avg}</span><span class="u">máx ${rec.hr.max} lpm</span></div>`);
   if (HL.healthAvailable() && store.get('healthOn', false) && healthConsent()) Promise.all([HL.healthWorkout(rec.start || rec.ts - dur, rec.ts), HL.healthReadiness()]).then(([w, r]) => {
     if (!w && !r) return; rec.watch = w; rec.ready = r;
@@ -1173,8 +1184,30 @@ function openPastReport(ts) {
     <h3 style="margin:10px 0 6px">Series</h3><div class="pastsets">${byEx.map(g => `<div><b>${esc(EX(g.ex).name)}</b><span>${g.sets.map(s => `${s.kg ? kgf(s.kg) + ' kg × ' : ''}${s.reps}${s.score != null ? ` <i style="color:${scoreCol(s.score)}">${s.score}</i>` : ''}`).join(' · ')}</span></div>`).join('')}</div>
     <h3 style="margin:10px 0 8px">Músculos trabajados</h3><div class="finbody">${bodyOf(ml.rel)}</div><div class="chips" style="justify-content:center;margin-top:8px">${musclesList(ml.raw)}</div>`;
   $('finOk').textContent = 'Cerrar';
-  lastRec = { rec, prs, ml, past: true }; $('finish').showModal(); $('finish').scrollTop = 0;
+  lastRec = { rec, prs, ml, past: true }; showFinDate(rec); $('finish').showModal(); $('finish').scrollTop = 0;
 }
+// Fecha del entreno: se puede cambiar (p. ej. apuntar hoy el entreno de ayer). Mueve también las series con cámara de ese entreno
+function showFinDate(rec) { const i = $('finDate'); i.value = rec.d || isoDay(new Date(rec.ts)); i.max = isoDay(); }
+function setWoDate(ts, d) {
+  const all = workouts(), w = all.find(x => x.ts === ts); if (!w || !/^\d{4}-\d{2}-\d{2}$/.test(d) || d === w.d) return null;
+  const old = new Date(w.ts), nw = new Date(d + 'T12:00'); nw.setHours(old.getHours(), old.getMinutes(), old.getSeconds(), old.getMilliseconds());
+  const dt = nw - old, t0 = w.start || w.ts - (w.dur || 0);
+  w.d = d; w.ts += dt; if (w.start) w.start += dt;
+  while (all.some(x => x !== w && x.ts === w.ts)) w.ts++; // ts sirve de identificador
+  all.sort((a, b) => a.ts - b.ts); store.set('workouts', all);
+  const hist = store.get('hist', []); let moved = 0;
+  for (const h of hist) if (h.wo && h.ts >= t0 - 6e4 && h.ts <= ts + 6e4) { h.ts += dt; h.d = d; const nd = new Date(h.ts); if (h.date) h.date = nd.toLocaleDateString('es-ES'); moved++; }
+  if (moved) { hist.sort((a, b) => (a.ts || 0) - (b.ts || 0)); store.set('hist', hist); }
+  return w;
+}
+$('finDate').addEventListener('change', () => {
+  if (!lastRec?.rec) return; const w = setWoDate(lastRec.rec.ts, $('finDate').value); if (!w) return;
+  lastRec.rec = w; const eb = $('finWrap').querySelector('.eyebrow');
+  if (eb && lastRec.past) eb.textContent = 'Informe · ' + new Date(w.ts).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  toast('Entreno guardado el ' + new Date(d0(w.d)).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }));
+  if ($('v-home') && !$('v-home').hidden) renderHome?.(); if (typeof renderProgress === 'function' && $('v-progress') && !$('v-progress').hidden) renderProgress();
+});
+const d0 = d => d + 'T12:00';
 $('finish').addEventListener('close', () => { $('finOk').textContent = 'Hecho'; });
 document.addEventListener('click', e => { const li = e.target.closest('[data-rep]'); if (li) openPastReport(+li.dataset.rep); });
 document.addEventListener('keydown', e => { const li = e.target.closest?.('[data-rep]'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPastReport(+li.dataset.rep); } });
