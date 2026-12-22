@@ -2,9 +2,9 @@
 import { THUMBS } from './thumbs.js';
 
 const LIME = '#c6ff3d', AMB = '#ffb020', PINK = '#ff3d7f';
-// mismos límites que la comprobación «Espalda neutra» (3 cm bien, 6 cm fallo): verde, a medias o fallo
-export const backCol = v => v <= 3.6 ? LIME : v <= 4.5 ? AMB : PINK;
-export const backBad = v => v > 4.5;
+// mismos límites que la comprobación «Espalda neutra» (2,5 cm bien, 5 cm fallo): verde, a medias o fallo
+export const backCol = v => v <= 3 ? LIME : v <= 3.75 ? AMB : PINK;
+export const backBad = v => v > 3.75;
 
 const smooth = P => {
   let d = `M${P[0]}`;

@@ -1,4 +1,4 @@
-import { EXERCISES, FIGURES, DISCIPLINES, lin, setBodyScale, backCurve } from './exercises.js';
+import { EXERCISES, FIGURES, DISCIPLINES, lin, setBodyScale, backCurve, backVsNeutral, NEUTRAL } from './exercises.js';
 import { PROGRAMS, progPosition, progWeeks, sessionMinutes } from './programs.js';
 import { MUSCLES, EX_MUSCLES, STANDARDS, RANKS, RANK_COL, rankScore, ACHIEVEMENTS, ACH2 } from './muscles.js';
 import { bodySVG, medalSVG, medalBackSVG, heat } from './visuals.js';
@@ -217,7 +217,7 @@ const zoneOf = id => Object.keys(ZONES).find(z => ZONES[z][2].test(id));
 function postureData(reps) {
   const Z = {}, rb = reps.map(r => { const c = r.checks.find(c => c.id === 'backRound'); return c && isFinite(c.v) ? Math.round(c.v * 10) / 10 : null; });
   for (const r of reps) for (const c of r.checks) { const z = zoneOf(c.id); if (z && !isNaN(c.v)) (Z[z] ??= []).push(c.s * 100); }
-  return { rs: reps.map(r => r.score), ...(rb.some(b => b != null) ? { rb } : {}), zn: Object.fromEntries(Object.entries(Z).map(([k, v]) => [k, Math.round(v.reduce((a, b) => a + b, 0) / v.length)])) };
+  return { rs: reps.map(r => r.score), ...(rb.some(b => b != null) ? { rb, rv: 2 } : {}), zn: Object.fromEntries(Object.entries(Z).map(([k, v]) => [k, Math.round(v.reduce((a, b) => a + b, 0) / v.length)])) };
 }
 const worstZone = h => { const e = Object.entries(h?.zn || {}).filter(x => x[1] < 80).sort((a, b) => a[1] - b[1])[0]; return e ? e[0] : null; };
 // figuras tumbadas o anchas: en el inicio se colocan de otra forma
@@ -922,7 +922,8 @@ HL.hr.on.add(h => {
 // Postura semana a semana y nota por zona del mes
 function renderPosture() {
   const hist = store.get('hist', []), M0 = monday(), wkOf = d => Math.round((M0 - monday(new Date(d + 'T12:00'))) / 6048e5), mean = a => a.reduce((x, y) => x + y, 0) / a.length, c1 = v => v.toFixed(1).replace('.', ',');
-  const W = Array.from({ length: 8 }, () => []); for (const h of hist) { const k = wkOf(h.d), b = (h.rb || []).filter(x => x != null); if (k >= 0 && k < 8 && b.length) W[7 - k].push(...b); }
+  // rv 2 = medida respecto a la espalda neutra (desde el 22/12/2026); los cm anteriores se medían de otra forma y no se comparan
+  const W = Array.from({ length: 8 }, () => []); for (const h of hist) { const k = wkOf(h.d), b = (h.rv === 2 && h.rb || []).filter(x => x != null); if (k >= 0 && k < 8 && b.length) W[7 - k].push(...b); }
   const L = W.map((a, i) => a.length ? { i, v: mean(a) } : null).filter(Boolean), a = L[0], z = L.at(-1), df = L.length > 1 ? a.v - z.v : 0;
   $('prBack').innerHTML = L.length ? `<h1 class="pgt">${L.length < 2 ? 'Tu espalda' : df > .3 ? 'Tu espalda, más recta' : df < -.3 ? 'Tu espalda se redondea más' : 'Tu espalda, estable'}</h1><p class="lead">Redondeo medio en las series grabadas de perfil, ${L.length > 1 ? 'semana a semana' : 'esta semana'}.${L.length < 2 ? ' Con otra semana de entrenos verás si mejora.' : ''}</p><div class="wkback">${L.map(x => spineSVG(x.v, { h: 140, w: 38 })).join('')}</div><div class="wkb2"><b class="num" style="color:${backCol(a.v)}">${c1(a.v)} cm</b>${L.length > 1 ? `<b class="num" style="color:${backCol(z.v)}">${c1(z.v)} cm</b>` : ''}</div>`
     : '<h1 class="pgt">Tu postura</h1><p class="lead">Graba de perfil un peso muerto, un remo o una sentadilla y aquí verás cómo cambia tu espalda cada semana.</p>';
@@ -1687,6 +1688,7 @@ function setupGuide(ex) {
     pl.lat ? `<b>Colócate de perfil, a 90° de la cámara</b>, con el lado que trabaja hacia ella. Si te giras, la app mide ángulos falsos.` : `<b>Colócate de frente y centrado</b>, mirando al móvil, con los dos brazos a la vista.`,
     pl.full ? `<b>Que se vea el cuerpo entero</b> durante todo el recorrido: deja margen por encima de la cabeza y por debajo de los pies${ex.disc.includes('halterofilia') ? ', y la barra con los discos' : ''}.` : `<b>Que se vean cabeza, brazos y cadera</b> en todo el recorrido, con margen arriba.`,
     `<b>Luz de frente o de lado</b>, nunca una ventana detrás. Ropa ajustada y nadie más en el plano.`,
+    ...(ex.spine ? [`<b>Quédate de pie, erguido y de perfil hasta el «Listo»</b>, con los brazos sueltos por delante: así la app aprende tu espalda neutra y mide el redondeo respecto a ella.`] : []),
     `Pulsa <b>Abrir cámara</b> y sigue las indicaciones en grande (ACÉRCATE, SUBE EL MÓVIL…) hasta el <b>«Listo»</b>: la app comprueba encuadre, distancia, altura, orientación y que el móvil esté recto antes de contar.`,
   ];
   return `<div class="gh"><h3>Coloca la cámara</h3><span>Vista ${esc(ex.view)}</span></div><div class="gw"><div class="plans2">${planSVG(pl)}${sideSVG(pl)}</div><ol class="steps">${steps.map(t => `<li><span>${t}</span></li>`).join('')}</ol></div>`;
@@ -1732,6 +1734,14 @@ function showSetup(q) {
   box.innerHTML = `<b>${q.ok ? 'Listo: mantente así' : 'Comprobando colocación'}</b><ul>${q.res.map(r => `<li class="${r[2] ? 'ok' : ''}"><i></i>${r[1]}</li>`).join('')}</ul>${fail ? `<div class="tip">${fail[3]}</div>` : ''}${late && !q.ok ? '<button class="btn" data-force style="margin-top:10px;min-height:38px">Empezar igualmente</button>' : ''}`;
 }
 $('setupBox').addEventListener('click', e => { if (e.target.closest('[data-force]')) { S.ready = true; $('setupBox').hidden = true; document.body.classList.remove('setting'); showCue('Empezamos. Si la colocación falla, las cifras pueden no ser exactas', false, 3000); } });
+// dice claramente cuándo la espalda no se ha medido, para que nadie lea «sin aviso» como «espalda bien»
+function backNote(reps) {
+  const ex = S.ex; if (ex?.backNA) return '<div class="warnbox"><b>Espalda sin medir:</b> con la barra en la nuca, los brazos y el disco la tapan. En este ejercicio se vigila la inclinación del tronco.</div>';
+  if (!ex?.spine || !reps.length) return '';
+  const no = reps.filter(r => { const c = r.checks?.find(c => c.id === 'backRound'); return c && !isFinite(c.v); }).length;
+  if (no) return `<div class="warnbox"><b>Espalda sin medir en ${no} de ${reps.length} ${reps.length === 1 ? 'repetición' : 'repeticiones'}:</b> la tapaba un brazo o un disco, o no estabas de perfil del todo.</div>`;
+  return S.back?.known ? '' : '<div class="warnbox"><b>Espalda aproximada:</b> aún no conozco tu espalda neutra. Antes de la próxima serie quédate de pie, erguido y de perfil hasta el «Listo».</div>';
+}
 function qualityWarn() {
   const q = S.q; if (!q || q.n < 10) return '';
   const pct = Math.round(q.ok / q.n * 100); if (pct >= 80) return '';
@@ -1862,7 +1872,7 @@ function begin() {
   out.width = vid.videoWidth || 640; out.height = vid.videoHeight || 480;
   out.style.display = 'block'; $('emptyStage').hidden = true;
   $('flipBtn').hidden = S.mode !== 'live';
-  S.running = true; resetSet(); S.smooth = null; S.spine = null; S.angV = {}; S.tagV = {}; S.lastVT = -1; $('endBtn').disabled = false; liveUI(true);
+  S.running = true; resetSet(); S.smooth = null; S.spine = null; S.back = { cal: [], buf: [], v: null, t: -9, neutral: null }; S.angV = {}; S.tagV = {}; S.lastVT = -1; $('endBtn').disabled = false; liveUI(true);
   if (S.mode === 'live') showSetup(null); else showCue('Analizando vídeo…', true, 3000);
   // la silueta (máscara) solo se calcula en los ejercicios que miden la espalda: en el resto ahorra trabajo al móvil
   const seg = !!S.ex?.spine;
@@ -1899,6 +1909,15 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
+// Tu espalda neutra: la curva que tienes de pie y erguido mientras te colocas. Se guarda y se ajusta poco a poco;
+// los límites evitan que quien se coloque encorvado haga pasar por buena una espalda redondeada.
+function learnNeutral(B) {
+  const old = store.get('backN', null), c = B.cal.sort((a, b) => a - b); B.neutral = old?.v ?? NEUTRAL; B.known = !!old;
+  if (c.length < 8 || c[Math.floor(c.length * .8)] - c[Math.floor(c.length * .2)] > 2.5) return;
+  const md = Math.max(-7, Math.min(-.5, c[c.length >> 1]));
+  B.neutral = old ? old.v + Math.max(-1.5, Math.min(1.5, md - old.v)) : md; B.known = true;
+  store.set('backN', { v: Math.round((old ? old.v + (B.neutral - old.v) * .4 : md) * 100) / 100, n: (old?.n || 0) + 1 });
+}
 function frame(raw, t, mask) {
   const W = out.width, H = out.height, mirror = S.mode === 'live' && S.facing === 'user';
   S.frames++;
@@ -1911,9 +1930,17 @@ function frame(raw, t, mask) {
   S.smooth = P;
   const ex = S.ex, m = ex.metrics(P), parts = m.s || m.b;
   if (ex.spine) {
-    const bc = backCurve(P, mask, W, H);
-    if (bc) { const o = S.spine; S.spine = o ? { ...bc, round: o.round + (bc.round - o.round) * .4, arch: o.arch + (bc.arch - o.arch) * .4 } : bc; m.backRound = S.spine.round; m.backArch = S.spine.arch; }
-    else S.spine = null;
+    const bc = backCurve(P, mask, W, H), B = S.back;
+    if (bc && !S.ready && bc.tilt < 20) B.cal.push(bc.curv);
+    if (S.ready && B.neutral == null) learnNeutral(B);
+    // de pie y con la barra en las manos los brazos tapan la espalda: en bisagras y remos solo se mide inclinado, que es cuando carga
+    if (bc && bc.tilt >= (ex.backTilt || 0)) {
+      if (t - B.t > .6) { B.buf = []; B.v = null; }
+      B.t = t; B.buf.push(bc.curv); if (B.buf.length > 5) B.buf.shift();
+      const md = [...B.buf].sort((a, b) => a - b)[B.buf.length >> 1]; B.v = B.v == null ? md : B.v + (md - B.v) * .5; // mediana de 5: un fotograma malo no cuenta
+      S.spine = backVsNeutral(bc, B.neutral ?? store.get('backN', null)?.v ?? NEUTRAL, B.v);
+      if (B.buf.length >= 2) { m.backRound = S.spine.round; m.backArch = S.spine.arch; }
+    } else S.spine = null;
   }
   const vis = Math.min(...ex.need.map(k => parts[k] ? parts[k].v : 1));
   const sig = ex.sig(m); farRom(sig);
@@ -1984,9 +2011,9 @@ const U = () => Math.max(2, out.width / 260);
 // puntos de la espalda: verde neutra, ámbar empieza a curvarse, rosa redondeada o arqueada de más
 function drawSpine(sp) {
   const s = U(), pts = sp.pts.map((p, i) => p && { ...p, d: sp.dev[i] }).filter(Boolean);
-  const col = d => { const a = Math.max(d > 0 ? d / 4 : -d / 4, 0); return a < 1 ? COL.ok : a < 1.8 ? '#ffb020' : COL.bad; };
+  const col = d => d > 3.75 || d < -6.5 ? COL.bad : d > 3 || d < -5 ? '#ffb020' : COL.ok;
   ctx.lineWidth = s * 1.2; ctx.strokeStyle = 'rgba(34,227,255,.55)'; ctx.setLineDash([s * 2, s * 2]);
-  ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts.at(-1).x, pts.at(-1).y); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); sp.ref.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.setLineDash([]); // línea discontinua: tu espalda neutra
   ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.strokeStyle = '#22e3ff'; ctx.lineWidth = s * 1.6; ctx.stroke();
   for (const p of pts) { ctx.beginPath(); ctx.arc(p.x, p.y, s * 2.6, 0, 7); ctx.fillStyle = col(p.d); ctx.fill(); ctx.lineWidth = s; ctx.strokeStyle = '#0a0d14'; ctx.stroke(); }
 }
@@ -2236,6 +2263,7 @@ class RepEngine {
     const R = {
       min: (k, ph) => Math.min(...vals(k, ph)), max: (k, ph) => Math.max(...vals(k, ph)),
       range: (k, ph) => { const v = vals(k, ph); return Math.max(...v) - Math.min(...v); },
+      sus: k => sustained(fr.map(f => f.m[k])),
       mean: (k, ph) => { const v = vals(k, ph); return v.reduce((a, b) => a + b, 0) / (v.length || 1); },
       turn: k => turnF.m[k],
       ecc: ex.concentricFirst ? ph2 : ph1, con: ex.concentricFirst ? ph1 : ph2, hold, seg,
@@ -2245,6 +2273,8 @@ class RepEngine {
     return { ...scoreChecks(ex, R), ecc: R.ecc, con: R.con, hold, vpk, vavg };
   }
 }
+// valor que se mantiene al menos el 10 % de lo medido; NaN si apenas se ha podido medir
+function sustained(all) { const v = all.filter(x => x != null && !isNaN(x)).sort((a, b) => b - a); return v.length < 2 ? NaN : v[Math.floor(v.length * .1)]; }
 function scoreChecks(ex, R) {
   const checks = ex.checks.map(c => { let v; try { v = c.m(R); } catch { v = NaN; } if (!isFinite(v)) v = NaN; const s = lin(v, c.g, c.b); return { id: c.id, label: c.label, v, s, w: c.w, safe: c.safe, cue: typeof c.cue === 'function' ? c.cue(R) : c.cue }; });
   let score = Math.round(100 * checks.reduce((a, c) => a + c.s * c.w, 0) / checks.reduce((a, c) => a + c.w, 0));
@@ -2273,7 +2303,7 @@ class HoldEngine {
     this.on = false; const dur = this.lastOk - this.t0, fr = this.frames; this.p = 0; this.cur = 0;
     if (dur < 1 || fr.length < 3) return null;
     const vals = k => { const v = fr.map(f => f.m[k]).filter(v => v != null && !isNaN(v)); return v.length ? v : [NaN]; };
-    const R = { min: k => Math.min(...vals(k)), max: k => Math.max(...vals(k)), range: k => { const v = vals(k); return Math.max(...v) - Math.min(...v); }, mean: k => { const v = vals(k); return v.reduce((a, b) => a + b, 0) / v.length; }, turn: k => fr[fr.length >> 1].m[k], ecc: 0, con: 0, hold: dur, seg: {} };
+    const R = { min: k => Math.min(...vals(k)), max: k => Math.max(...vals(k)), sus: k => sustained(fr.map(f => f.m[k])), range: k => { const v = vals(k); return Math.max(...v) - Math.min(...v); }, mean: k => { const v = vals(k); return v.reduce((a, b) => a + b, 0) / v.length; }, turn: k => fr[fr.length >> 1].m[k], ecc: 0, con: 0, hold: dur, seg: {} };
     return { ...scoreChecks(this.ex, R), ecc: 0, con: 0, hold: dur, vpk: 0, vavg: 0 };
   }
 }
@@ -2463,7 +2493,7 @@ function endSet() {
   $('repWrap').innerHTML = `${resultTop(ex, reps, rec, avg, next, sum, w)}
     <div class="rbody">${achStrip(fresh)}
       <div class="kp3">${bio.rom != null ? `<div><span class="num">${bio.rom}<i>%</i></span><small>Rango</small></div>` : ''}${n >= 3 ? `<div><span class="num" style="color:${loss > .2 ? 'var(--pink)' : loss > .1 ? 'var(--amb)' : 'inherit'}">${Math.round(loss * 100)}<i>%</i></span><small>Caída de velocidad</small></div>` : ''}<div><span class="num">${(reps.reduce((a, r) => a + r.ecc, 0) / n).toFixed(1).replace('.', ',')}<i>s</i></span><small>Bajada</small></div></div>
-      ${qualityWarn()}
+      ${qualityWarn()}${backNote(reps)}
       <details class="more"><summary>Ver todas las medidas</summary>
       <div class="strip">
         <div><span class="num">${n}</span><small>reps analizadas, cada fotograma</small></div>
@@ -2536,7 +2566,7 @@ function endHold(ex, reps, date) {
       <div><span class="num">${tot.toFixed(0)} s</span><small>tiempo total en posición</small></div>
       <div><span class="num" style="color:${scoreCol(avg)}">${avg}</span><small>nota media de técnica</small></div>
       <div class="rec"><span class="num" style="color:var(--vio)">${esc(rec.t)}</span><small>recomendación</small></div></div>
-      ${qualityWarn()}<div class="recbox ${rec.k}"><span class="ic">${{ up: '↑', down: '↓', keep: '=' }[rec.k]}</span><span class="num">${esc(rec.t)}</span><p>${esc(rec.d)}</p></div>
+      ${qualityWarn()}${backNote(reps)}<div class="recbox ${rec.k}"><span class="ic">${{ up: '↑', down: '↓', keep: '=' }[rec.k]}</span><span class="num">${esc(rec.t)}</span><p>${esc(rec.d)}</p></div>
       ${next.length ? `<h3 class="o">Próxima sesión: ${next.length} ${next.length === 1 ? 'cosa' : 'cosas'}</h3><ol class="next">${next.map((x, i) => `<li><span class="num">${i + 1}</span><p><b>${esc(x.cue)}.</b> <span>Objetivo ${norm(x.c)}.</span></p></li>`).join('')}</ol>` : ''}
       <h3>Qué mostró cada intento</h3><div class="scroll"><table><thead><tr><th>Comprobación</th>${reps.map((_, i) => `<th>${i + 1}</th>`).join('')}<th>Objetivo</th></tr></thead><tbody>
       ${sum.map(x => `<tr><td>${esc(x.c.label)}</td>${x.vs.map((v, i) => `<td class="n" style="color:${COL[st(x.ss[i])]}">${fmt(v, x.c.u)}</td>`).join('')}<td class="c"><span class="dot" style="background:${COL[x.status]}"></span>${norm(x.c)}</td></tr>`).join('')}</tbody></table></div>
