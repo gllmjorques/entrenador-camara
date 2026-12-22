@@ -627,7 +627,8 @@ const FIG_FIX = { 'cruce-poleas-medio': 'fly', 'cruce-poleas-alto': 'flyhi', 'cr
   'press-pecho-maquina': 'seatpress', 'press-inclinado-maquina': 'seatpress', 'press-pecho-polea': 'cablepress', 'press-inclinado-polea': 'cablepress',
   'face-pull': 'facepull', 'posterior-maquina': 'revfly', 'posterior-polea': 'revflystand', 'elevaciones-frontales-polea': 'frontraise', 'gemelos-sentado': 'seatcalf',
   'curl-femoral-sentado': 'seatcurl', 'patada-gluteo-polea': 'kickback', 'kb-paseo-granjero': 'carry', 'kb-paseo-maleta': 'carry', encogimientos: 'shrug', hollow: 'hollow',
-  'curl-femoral-pie': 'standcurl', 'curl-nordico': 'nordic', 'nordico-suelo': 'nordic', ghr: 'nordic' };
+  'curl-femoral-pie': 'standcurl', 'curl-nordico': 'nordic', 'nordico-suelo': 'nordic', ghr: 'nordic',
+  'sentadilla-hack': 'hack', 'sentadilla-pendulo': 'hack', 'hack-pies-juntos': 'hack' };
 for (const e of EXERCISES) if (FIG_FIX[e.id]) e.fig = FIG_FIX[e.id];
 
 export const FIGURES = {

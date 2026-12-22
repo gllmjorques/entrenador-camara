@@ -1,8 +1,8 @@
 // Genera thumbs/*.webp (figura 3D de cada ejercicio, fondo transparente) y thumbs.js (medidas y línea de la espalda).
 // Volver a lanzarlo al añadir ejercicios o cambiar sus poses. Necesita Playwright con Chromium.
-// Uso: node scripts/miniaturas.cjs
+// Uso: node scripts/miniaturas.cjs [id…]  (con ids, solo regenera esos)
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
-const root = path.join(__dirname, '..'), T = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.css': 'text/css' };
+const only = process.argv.slice(2), root = path.join(__dirname, '..'), T = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.css': 'text/css' };
 const srv = http.createServer((q, s) => {
   const u = q.url.split('?')[0], f = path.join(root, u === '/' ? 'index.html' : u);
   fs.readFile(f, (e, b) => {
@@ -20,9 +20,11 @@ const srv = http.createServer((q, s) => {
     document.body.innerHTML = '<canvas id="c" style="position:fixed;left:0;top:0;width:1000px;height:1000px"></canvas>';
     const i = window.__i = new m.Demo3D(document.getElementById('c')); await i.ready; i.grid.visible = i.disc.visible = false;
     return window.__mini.EXERCISES.filter(e => !e.nodemo).map(e => e.id);
-  });
-  const out = path.join(root, 'thumbs'); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out);
-  const meta = {}; let bytes = 0;
+  }).then(l => only.length ? l.filter(id => only.includes(id)) : l);
+  const out = path.join(root, 'thumbs'); if (!only.length) fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
+  const meta = only.length ? (await import(path.join(root, 'thumbs.js'))).THUMBS : {};
+  for (const id of only) { delete meta[id + '-mal']; fs.rmSync(path.join(out, id + '-mal.webp'), { force: true }); }
+   let bytes = 0;
   for (const id of list) {
     const r = await p.evaluate(async id => {
       const { maniInner, EX_MUSCLES, EXERCISES } = window.__mini, V = window.__m.THREE.Vector3, Q = window.__m.THREE.Quaternion, i = window.__i;

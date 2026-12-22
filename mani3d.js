@@ -17,6 +17,7 @@ const MUS_BONES = {
 };
 const BASE = new THREE.Color('#58b6ee'), LIME = new THREE.Color('#c6ff3d'), RED = new THREE.Color('#ff2d55'), DARK = new THREE.Color('#0b1a33');
 
+const HACK_T = .3; // inclinación de la plataforma de la hack
 export class Demo3D {
   constructor(canvas) {
     this.canvas = canvas;
@@ -119,7 +120,7 @@ export class Demo3D {
       this.aim(B[m + 'Leg'], B[m + 'Foot'], T['k' + s], T['a' + s]);
       // pie: hacia delante de pie; con la pierna tumbada (flexiones, plancha), punta apoyada en el suelo
       const a = T['a' + s], dl = a.clone().sub(T['k' + s]).normalize();
-      this.aim(B[m + 'Foot'], B[m + 'Toe_End'], a, this.hang ? a.clone().add(dl.clone().multiplyScalar(.18)) : Math.abs(dl.y) < .55 ? a.clone().add(new THREE.Vector3(0, -.16, 0)).add(dl.multiplyScalar(.06)) : a.clone().add(new THREE.Vector3(0, -.03, .18)));
+      this.aim(B[m + 'Foot'], B[m + 'Toe_End'], a, this.hang ? a.clone().add(dl.clone().multiplyScalar(.18)) : this.fig === 'hack' ? a.clone().add(new THREE.Vector3(0, -.03 + .18 * HACK_T, .18)) : Math.abs(dl.y) < .55 ? a.clone().add(new THREE.Vector3(0, -.16, 0)).add(dl.multiplyScalar(.06)) : a.clone().add(new THREE.Vector3(0, -.03, .18)));
     }
     // apoyo: los pies (o lo que toque el suelo) a ras de suelo; colgado, las manos a la altura de la barra
     this.root.updateMatrixWorld(true);
@@ -301,6 +302,8 @@ export class Demo3D {
     if (['seatpress', 'revfly'].includes(fig)) for (const s of ['L', 'R']) add('hd' + s, cyl(.016, .13, metal));
     if (fig === 'seatcalf') add('knee', box(.5, .06, .16, dark));
     if (fig === 'legpress') add('plat', box(.6, .04, .5, iron));
+    // sentadilla hack: respaldo con hombreras y asas que sube y baja por dos raíles, y plataforma inclinada para los pies
+    if (fig === 'hack') { add('back', box(.4, .78, .07, dark)); add('hplat', box(.62, .04, .46, iron)); for (const s of ['L', 'R']) { add('rail' + s, cyl(.022, 1.5, metal)); add('sp' + s, box(.13, .09, .24, dark)); add('hd' + s, cyl(.016, .13, metal)); } }
   }
   place() {
     const B = this.B, P = this.P, wb = n => B[n].getWorldPosition(new THREE.Vector3()), V3 = THREE.Vector3;
@@ -351,6 +354,16 @@ export class Demo3D {
     if (P.shb) { const top = sh.y - .14; P.shb.position.set(sh.x, top, sh.z); yaw(P.shb, lat); floor(P.shb, top); }
     if (P.seat) { const kn = wb('LeftLeg').add(wb('RightLeg')).multiplyScalar(.5), c = hips.clone().lerp(kn, .3), top = hips.y - .12; P.seat.position.set(c.x, top, c.z); yaw(P.seat, fwd.clone().setY(0)); floor(P.seat, top); }
     if (P.back) { P.back.position.copy(hips).add(up.clone().multiplyScalar(.33)).add(fwd.clone().multiplyScalar(-.15)); P.back.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(lat, up, fwd)); }
+    if (P.hplat) {
+      const f = fwd.clone().setY(0).normalize(), ft = wb('LeftFoot').add(wb('RightFoot')).add(wb('LeftToe_End')).add(wb('RightToe_End')).multiplyScalar(.25), n = Y.clone().add(f.clone().multiplyScalar(-HACK_T)).normalize(), q = new THREE.Matrix4();
+      P.hplat.position.copy(ft).add(n.clone().multiplyScalar(-.075)); P.hplat.quaternion.setFromRotationMatrix(q.makeBasis(new V3().crossVectors(n, new V3().crossVectors(lat, n)).normalize(), n, new V3().crossVectors(lat, n).normalize()));
+      // los raíles no se mueven: pasan por detrás del respaldo y llegan al suelo
+      const b = P.back.position.clone().add(fwd.clone().multiplyScalar(-.07)), g = b.clone().add(up.clone().multiplyScalar(-b.y / up.y));
+      for (const [s, k] of [['L', -1], ['R', 1]]) {
+        P['rail' + s].position.copy(g).add(up.clone().multiplyScalar(.75)).add(lat.clone().multiplyScalar(k * .15)); orient(P['rail' + s], up, Y);
+        P['sp' + s].position.copy(wb(k > 0 ? 'LeftArm' : 'RightArm')).add(up.clone().multiplyScalar(.11)).add(lat.clone().multiplyScalar(-k * .03)); P['sp' + s].quaternion.copy(P.back.quaternion);
+      }
+    }
     if (P.plat) { const ft = wb('LeftToe_End').add(wb('RightToe_End')).multiplyScalar(.5).lerp(wb('LeftFoot').add(wb('RightFoot')).multiplyScalar(.5), .5), n = hips.clone().sub(ft).normalize(); P.plat.position.copy(ft).add(n.clone().multiplyScalar(-.06)); P.plat.quaternion.setFromUnitVectors(Y, n); }
   }
   frame(out, mus) {

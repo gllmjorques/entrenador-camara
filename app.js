@@ -334,7 +334,7 @@ function renderWeek() {
   const wk = pos.week - 1, k = nd % p.days, before = p.phases.slice(0, pos.pi).reduce((a, f) => a + f.weeks, 0), S0 = pos.phase.sessions, done = workouts().filter(w => w.prog === p.id);
   const rows = Array.from({ length: p.days }, (_, i) => {
     const s = S0[((wk - before) * p.days + i) % S0.length], dn = sDay(s.name), let1 = dn ? (dn === 'Miércoles' ? 'X' : dn[0]) : i + 1, w = i < k ? done.at(-(k - i) - (dt ? 1 : 0)) : null, info = `${s.items.length} ejercicios, ${sessionMinutes(s)} min`;
-    if (i === k) { const ids = s.items.map(x => x.ex), f = ids.find(hasLine) || ids.find(hasFig); return `<li class="now"><div><span class="dl num">${let1}</span><h2>${esc(sName(s.name))}</h2><p>${dt ? 'Hecho hoy' : info}</p><button class="btn pri" ${dt ? `data-rep="${dt.ts}">Ver informe` : `id="pwStart">${store.get('wo', null) ? 'Continuar' : 'Empezar'}`}</button></div>${f ? fig3(f, { eager: true }) : ''}</li>`; }
+    if (i === k) { const ids = s.items.map(x => x.ex), f = ids.find(hasLine) || ids.find(hasFig); return `<li class="now"><div><span class="dl num">${let1}</span><h2>${esc(sName(s.name))}</h2><p>${dt ? 'Hecho hoy' : info}</p><button class="btn pri" ${dt ? `data-rep="${dt.ts}">Ver informe` : `id="pwStart">${store.get('wo', null) ? 'Continuar' : 'Empezar'}`}</button></div>${f ? fig3(f, { line: true, eager: true }) : ''}</li>`; }
     return `<li class="${i < k ? 'done' : ''}"${w ? ` data-rep="${w.ts}" role="button" tabindex="0" aria-label="Ver informe de ${esc(w.name)}"` : ''}><span class="dl num">${let1}</span><div><b>${esc(sName(s.name))}</b><span>${w ? `${s.items.length} ejercicios, ${Math.max(1, Math.round(w.dur / 60000))} min` : info}</span></div>${i < k ? `<span class="num sc" style="color:${w?.tech != null ? scoreCol(w.tech) : 'var(--lime)'}">${w?.tech ?? ICON.check}</span>` : ''}</li>`;
   }).join('');
   box.innerHTML = `<div class="pwh"><h1 class="pgt">Semana ${pos.week} de ${pos.total}</h1><button class="rbtn" id="pwMore" aria-label="Ver el programa completo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></div><p class="lead">${esc(p.name)}, fase de ${esc(pos.phase.name.toLowerCase())}</p>
@@ -2067,7 +2067,7 @@ function drawMarkers(m, mirror, t = 0) {
   });
 }
 /* ---------- Ángulos etiquetados en directo: cajita junto a cada articulación con su valor y su estado ---------- */
-const TAG_SQUAT = new Set(['squat', 'ohs', 'lunge', 'pistol', 'clean', 'snatch', 'jerk', 'legpress']);
+const TAG_SQUAT = new Set(['squat', 'ohs', 'lunge', 'pistol', 'clean', 'snatch', 'jerk', 'legpress', 'hack']);
 const TAG_HINGE = new Set(['deadlift', 'rdl', 'pull', 'swing']);
 const TAG_STAND = new Set(['curl', 'pushdown', 'facepull', 'revflystand', 'press']);
 const TAG_LINE = new Set(['pushup', 'plank', 'handstand', 'frontlever', 'planche']);
@@ -2826,7 +2826,7 @@ function renderDemo(ex) {
 /* ---------- Maniquí 3D de la demo ---------- */
 // Ángulo de cámara por figura: 0 = de frente, 90 = de perfil. ex.ang lo sobreescribe.
 const MANI_ANG = { squat: 35, ohs: 30, swing: 115, rdl: 50, deadlift: 125, pull: 70, press: 25, raise: 20, pullup: 20, pulldown: 25, bench: 55, curl: 30, pushdown: 35, frenchpress: 60,
-  row: 55, cablerow: 60, invrow: 60, pushup: 55, dip: 40, pike: 60, lunge: 40, pistol: 45, legpress: 65, legext: 65, legcurl: 65, thrust: 60, bridge: 60, plank: 55, lsit: 55,
+  row: 55, cablerow: 60, invrow: 60, pushup: 55, dip: 40, pike: 60, lunge: 40, pistol: 45, legpress: 65, hack: 55, legext: 65, legcurl: 65, thrust: 60, bridge: 60, plank: 55, lsit: 55,
   handstand: 45, frontlever: 60, planche: 55, muscleup: 55, snatch: 75, clean: 75, calf: 40, legraise: 55, jerk: 70, adduct: 25, abduct: 25,
   fly: 18, flyhi: 18, flylo: 18, cablepress: 50, seatpress: 55, seatfly: 40, revfly: 150, revflystand: 150, facepull: 60, frontraise: 55, seatcalf: 70, seatcurl: 65, kickback: 55, carry: 20, shrug: 15, hollow: 60, standcurl: 70, nordic: 75 };
 const SEAT3 = (kx, ax) => { const j = { h: [0, 22, -4] }; for (const [s, g] of [['L', -1], ['R', 1]]) Object.assign(j, { ['s' + s]: [7.2 * g, 32, -5], ['e' + s]: [10 * g, 46, -3], ['w' + s]: [11 * g, 58, 1], ['h' + s]: [4.6 * g, 60, 0], ['k' + s]: [kx * g, 61, 18], ['a' + s]: [ax * g, 78, 21] }); return { j3: j }; };
@@ -2840,7 +2840,12 @@ const STAND0 = (lean = 2) => { const j = { h: [0, 12, lean + 1] }; for (const [s
 const SEAT0 = (lean = -5) => { const j = SEAT3(6, 6).j3; j.h = [0, 22, lean + 1]; for (const s of ['L', 'R']) j['s' + s][2] = lean; return j; };
 const STANDA = (du, df, lean) => ARM3(STAND0(lean), du, df), SEATA = (du, df, lean) => ARM3(SEAT0(lean), du, df);
 const SEATCALF = up => { const j = SEAT3(6, 6).j3; for (const s of ['L', 'R']) { j['k' + s][1] -= up; j['a' + s][1] -= up; j['w' + s] = [j['k' + s][0], j['k' + s][1] - 2, j['k' + s][2] - 2]; j['e' + s] = [j['s' + s][0] * 1.4, 46, 4]; } return { j3: j }; };
+// sentadilla hack: espalda en el respaldo inclinado 30°, que se desliza por los raíles; pies fijos en la plataforma y manos en las asas de los hombros
+const HACK = (hip, kn) => { const [y, z] = hip, u = [-.866, -.5], at = (d, f = 0) => [y + u[0] * d - f * .5, z + u[1] * d + f * .866], j = { h: [0, ...at(38, 1)] };
+  for (const [s, g] of [['L', -1], ['R', 1]]) Object.assign(j, { ['s' + s]: [7.2 * g, ...at(28)], ['e' + s]: [12 * g, ...at(16, 5)], ['w' + s]: [9.5 * g, ...at(26, 12)], ['h' + s]: [4.6 * g, y, z], ['k' + s]: [6 * g, ...kn], ['a' + s]: [5.6 * g, 86, 19] });
+  return { j3: j }; };
 const MANI_3D = {
+  hack: [HACK([57.3, -6.5], [67.9, 10.4]), HACK([72, 2], [66, 21])],
   adduct: [SEAT3(17, 18), SEAT3(5.5, 5.5)], abduct: [SEAT3(5.5, 5.5), SEAT3(17, 18)],
   // cruce de poleas a media altura, desde arriba y desde abajo: brazos casi rectos, se juntan delante
   fly: [STANDA([.25, .3, 1], [-.8, .05, 1], 3), STANDA([1, .25, -.1], [1, .05, .25], 3)],
@@ -2926,6 +2931,7 @@ function mani3D(p, front, fig, eq, grip) {
 }
 // Avisos de técnica por fase [articulación, texto] y error típico (pose modificada, en rojo)
 const MANI_CUES = {
+  hack: { 1: ['k', 'Rodillas en línea con los pies'], 2: ['hip', 'Espalda y cadera pegadas al respaldo'], 3: ['a', 'Empuja con todo el pie'] },
   squat: { 1: ['k', 'Rodillas hacia fuera'], 2: ['hip', 'Cadera a la altura de la rodilla'], 3: ['s', 'Pecho arriba, empuja el suelo'] },
   bench: { 1: ['w', 'Baja controlado al pecho'], 2: ['e', 'Codos a unos 45°'], 3: ['w', 'Empuja en línea recta'] },
   deadlift: { 0: ['s', 'Espalda neutra, barra pegada'], 1: ['hip', 'Empuja el suelo con las piernas'], 2: ['hip', 'Bloquea la cadera arriba'], 3: ['w', 'Barra pegada a las piernas'] },
@@ -2982,6 +2988,7 @@ const outJ = (j, d, useB = true) => (n, q, b) => n === j + 'L' ? [q[0] - d * (us
 const allJ = (...fs) => (n, q, b) => fs.reduce((r, f) => f(n, r, b), q);
 const UPPER = /^[sew][LR]$|^h$/;
 const MANI_ERR = {
+  hack: { t: 'Rodillas hacia dentro', j: ['kL', 'kR'], at: 'k', c: 1, mod: outJ('k', -3, false) },
   squat: { t: 'Rodillas hacia dentro', j: ['kL', 'kR'], at: 'k', mod: outJ('k', -3.6) },
   bench: { t: 'Codos demasiado abiertos', j: ['eL', 'eR'], at: 'e', mod: allJ(outJ('e', 4.5), mvJ(/^e[LR]$/, 0, -1.5, 2)) },
   deadlift: { t: 'Espalda redondeada', j: ['torso'], at: 's', curve: b => -2.8 * b, mod: (n, q, b) => UPPER.test(n) ? [q[0], q[1] + 2.6 * b, q[2] + (n === 'h' ? 2.4 : 1.2) * b] : q },

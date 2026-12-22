@@ -88,10 +88,10 @@ h1,h2,.today-c h2,.pcard h3,.phero h1,.wohead h2,.fin h1,.chead h2,.demo .dh h3{
 .wkl li>div{flex:1;min-width:0}.wkl li b{display:block;font-weight:600;font-size:18px;line-height:1.25}.wkl li div span:not(.dl){color:var(--mute);font-size:15px}
 .wkl .dl{font-size:30px;width:26px;color:var(--mute)}.wkl .done .dl{color:var(--cy)}
 .wkl .sc{font-size:34px}.wkl .sc svg{width:26px;height:26px}
-.wkl .now{position:relative;overflow:hidden;background:var(--cy);color:var(--k);margin:0 calc(var(--px)*-1);padding:18px var(--px);min-height:224px;border:0;align-items:flex-start}
-.wkl .now .dl{color:inherit;display:block}.wkl .now h2{font-size:38px;margin:4px 0 6px;max-width:5.6em}.wkl .now p{margin:0 0 18px;font-weight:600}.wkl .now>div{position:relative;z-index:1}
-.wkl .now .btn{background:var(--k);color:var(--cy);min-width:150px;justify-content:center}
-.wkl .now .fig3{position:absolute;right:12px;bottom:10px;height:188px;max-width:56%}.wkl .now .fig3 img{height:100%;width:100%;object-fit:contain;object-position:right bottom;filter:brightness(.32) saturate(.6)}
+.wkl .now{position:relative;overflow:hidden;background:linear-gradient(#10204a,#0b1226);box-shadow:inset 4px 0 var(--cy);color:var(--ink);margin:0 calc(var(--px)*-1);padding:18px var(--px);min-height:224px;border:0;align-items:flex-start}
+.wkl .now .dl{color:var(--cy);display:block}.wkl .now h2{font-size:38px;margin:4px 0 6px;max-width:5.6em}.wkl .now p{margin:0 0 18px;font-weight:600}.wkl .now>div{position:relative;z-index:1}
+.wkl .now .btn{background:var(--cy);color:var(--k);min-width:150px;justify-content:center}
+.wkl .now .fig3{position:absolute;right:12px;bottom:10px;height:188px;max-width:50%}.wkl .now .fig3 img{height:100%;width:100%;object-fit:contain;object-position:right bottom}
 @media(min-width:761px){.wkl .now{margin:0;border-radius:20px;padding:22px}}
 
 /* Ejercicios */
