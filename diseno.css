@@ -110,9 +110,8 @@ h1,h2,.today-c h2,.pcard h3,.phero h1,.wohead h2,.fin h1,.chead h2,.demo .dh h3{
 
 /* Progreso */
 .wkback{display:flex;justify-content:space-between;margin-top:22px}.wkb2{display:flex;justify-content:space-between;margin-top:10px;font-size:26px}
-#prZones h2,#prUp h2{font-size:28px;margin:32px 0 10px}
+#prZones h2,#kgEvo h2{font-size:28px;margin:32px 0 10px}
 .zrow{display:grid;grid-template-columns:minmax(90px,34%) 1fr 36px;gap:12px;align-items:center;min-height:40px;font-weight:600}.zrow i{height:10px;border-radius:5px;background:var(--s2);overflow:hidden}.zrow b{display:block;height:100%;border-radius:5px}.zrow .num{font-size:26px;text-align:right}
-#prUp button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:54px;background:none;border:0;border-bottom:1px solid var(--s2);color:inherit;text-align:left;cursor:pointer;font-weight:600}#prUp button span:last-child{color:var(--mute);white-space:nowrap}#prUp .num{color:var(--cy);font-size:26px}
 #prSub{margin:32px 0 10px}
 
 /* Entreno: un ejercicio por pantalla */
@@ -226,3 +225,36 @@ h1,h2,.today-c h2,.pcard h3,.phero h1,.wohead h2,.fin h1,.chead h2,.demo .dh h3{
 .wodate{font-size:16px!important}.wodate input{font:600 16px Barlow,sans-serif!important;min-height:46px;border-radius:12px!important;border-color:transparent!important;background:var(--s2)!important}
 /* Diálogos con formulario (perfil y «Tus medidas»): botones separados de las casillas y a lo ancho */
 .ob .cta{display:grid;gap:8px;margin-top:24px}.ob .cta .btn{width:100%;justify-content:center;min-height:52px;margin:0}
+
+/* Tus pesos: resumen en Progreso, lista completa y pantalla de cada ejercicio */
+#kgEvo h2{margin-bottom:0}
+.up{color:var(--cy)}.down{color:var(--amb)}
+.kgsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.kgsum button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border:0;border-radius:14px;background:var(--s1);color:var(--mute);font-weight:600;cursor:pointer}.kgsum b{font-size:32px;line-height:1}.kgsum button:disabled{cursor:default}.kgsum button:disabled b{color:var(--dim)}
+.kgrows{margin-top:8px}
+.kgrow{display:grid;grid-template-columns:minmax(0,1fr) 62px minmax(84px,auto);gap:12px;align-items:center;width:100%;min-height:66px;padding:8px 0;border:0;border-bottom:1px solid var(--s2);background:none;color:inherit;text-align:left;cursor:pointer}
+.kgrow:last-child{border-bottom:0}.kgrow .nm{font-weight:600;line-height:1.2}.kgsp{display:block;width:62px;height:30px}
+.kgrow .v{text-align:right;white-space:nowrap}.kgrow .v b{display:block;font-size:25px}.kgrow small{font-size:15px;font-weight:600;color:var(--mute)}.kgrow small.up{color:var(--cy)}.kgrow small.down{color:var(--amb)}
+.kgmore{width:100%;justify-content:center;min-height:52px;margin-top:12px}
+.kgdlg{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;overflow-y:auto;overscroll-behavior:contain}
+.kgbar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) var(--px) 10px;background:var(--bg)}.kgbar .btn{min-height:46px}#kgPin[aria-pressed=true]{color:var(--cy)}
+.kgbody{max-width:720px;margin:0 auto;padding:10px var(--px) calc(40px + env(safe-area-inset-bottom))}
+.kgbody .search{display:block;max-width:none;margin:16px 0 0}.kgbody .search input{width:100%;min-height:50px;border-radius:14px;border-color:transparent;background:var(--s1);font-size:17px}
+#kgTabs[hidden]{display:none}
+#kgAll{margin-top:14px}
+.kggrp{border-bottom:1px solid var(--s2)}.kggrp summary{display:flex;align-items:center;gap:10px;min-height:60px;cursor:pointer;list-style:none;font-size:18px}.kggrp summary::-webkit-details-marker{display:none}
+.kggrp summary span{color:var(--mute);font-weight:600}.kggrp summary::after{content:"";margin-left:auto;margin-right:6px;width:9px;height:9px;border:solid var(--mute);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}.kggrp[open] summary::after{transform:rotate(-135deg)}
+.kggrp .kgrows{margin:0 0 10px;padding-left:14px}
+.kgnow{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin-top:18px}.kgnow b{font-size:64px}.kgnow span,.kgmsg{color:var(--mute);font-weight:600}.kgmsg{margin:4px 0 0}
+.kgper{display:grid;grid-template-columns:repeat(4,1fr);margin-top:18px}.kgper button{min-height:44px;padding:0 4px}
+.kgc{display:block;width:100%;height:auto;margin-top:18px;touch-action:manipulation;cursor:pointer}.kgc text{font:500 13px Barlow,sans-serif;fill:var(--mute)}
+.kgleg{margin:8px 0 0;color:var(--mute);font-size:15px}.kgleg i{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--cy);margin-right:7px}
+.kgfacts{margin:22px 0 0}.kgfacts>div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--s2)}.kgfacts dt{font-weight:600}.kgfacts dd{margin:0;text-align:right}.kgfacts dd b{font-size:25px}.kgfacts dd span{margin-left:10px;color:var(--mute)}
+.kgbody h2{font-size:28px;margin:32px 0 0}.kgmon{margin:18px 0 2px;font:600 15px Barlow,sans-serif;color:var(--mute)}
+.kgses{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;min-height:50px;padding:6px 0;border-bottom:1px solid var(--s2)}.kgses>span:first-child{color:var(--mute);font-weight:600}.kgses .st{display:flex;flex-wrap:wrap;gap:4px 14px}.kgses i{font:600 21px "Barlow Condensed",sans-serif}.kgses small{color:var(--mute);font-size:17px}.kgses em{font-style:normal;font-weight:600;font-size:15px;color:var(--cy)}
+.kgday summary{min-height:72px;padding:8px 0}.kgday summary b{display:block;line-height:1.2}.kggrp summary .st{display:flex;flex-wrap:wrap;gap:0 12px;margin-top:4px;font-size:15px}.kggrp .st i{font-style:normal}.kgday .kgrows{padding-left:0}
+.kgdays{margin-top:10px;border-top:1px solid var(--s2)}.kgout{margin:26px 0 0;font-size:22px}
+.kgrow.none{grid-template-columns:minmax(0,1fr) auto;cursor:default}.kgrow.none .nm{color:var(--mute)}.kgrow.none small{color:var(--dim)}
+.kgexp{display:block;margin:8px 0 0 auto;min-height:44px;padding:0;border:0;background:none;color:var(--cy);font-weight:600;cursor:pointer}.kgexp+.kgdays{margin-top:0}
+.kgrow.none{min-height:48px}
+@media(max-width:360px){.kgsum button{gap:6px;font-size:15px}.kgsum b{font-size:28px}}

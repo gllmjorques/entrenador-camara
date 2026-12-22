@@ -717,19 +717,8 @@ dialog.sm{width:min(720px,96vw)}
 .nctag{display:inline-block;margin-top:3px;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);border:1px solid var(--line,#ffffff22);border-radius:6px;padding:1px 6px}
 .tq.nc{visibility:hidden}
 .morenc{display:block;width:100%;margin:12px 0 4px;padding:13px;border-radius:12px;border:1px dashed #22e3ff55;background:#22e3ff0d;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}.morenc:hover{background:#22e3ff1a}
-.kgp{margin-top:12px}
-.kgsel{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--s2);color:var(--ink);padding:0 12px;font:600 18px "Barlow Condensed";margin-bottom:12px}
-.kgk{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
-.kgk div{background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-.kgk b{display:block;font:700 24px "Barlow Condensed";color:var(--cy);line-height:1.1}
-.kgk small{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
-.kgk .dn b{color:#ff5a7a}
-.kgc{width:100%;height:auto;display:block}
-.kgleg{display:flex;gap:14px;font-size:12px;color:var(--mute);margin:6px 0 10px}
-.kgleg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 #records tr[data-kgex]{cursor:pointer}
 #records tr[data-kgex]:hover td{color:var(--cy)}
-@media(max-width:520px){.kgk{grid-template-columns:repeat(2,1fr)}}
 .dph.bad{color:#ff2d55!important}
 .calw{display:flex;flex-direction:column;gap:12px}
 .calv{position:relative;background:#05080f;border:1px solid var(--line);border-radius:14px;overflow:hidden;aspect-ratio:3/4;max-height:52vh}
@@ -972,7 +961,7 @@ body:not(.live) .angstrip{display:none}
   <section id="v-progress" data-view hidden>
     <div id="prBack"></div>
     <div id="prZones"></div>
-    <div id="prUp"></div>
+    <div id="kgEvo"></div>
     <p class="note" id="prSub"></p>
     <div class="pkpis" id="prKpis"></div>
     <div class="card" id="prHist" style="padding:14px 4px 6px;margin-top:12px"></div>
@@ -987,7 +976,6 @@ body:not(.live) .angstrip{display:none}
       <div class="panel"><h3>Récords <span>1RM estimado</span></h3><div id="records"></div></div>
       <div class="panel"><h3>Técnica por disciplina <span>nota media</span></h3><div id="techDisc"></div></div>
     </div>
-    <div class="panel kgp" id="kgPanel"><h3>Evolución de pesos <span>kg por ejercicio</span></h3><div id="kgEvo"></div></div>
     <div class="pgrid2">
       <div class="panel"><h3>Músculos trabajados <span>esta semana</span></h3><div id="bodyWeek"></div></div>
       <div class="panel"><h3>Rangos <span>tu nivel por músculo</span></h3>
@@ -1198,6 +1186,16 @@ body:not(.live) .angstrip{display:none}
     <div class="setup" style="margin:0"><label>Altura (cm)<input name="h" type="number" inputmode="numeric" min="120" max="230" placeholder="175"></label><label>Peso (kg)<input name="bw" type="number" inputmode="decimal" min="30" max="250" placeholder="75"></label><label>Edad<input name="age" type="number" inputmode="numeric" min="12" max="99" placeholder="30"></label></div>
     <div class="cta"><button class="btn pri big" value="cal">Guardar y calibrar</button><button class="btn big" value="ok">Guardar</button><button class="btn ghost" value="skip" formnovalidate>Ahora no</button></div>
   </form>
+</dialog>
+<dialog id="kgList" class="kgdlg" aria-labelledby="kgListT">
+  <div class="kgbar"><button type="button" class="btn" id="kgListX">Volver</button></div>
+  <div class="kgbody"><h1 class="pgt" id="kgListT">Tus pesos</h1>
+    <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="kgQ" type="search" placeholder="Buscar ejercicio o músculo" aria-label="Buscar ejercicio o músculo"></label>
+    <div class="libtabs" id="kgTabs" role="group" aria-label="Qué ejercicios ver"></div><div id="kgAll"></div></div>
+</dialog>
+<dialog id="kgEx" class="kgdlg" aria-labelledby="kgExT">
+  <div class="kgbar"><button type="button" class="btn" id="kgExX">Volver</button><button type="button" class="btn" id="kgPin" aria-pressed="false">Fijar en Progreso</button></div>
+  <div class="kgbody" id="kgExB"></div>
 </dialog>
 <div id="printRep" aria-hidden="true"></div>
 
