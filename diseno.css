@@ -258,3 +258,6 @@ h1,h2,.today-c h2,.pcard h3,.phero h1,.wohead h2,.fin h1,.chead h2,.demo .dh h3{
 .kgexp{display:block;margin:8px 0 0 auto;min-height:44px;padding:0;border:0;background:none;color:var(--cy);font-weight:600;cursor:pointer}.kgexp+.kgdays{margin-top:0}
 .kgrow.none{min-height:48px}
 @media(max-width:360px){.kgsum button{gap:6px;font-size:15px}.kgsum b{font-size:28px}}
+
+/* Progreso: la misma separación entre todas las tarjetas */
+#cmpPanel{margin-top:12px}#v-progress .pkpis{gap:12px}#v-progress .hwcard{margin-bottom:12px}
