@@ -7,7 +7,7 @@ const srv = http.createServer((q, s) => {
   const u = q.url.split('?')[0], f = path.join(root, u === '/' ? 'index.html' : u);
   fs.readFile(f, (e, b) => {
     if (e) { s.writeHead(404); return s.end(); }
-    if (u === '/app.js') b = b + '\n;window.__mini={maniInner,EX_MUSCLES,EXERCISES};';
+    if (u === '/app.js') b = b + '\n;window.__mini={maniInner,EX_MUSCLES,EXERCISES,DEMO_OF};';
     if (u === '/mani3d.js') b = String(b).replace('const grid = ', 'const grid = this.grid = ').replace('const disc = ', 'const disc = this.disc = ') + '\nexport { THREE };';
     s.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); s.end(b);
   });
@@ -28,7 +28,7 @@ const srv = http.createServer((q, s) => {
   for (const id of list) {
     const r = await p.evaluate(async id => {
       const { maniInner, EX_MUSCLES, EXERCISES } = window.__mini, V = window.__m.THREE.Vector3, Q = window.__m.THREE.Quaternion, i = window.__i;
-      const e0 = EXERCISES.find(e => e.id === id), side = ['deadlift', 'rdl', 'pull', 'row', 'swing'].includes(e0.fig), bent = !!e0.spine && (side || e0.fig === 'squat');
+      const e0 = EXERCISES.find(e => e.id === id), side = ['deadlift', 'rdl', 'pull', 'row', 'swing'].includes(e0.fig) && !window.__mini.DEMO_OF[id], bent = !!e0.spine && (side || e0.fig === 'squat');
       const ex = side ? { ...e0, ang: 90 } : e0, res = {};
       const shot = async bad => {
         i.exId = null; i.camFit = null; i.painted = null; const o = {};

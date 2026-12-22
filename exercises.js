@@ -214,6 +214,23 @@ const T = {
     ],
     spine: !o.body,
   }),
+  // pullover en polea: brazos casi rectos y tronco inclinado (es la postura correcta, no se penaliza); la rep la marca el ángulo del brazo con el tronco
+  armPull: () => ({
+    view: 'lateral', camera: 'Cámara de perfil, cuerpo entero visible con los brazos estirados.',
+    start: 145, end: 50, concentricFirst: true, need: ['sh', 'el', 'wr', 'hip', 'kn'], spd: 'wr', phases: ['Estirado', 'Tirón', 'Muslos', 'Vuelta'],
+    metrics(P) { const s = sideOf(P); return { s, arm: ang(s.hip, s.sh, s.wr), elbow: ang(s.sh, s.el, s.wr), torso: tilt(s.hip, s.sh) }; },
+    sig: m => m.arm, fig: 'pulldown',
+    show: [['arm', 'Brazo respecto al tronco', '°', 'sh'], ['elbow', 'Codo', '°', 'el'], ['torso', 'Inclinación del tronco', '°', 'hip']],
+    checks: [
+      C('stretch', 'Estiramiento arriba (brazo)', 2, R => R.max('arm'), 130, 108, '°', 'Deja subir los brazos hasta estirar el dorsal'),
+      C('pull', 'Manos hasta los muslos (brazo)', 3, R => R.min('arm'), 45, 65, '°', 'Lleva las manos hasta los muslos'),
+      C('elbow', 'Brazos casi rectos (codo)', 2, R => R.min('elbow'), 140, 110, '°', 'No dobles los codos: tira con el dorsal, no con los tríceps'),
+      C('torso', 'Tronco sin balanceo', 1, R => R.range('torso'), 25, 45, '°', 'No subas y bajes el tronco para mover el peso'),
+      ...backChecks(),
+      ecc(1.2, 0.5, 'Sube más lento, controlando la vuelta'),
+    ],
+    spine: true,
+  }),
   elbow: o => ({
     view: 'lateral', camera: o.camera ?? 'Cámara de perfil, de rodillas para arriba.',
     start: o.start ?? 155, end: o.end ?? 55, concentricFirst: true, need: ['sh', 'el', 'wr', 'hip'], spd: 'wr', phases: o.phases ?? ['Abajo', 'Subida', 'Arriba', 'Bajada'],
@@ -547,7 +564,7 @@ G('jalon', { id: 'jalon-neutro', name: 'Jalón con agarre neutro', level: 'Princ
 G('jalon', { id: 'jalon-supino', name: 'Jalón con agarre supino', level: 'Principiante', tips: ['Palmas hacia ti, a la anchura de los hombros', 'Codos hacia las costillas', 'Sube controlando'] });
 G('jalon', { id: 'jalon-una-mano', name: 'Jalón a una mano', level: 'Intermedio', tips: ['Codo hacia la cadera', 'Estira del todo arriba', 'Sin girar el tronco'] });
 G('jalon', { id: 'jalon-maquina', name: 'Jalón en máquina', equip: 'máquina', level: 'Principiante', tips: ['Ajusta el rodillo a los muslos', 'Tira con los codos, no con las manos', 'Sube despacio'] });
-G('jalon', { id: 'pullover-polea', name: 'Pullover en polea', level: 'Intermedio', muscles: 'Dorsal, tríceps (cabeza larga)', camera: 'Cámara de perfil, cuerpo entero visible.', tips: ['Brazos casi rectos, cadera atrás', 'Lleva la barra hasta los muslos', 'Siente el dorsal, no los tríceps'] });
+G('jalon', { ...T.armPull(), id: 'pullover-polea', name: 'Pullover en polea', level: 'Intermedio', muscles: 'Dorsal, tríceps (cabeza larga)', tips: ['Con cuerda: cadera atrás y tronco inclinado', 'Brazos casi rectos, lleva la cuerda hasta los muslos', 'Siente el dorsal, no los tríceps'] });
 G('remo-polea', { id: 'remo-polea-una-mano', name: 'Remo en polea a una mano', level: 'Principiante', tips: ['Tira del codo hacia la cadera', 'Estira el dorsal al volver', 'Tronco quieto'] });
 G('remo-polea', { id: 'remo-polea-abierto', name: 'Remo en polea con agarre abierto', level: 'Principiante', muscles: 'Espalda alta, deltoides posterior, trapecio', tips: ['Barra larga y codos abiertos', 'Lleva la barra al pecho', 'Junta las escápulas'] });
 G('remo-t', { id: 'remo-t-apoyado', name: 'Remo en T con pecho apoyado', equip: 'máquina', level: 'Principiante', tips: ['Pecho pegado al apoyo', 'Codos hacia atrás y escápulas juntas', 'Baja hasta estirar del todo'] });
