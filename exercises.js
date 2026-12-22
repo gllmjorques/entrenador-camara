@@ -34,32 +34,65 @@ function both(P) {
 const C = (id, label, w, m, g, b, u, cue) => ({ id, label, w, m, g, b, u, cue });
 
 // Curvatura de la espalda con la silueta (máscara de segmentación) en vista de perfil.
-// MediaPipe no da puntos de la columna: se busca el borde de la espalda en 11 alturas entre hombro y cadera
-// y se mide cuánto se separa de la recta que une sus extremos. + = espalda redondeada (hacia atrás), − = zona lumbar arqueada.
+// MediaPipe no da puntos de la columna: se busca el borde de la espalda en 15 alturas entre hombros y cadera y se ajusta una
+// parábola. curv = cuánto sobresale el centro respecto a los extremos, en cm: + redondeada, − lumbar arqueada.
+// Una espalda neutra NO es recta (tiene la curva lumbar), así que curv se compara siempre con la neutra de cada persona:
+// NEUTRAL es solo la de partida, hasta medir la suya de pie (learnNeutral en app.js).
+// Cada cm equivale a unos 9-10° de flexión de columna. Medido con el modelo 3D (scripts/precision-espalda.cjs).
+export const NEUTRAL = -3.5;
+const segDist = (p, a, b) => { const x = b.x - a.x, y = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y) / (x * x + y * y || 1))); return Math.hypot(p.x - a.x - x * t, p.y - a.y - y * t); };
+// circunferencia que mejor pasa por unos puntos
+function circleFit(q) {
+  const n = q.length, mx = q.reduce((a, p) => a + p.x, 0) / n, my = q.reduce((a, p) => a + p.y, 0) / n; let uu = 0, uv = 0, vv = 0, a = 0, b = 0;
+  for (const p of q) { const u = p.x - mx, v = p.y - my, r = u * u + v * v; uu += u * u; uv += u * v; vv += v * v; a += u * r; b += v * r; }
+  const D = uu * vv - uv * uv; if (Math.abs(D) < 1e-6) return null;
+  const x = (a * vv - b * uv) / D / 2, y = (b * uu - a * uv) / D / 2; return { x: x + mx, y: y + my, r: Math.sqrt(x * x + y * y + (uu + vv) / n) };
+}
+// parábola h(u) = a + b·u + c·u² por mínimos cuadrados, u de −1 (hombros) a 1 (cadera)
+function parabola(q) {
+  const s = [0, 0, 0, 0, 0], y = [0, 0, 0]; for (const p of q) { let w = 1; for (let e = 0; e < 5; e++) { s[e] += w; if (e < 3) y[e] += w * p.h; w *= p.u; } }
+  const A = [[s[0], s[1], s[2], y[0]], [s[1], s[2], s[3], y[1]], [s[2], s[3], s[4], y[2]]];
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) { const f = A[j][i] / A[i][i]; for (let e = i; e < 4; e++) A[j][e] -= f * A[i][e]; }
+  const c = A[2][3] / A[2][2], b = (A[1][3] - A[1][2] * c) / A[1][1], a = (A[0][3] - A[0][1] * b - A[0][2] * c) / A[0][0]; return { a, b, c };
+}
+// null = en este fotograma no se puede medir bien (girado, tapado por un disco o un brazo…); mejor no medir que dar un dato falso
 export function backCurve(P, mask, W, H) {
   if (!mask) return null;
   const s = sideOf(P); if (s.sh.v < .5 || s.hip.v < .5) return null;
-  const ear = s.ear, ax = s.hip.x - s.sh.x, ay = s.hip.y - s.sh.y, L = Math.hypot(ax, ay); if (L < 20) return null;
+  const S0 = mid(P[11], P[12]), H0 = mid(P[23], P[24]), ax = H0.x - S0.x, ay = H0.y - S0.y, len = Math.hypot(ax, ay); if (len < 20) return null;
+  if (dist(P[11], P[12]) / len > .36) return null; // girado más de ~25°: el borde ya no es el de la espalda
+  const K = TORSO_CM / len, tiltDeg = deg(Math.atan2(Math.abs(ax), Math.abs(ay)));
   // hacia dónde miras: con el tronco inclinado lo dice el hombro respecto a la cadera (la cabeza agachada engaña); de pie, la cara o los pies
-  const dirX = Math.abs(ax) > L * .5 ? Math.sign(-ax) : Math.sign((s.nose.x - (ear?.x ?? s.sh.x)) || (s.ft.x - s.an.x) || 1);
-  const nx = -ay / L * dirX, ny = ax / L * dirX; // normal hacia la espalda, válida también con el tronco horizontal
-  const { w: mw, h: mh, d } = mask, at = (x, y) => { const i = Math.round(y * mh / H) * mw + Math.round(x * mw / W); return x < 0 || y < 0 || x >= W || y >= H ? 0 : d[i] || 0; };
-  const pts = [];
-  for (let i = 0; i <= 10; i++) {
-    const t = .2 + i * .07, bx = s.sh.x + ax * t, by = s.sh.y + ay * t;
+  const dirX = Math.abs(ax) > len * .5 ? Math.sign(-ax) : Math.sign((s.nose.x - (s.ear?.x ?? s.sh.x)) || (s.ft.x - s.an.x) || 1);
+  const nx = -ay / len * dirX, ny = ax / len * dirX; // normal hacia la espalda, válida también con el tronco horizontal
+  const { w: mw, h: mh, d } = mask, at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : d[Math.min(mh - 1, Math.round(y * mh / H)) * mw + Math.min(mw - 1, Math.round(x * mw / W))] || 0;
+  // el borde de un brazo que queda detrás del tronco no es la espalda
+  const onArm = p => [L, Rr].some(z => P[z.el].v > .3 && (segDist(p, P[z.sh], P[z.el]) * K < 7 && dist(p, P[z.sh]) * K > 6 || P[z.wr].v > .3 && segDist(p, P[z.el], P[z.wr]) * K < 7));
+  const N = 15, st = Math.max(1, W / mw), mx = len * .6, pts = [];
+  for (let i = 0; i < N; i++) {
+    const u = -1 + 2 * i / (N - 1), t = .55 + .35 * u, bx = S0.x + ax * t, by = S0.y + ay * t; let k = 0;
     if (at(bx, by) < .5) { pts.push(null); continue; }
-    let k = 0; const mx = L * .7, st = Math.max(1, W / mw);
     while (k < mx && at(bx + nx * k, by + ny * k) >= .5) k += st;
-    pts.push(k >= mx ? null : { x: bx + nx * k, y: by + ny * k });
+    if (k >= mx) { pts.push(null); continue; }
+    const a = at(bx + nx * (k - st), by + ny * (k - st)), b = at(bx + nx * k, by + ny * k); k -= st * (1 - (a - .5) / ((a - b) || 1)); // borde por debajo del píxel
+    const p = { x: bx + nx * k, y: by + ny * k, u, h: k * K }; pts.push(onArm(p) ? null : p);
   }
-  const a = pts.find(Boolean), b = [...pts].reverse().find(Boolean); if (!a || !b || a === b || pts.filter(Boolean).length < 7) return null;
-  const cx = b.x - a.x, cy = b.y - a.y, cl = Math.hypot(cx, cy) || 1;
-  let ux = -cy / cl, uy = cx / cl; if (ux * nx + uy * ny < 0) { ux = -ux; uy = -uy; } // normal de la cuerda, también hacia la espalda
-  const dev = pts.map(p => p ? ((p.x - a.x) * ux + (p.y - a.y) * uy) * s.K : null);
-  // una espalda no hace escalones: si dos puntos vecinos saltan más de 6 cm, la silueta ha cogido un brazo o un disco y ese fotograma no se mide
-  let q = -1; for (let i = 0; i < dev.length; i++) { if (dev[i] == null) continue; if (q >= 0 && Math.abs(dev[i] - dev[q]) > 6 * (i - q)) return null; q = i; }
-  const v = dev.filter(x => x != null);
-  return { pts, dev, round: Math.max(0, ...v), arch: Math.max(0, ...v.map(x => -x)) };
+  // disco: un tramo en arco de circunferencia centrado en las manos
+  const hubs = [mid(P[15], P[16]), P[15], P[16]], disc = new Set();
+  for (let i = 0; i + 6 <= N; i++) { const q = pts.slice(i, i + 6).filter(Boolean); if (q.length < 5) continue; const c = circleFit(q); if (c && c.r * K > 12 && c.r * K < 34 && hubs.some(z => dist(z, c) * K < 9)) for (let j = i; j < i + 6; j++) disc.add(j); }
+  for (const j of disc) pts[j] = null;
+  // ajuste quitando los puntos que se salen; hacen falta 8 puntos repartidos por casi media espalda o más
+  let q = pts.filter(Boolean); const enough = () => q.length >= 8 && q.at(-1).u - q[0].u >= 1.28;
+  if (!enough()) return null;
+  let f = parabola(q);
+  for (let z = 0; z < 3; z++) { const r = q.map(p => Math.abs(p.h - f.a - f.b * p.u - f.c * p.u * p.u)), m = Math.max(...r); if (m < 2.2) break; q = q.filter((_, i) => r[i] < Math.max(2.2, m * .7)); if (!enough()) return null; f = parabola(q); }
+  if (-f.c > 6.5 || f.c > 11) return null; // ninguna espalda se curva tanto
+  return { curv: -f.c, pts: q, fit: f, n: { x: nx / K, y: ny / K }, tilt: tiltDeg };
+}
+// redondeo y arco en cm respecto a tu espalda neutra, con la desviación de cada punto y la línea neutra para dibujarla
+export function backVsNeutral(b, neutral = NEUTRAL, curv = b.curv) {
+  const e = b.fit.a + b.fit.c, dev = b.pts.map(p => p.h - e - b.fit.b * p.u - neutral * (1 - p.u * p.u));
+  return { ...b, dev, ref: b.pts.map((p, i) => ({ x: p.x - b.n.x * dev[i], y: p.y - b.n.y * dev[i] })), round: Math.max(0, curv - neutral), arch: Math.max(0, neutral - curv) };
 }
 // Tronco con cámara de frente: al inclinarte hacia delante o hacia atrás el tronco se ve más corto respecto a la cadera.
 // La referencia es la postura más erguida de los últimos segundos; la profundidad (z) de MediaPipe dice hacia qué lado.
@@ -76,10 +109,10 @@ export function frontLean(b) {
 }
 const leanCue = (back, fwd) => R => (R.mean('leanDir') > 0 ? back : fwd);
 const leanC = (g, b, back, fwd = 'No inclines el tronco hacia delante: mantente erguido') => ({ ...C('lean', 'Tronco recto (inclinación)', 2, R => R.max('lean'), g, b, '°', leanCue(back, fwd)), safe: true });
-// comprobaciones de espalda (solo cuentan si hay silueta; si no, no penalizan)
-const backChecks = (rg = 3, rb = 6.5, ag = 4, ab = 8) => [
-  C('backRound', 'Espalda neutra (no redondeada)', 2, R => R.max('backRound'), rg, rb, 'cm', 'Espalda redondeada: saca pecho y bloquea la zona lumbar'),
-  C('backArch', 'Zona lumbar sin arquear de más', 1, R => R.max('backArch'), ag, ab, 'cm', 'Arqueas demasiado la zona lumbar: aprieta abdomen y glúteo'),
+// comprobaciones de espalda (solo cuentan si se ha podido medir; si no, no penalizan). sus = valor mantenido, no el pico de un fotograma
+const backChecks = (rg = 2.5, rb = 5, ag = 5, ab = 8) => [
+  C('backRound', 'Espalda neutra (no redondeada)', 2, R => R.sus('backRound'), rg, rb, 'cm', 'Espalda redondeada: saca pecho y bloquea la zona lumbar'),
+  C('backArch', 'Zona lumbar sin arquear de más', 1, R => R.sus('backArch'), ag, ab, 'cm', 'Arqueas demasiado la zona lumbar: aprieta abdomen y glúteo'),
 ];
 const ecc = (g = 1.2, b = 0.5, cue = 'Baja más despacio, controlando el peso') => C('ecc', 'Tiempo de bajada', 1, R => R.ecc, g, b, 's', cue);
 const holdC = target => C('dur', 'Tiempo aguantado', 3, R => R.hold, target, Math.max(2, target * 0.3), 's', 'Aguanta más tiempo en la posición');
@@ -115,7 +148,7 @@ const T = {
       ...(o.torsoMax ? [C('torso', 'Inclinación del tronco', 2, R => R.max('torso'), o.torsoMax, o.torsoMax + 14, '°', 'Mantén el tronco más vertical')] : []),
       ...(o.balance ? [C('bal', 'Estabilidad de la cadera', 1, R => R.range('hipX'), 6, 16, 'cm', 'Controla el equilibrio, la cadera se desplaza mucho')] : []),
       ecc(o.ecc ?? 1.2, 0.5),
-      ...((o.fig ?? 'lunge') === 'lunge' ? backChecks(4, 8, 5, 9) : []),
+      ...((o.fig ?? 'lunge') === 'lunge' ? backChecks(3, 6, 5, 9) : []),
     ],
     spine: (o.fig ?? 'lunge') === 'lunge',
   }),
@@ -130,10 +163,10 @@ const T = {
       ...(o.kneeMin ? [C('knees', 'Rodilla casi fija', 2, R => R.min('knee'), o.kneeMin, o.kneeMin - 25, '°', 'Flexionas mucho la rodilla: es bisagra de cadera, no sentadilla')] : []),
       C('bar', 'Barra pegada a las piernas', 2, R => R.max('bar'), o.barG ?? 12, (o.barG ?? 12) + 15, 'cm', 'Mantén la barra pegada a las piernas, sobre el medio del pie'),
       C('lock', 'Cadera extendida arriba', 1, R => R.max('hipA'), 165, 150, '°', 'Termina arriba extendiendo la cadera y apretando glúteo'),
-      ...backChecks(3, 6),
+      ...backChecks(),
       ecc(o.ecc ?? 1.2, 0.5, 'Baja controlando, sin dejar caer el peso'),
     ],
-    spine: true,
+    spine: true, backTilt: 25,
   }),
   hipthrust: () => ({
     view: 'lateral', camera: 'Cámara de perfil, a ras de suelo, de hombros a pies.',
@@ -212,7 +245,7 @@ const T = {
       ...(o.body ? [] : backChecks()),
       ecc(1.2, 0.5),
     ],
-    spine: !o.body,
+    spine: !o.body, backTilt: (o.fig ?? 'row') === 'row' ? 25 : 0,
   }),
   // pullover en polea: brazos casi rectos y tronco inclinado (es la postura correcta, no se penaliza); la rep la marca el ángulo del brazo con el tronco
   armPull: () => ({
@@ -229,7 +262,7 @@ const T = {
       ...backChecks(),
       ecc(1.2, 0.5, 'Sube más lento, controlando la vuelta'),
     ],
-    spine: true,
+    spine: true, backTilt: 25,
   }),
   elbow: o => ({
     view: 'lateral', camera: o.camera ?? 'Cámara de perfil, de rodillas para arriba.',
@@ -244,7 +277,7 @@ const T = {
       C('swing', 'Balanceo del tronco', 2, R => R.range('torso'), 6, 15, '°', 'No balancees el cuerpo para mover el peso'),
       ecc(1.5, 0.6),
       // de pie (curl, extensiones en polea): echarse atrás arquea la zona lumbar
-      ...(['curl', 'pushdown'].includes(o.fig ?? 'curl') ? backChecks(5, 9, 4, 8) : []),
+      ...(['curl', 'pushdown'].includes(o.fig ?? 'curl') ? backChecks(3.5, 7) : []),
     ],
     spine: ['curl', 'pushdown'].includes(o.fig ?? 'curl'),
   }),
@@ -316,7 +349,7 @@ const T = {
     metrics(P) { const s = sideOf(P); const mf = (s.an.x + s.ft.x) / 2; const dir = Math.sign((s.ft.x - s.an.x) || 1); return { s, wrs: (s.sh.y - s.wr.y) * s.K, hipA: ang(s.sh, s.hip, s.kn), knee: ang(s.hip, s.kn, s.an), elbow: ang(s.sh, s.el, s.wr), torso: tilt(s.hip, s.sh), bar: Math.abs(s.wr.x - mf) * s.K, armV: tilt(s.sh, s.wr), elH: (s.sh.y - s.el.y) * s.K, shBar: (s.sh.x - s.wr.x) * s.K * dir }; },
     sig: m => m.wrs, fig: o.fig, segments: o.jerk ? jerkSegments : liftSegments,
     show: [['knee', 'Rodilla', '°', 'kn'], ['hipA', 'Cadera', '°', 'hip'], ['bar', 'Barra al medio del pie', 'cm', 'wr'], ['elbow', 'Codo', '°', 'el']],
-    checks: [...o.checks, ...backChecks()], spine: true,
+    checks: [...o.checks, ...backChecks()], spine: true, backTilt: 25,
   }),
 };
 
@@ -393,7 +426,7 @@ export const EXERCISES = [
   // ---------- Piernas ----------
   X(T.squat({}), { id: 'sentadilla', name: 'Sentadilla trasera', disc: ['fuerza', 'hipertrofia'], group: 'Piernas', equip: 'barra', level: 'Intermedio', muscles: 'Cuádriceps, glúteo, aductores', loaded: true, step: 2.5, tips: ['Pies a la anchura de hombros', 'Rodillas siguen la dirección de los pies', 'Baja hasta muslo paralelo o más', 'Pecho alto y espalda neutra'] }),
   X(T.squat({ torso: 35 }), { id: 'goblet', name: 'Sentadilla goblet', disc: ['hipertrofia'], group: 'Piernas', equip: 'mancuernas', level: 'Principiante', muscles: 'Cuádriceps, glúteo', loaded: true, step: 2, tips: ['Mancuerna pegada al pecho', 'Codos entre las rodillas abajo', 'Tronco erguido'] }),
-  X({ ...T.hinge({ cf: true, start: 70, end: 170 }), segments: fr => ({ start: fr.slice(0, 3) }), checks: [C('lock', 'Bloqueo de cadera arriba', 3, R => R.max('hipA'), 168, 152, '°', 'Bloquea arriba extendiendo la cadera'), C('bar', 'Barra sobre el medio del pie', 2, R => R.max('bar'), 8, 20, 'cm', 'La barra se aleja: mantenla rozando las piernas'), C('hips', 'Cadera y hombros suben a la vez', 2, R => R.mean('torso', 'start') - R.min('torso', 1), 18, 8, '°', 'No subas primero la cadera: hombros y cadera a la vez'), C('kneeL', 'Rodillas extendidas arriba', 1, R => R.max('knee'), 165, 150, '°', 'Extiende del todo las rodillas'), backChecks(3, 6)[0], ecc(0.8, 0.3, 'Baja la barra controlada, sin soltarla')] },
+  X({ ...T.hinge({ cf: true, start: 70, end: 170 }), segments: fr => ({ start: fr.slice(0, 3) }), checks: [C('lock', 'Bloqueo de cadera arriba', 3, R => R.max('hipA'), 168, 152, '°', 'Bloquea arriba extendiendo la cadera'), C('bar', 'Barra sobre el medio del pie', 2, R => R.max('bar'), 8, 20, 'cm', 'La barra se aleja: mantenla rozando las piernas'), C('hips', 'Cadera y hombros suben a la vez', 2, R => R.mean('torso', 'start') - R.min('torso', 1), 18, 8, '°', 'No subas primero la cadera: hombros y cadera a la vez'), C('kneeL', 'Rodillas extendidas arriba', 1, R => R.max('knee'), 165, 150, '°', 'Extiende del todo las rodillas'), backChecks()[0], ecc(0.8, 0.3, 'Baja la barra controlada, sin soltarla')] },
     { id: 'peso-muerto', name: 'Peso muerto', disc: ['fuerza', 'hipertrofia'], group: 'Cadena posterior', equip: 'barra', level: 'Intermedio', muscles: 'Isquios, glúteo, espalda', loaded: true, step: 2.5, fig: 'deadlift', tips: ['Barra sobre el medio del pie', 'Espalda neutra antes de tirar', 'Empuja el suelo con las piernas', 'Bloquea con cadera y rodillas a la vez'] }),
   X(T.hinge({ kneeMin: 140 }), { id: 'pm-rumano', name: 'Peso muerto rumano', disc: ['hipertrofia', 'fuerza'], group: 'Cadena posterior', equip: 'barra', level: 'Principiante', muscles: 'Isquios, glúteo, erectores', loaded: true, step: 2.5, tips: ['Rodillas ligeramente flexionadas y fijas', 'Lleva la cadera atrás', 'Barra pegada a las piernas'] }),
   X(T.hinge({ kneeMin: 140 }), { id: 'pm-rumano-mancuernas', name: 'Peso muerto rumano con mancuernas', disc: ['hipertrofia'], group: 'Cadena posterior', equip: 'mancuernas', level: 'Principiante', muscles: 'Isquios, glúteo', loaded: true, step: 2, tips: ['Mancuernas rozando las piernas', 'Cadera atrás, espalda neutra'] }),
@@ -468,9 +501,9 @@ export const EXERCISES = [
   X(T.knee({ start: 160, end: 95, rg: 100, rb: 125, torsoMax: 25, balance: true, rangeCue: 'Sube a un cajón más alto o baja más', camera: 'Cámara de perfil, cajón y cuerpo entero visibles.' }), { id: 'step-up', name: 'Subida al cajón', disc: ['hipertrofia'], group: 'Piernas', equip: 'mancuernas', level: 'Principiante', muscles: 'Cuádriceps, glúteo', loaded: true, step: 2, tips: ['Pie entero en el cajón', 'Sube sin impulsarte con la pierna de abajo', 'Baja controlando'] }),
   X(T.knee({ camera: 'Cámara de perfil, tumbado en la máquina, pierna entera visible.', start: 165, end: 70, cf: true, rg: 70, rb: 95, rangeLabel: 'Flexión completa (rodilla)', rangeCue: 'Lleva los talones más cerca del glúteo', lg: 160, lb: 140, lockLabel: 'Extensión al volver (rodilla)', lockCue: 'Estira casi del todo al volver', phases: ['Estirado', 'Flexión', 'Arriba', 'Vuelta'], fig: 'legcurl', ecc: 1.5 }), { id: 'curl-femoral-sentado', name: 'Curl femoral sentado', disc: ['hipertrofia'], group: 'Piernas', equip: 'máquina', level: 'Principiante', muscles: 'Isquios', loaded: true, step: 5, tips: ['Rodilla alineada con el eje', 'Flexiona del todo', 'Vuelve en 2 segundos'] }),
   X(T.hinge({ kneeMin: 150, depth: 115 }), { id: 'buenos-dias', name: 'Buenos días', disc: ['fuerza', 'halterofilia'], group: 'Cadena posterior', equip: 'barra', level: 'Intermedio', muscles: 'Isquios, lumbar, glúteo', loaded: true, step: 2.5, tips: ['Barra en la espalda', 'Rodillas casi estiradas', 'Espalda neutra, cadera atrás'] }),
-  X({ ...T.hinge({ cf: true, start: 75, end: 170, fig: 'deadlift' }), checks: [C('lock', 'Bloqueo de cadera arriba', 3, R => R.max('hipA'), 168, 152, '°', 'Bloquea arriba con glúteo'), C('bar', 'Barra sobre el medio del pie', 2, R => R.max('bar'), 8, 20, 'cm', 'Mantén la barra pegada'), C('torso', 'Tronco erguido al despegar', 2, R => R.max('torso', 1), 45, 60, '°', 'En sumo el tronco va más vertical: pecho arriba'), backChecks(3, 6)[0], ecc(0.8, 0.3, 'Baja la barra controlada')] },
+  X({ ...T.hinge({ cf: true, start: 75, end: 170, fig: 'deadlift' }), checks: [C('lock', 'Bloqueo de cadera arriba', 3, R => R.max('hipA'), 168, 152, '°', 'Bloquea arriba con glúteo'), C('bar', 'Barra sobre el medio del pie', 2, R => R.max('bar'), 8, 20, 'cm', 'Mantén la barra pegada'), C('torso', 'Tronco erguido al despegar', 2, R => R.max('torso', 1), 45, 60, '°', 'En sumo el tronco va más vertical: pecho arriba'), backChecks()[0], ecc(0.8, 0.3, 'Baja la barra controlada')] },
     { id: 'peso-muerto-sumo', name: 'Peso muerto sumo', disc: ['fuerza'], group: 'Cadena posterior', equip: 'barra', level: 'Intermedio', muscles: 'Glúteo, aductores, isquios', loaded: true, step: 2.5, tips: ['Pies muy abiertos, agarre por dentro', 'Rodillas hacia fuera', 'Pecho alto y empuja el suelo'] }),
-  X({ ...T.hinge({ cf: true, start: 80, end: 170, fig: 'deadlift' }), checks: [C('lock', 'Bloqueo de cadera arriba', 3, R => R.max('hipA'), 168, 152, '°', 'Bloquea arriba con glúteo'), C('kneeL', 'Rodillas extendidas arriba', 2, R => R.max('knee'), 165, 150, '°', 'Extiende las rodillas'), backChecks(3, 6)[0], ecc(0.8, 0.3, 'Baja controlando')] },
+  X({ ...T.hinge({ cf: true, start: 80, end: 170, fig: 'deadlift' }), checks: [C('lock', 'Bloqueo de cadera arriba', 3, R => R.max('hipA'), 168, 152, '°', 'Bloquea arriba con glúteo'), C('kneeL', 'Rodillas extendidas arriba', 2, R => R.max('knee'), 165, 150, '°', 'Extiende las rodillas'), backChecks()[0], ecc(0.8, 0.3, 'Baja controlando')] },
     { id: 'peso-muerto-hexagonal', name: 'Peso muerto con barra hexagonal', disc: ['fuerza', 'hipertrofia'], group: 'Cadena posterior', equip: 'barra', level: 'Principiante', muscles: 'Cuádriceps, glúteo, isquios', loaded: true, step: 2.5, tips: ['Colócate en el centro de la barra', 'Espalda neutra', 'Empuja con las piernas'] }),
   X(T.hinge({ kneeMin: 130, depth: 120, ecc: 0.5, barG: 30, fig: 'swing', camera: 'Cámara de perfil, cuerpo entero y la pesa rusa visibles.' }), { id: 'kettlebell-swing', name: 'Swing con kettlebell', disc: ['kettlebell', 'hipertrofia', 'fuerza'], group: 'Cadena posterior', equip: 'kettlebell', level: 'Principiante', muscles: 'Glúteo, isquios, core', loaded: true, step: 4, tips: ['Bisagra de cadera, no sentadilla', 'Golpe de cadera explosivo', 'La pesa sube hasta el pecho'] }),
   X(T.hinge({ depth: 110, kneeMin: 150, camera: 'Cámara de perfil, banco y cuerpo entero visibles.' }), { id: 'hiperextension', name: 'Hiperextensiones', disc: ['hipertrofia'], group: 'Cadena posterior', equip: 'máquina', level: 'Principiante', muscles: 'Lumbar, glúteo, isquios', loaded: true, step: 5, tips: ['Cadera apoyada en el borde', 'Sube hasta alinear el cuerpo', 'Sin hiperextender la lumbar'] }),
@@ -701,4 +734,9 @@ export const FIGURES = {
 };
 
 // curvatura de la espalda en directo, en los ejercicios de perfil que la miden
+// con la barra en la nuca, los brazos y el disco tapan la espalda vista de perfil: el borde que se ve no es el suyo, así que no se mide
+const BAR_ON_BACK = e => (e.equip === 'barra' || /smith/.test(e.id)) && (/^buenos-dias/.test(e.id) || (e.fig === 'squat' && !/frontal|zercher|jefferson/.test(e.id)) || (e.fig === 'lunge' && !/lateral/.test(e.id)));
+for (const e of EXERCISES) if (e.spine && BAR_ON_BACK(e)) { e.spine = false; e.backNA = true; e.checks = e.checks.filter(c => c.id !== 'backRound' && c.id !== 'backArch'); }
+// tirones y demás ejercicios de cámara con comprobaciones propias: también se puntúa la espalda
+for (const e of EXERCISES) if (e.spine && !e.nocam && !e.checks.some(c => c.id === 'backRound')) e.checks = [...e.checks, ...backChecks()];
 for (const e of EXERCISES) if (e.spine && e.show && !e.show.some(r => r[0] === 'backRound')) e.show = [...e.show, ['backRound', 'Espalda redondeada', 'cm', 'sh']];
