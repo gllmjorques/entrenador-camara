@@ -30,9 +30,11 @@ const srv = http.createServer((q, s) => {
       const { maniInner, EX_MUSCLES, EXERCISES } = window.__mini, V = window.__m.THREE.Vector3, Q = window.__m.THREE.Quaternion, i = window.__i;
       const e0 = EXERCISES.find(e => e.id === id), side = ['deadlift', 'rdl', 'pull', 'row', 'swing'].includes(e0.fig) && !window.__mini.DEMO_OF[id], bent = !!e0.spine && (side || e0.fig === 'squat');
       const ex = side ? { ...e0, ang: 90 } : e0, res = {};
+      // en los remos, a medio tirón: al final el codo lejano asoma por detrás de la espalda y parece un bulto
+      const pose = ['snatch', 'clean', 'jerk', 'deadlift'].includes(ex.fig) ? 0 : ex.id.includes('remo') && ['row', 'cablerow'].includes(ex.fig) ? .35 : 1;
       const shot = async bad => {
         i.exId = null; i.camFit = null; i.painted = null; const o = {};
-        maniInner(ex, ['snatch', 'clean', 'jerk', 'deadlift'].includes(ex.fig) ? 0 : 1, { ph: 0, out: o }); o.bad = bad ? ['Spine', 'Spine1', 'Spine2'] : [];
+        maniInner(ex, pose, { ph: 0, out: o }); o.bad = bad ? ['Spine', 'Spine1', 'Spine2'] : [];
         i.frame(o, EX_MUSCLES[id] || { p: [], s: [] });
         if (bad) {
           const w = n => i.B[n].getWorldPosition(new V()), lat = w('LeftUpLeg').sub(w('RightUpLeg')).normalize();

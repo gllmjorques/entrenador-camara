@@ -3119,7 +3119,7 @@ function polePlan(fig, seg, u) {
   return a.map((v, i) => v + (b[i] - v) * u);
 }
 function maniInner(ex, k, opt = {}) {
-  const rig = rigOf(ex), kit = rig?.kit, fig = rig ? rig.fig || 'rig' : DEMO_FIG[ex.id] || ex.fig, eq = kit?.smith ? 'barra' : kit?.tbar ? 'máquina' : ex.equip, KF = MANI_KEYS[fig];
+  const rig = rigOf(ex), kit = rig?.kit, fig = rig ? rig.fig || 'rig' : DEMO_FIG[ex.id] || ex.fig, eq = kit?.smith ? 'barra' : kit?.tbar ? 'máquina' : kit?.cab && ex.equip === 'barra' ? 'polea' : ex.equip, KF = MANI_KEYS[fig];
   let pa, pb, kk = k;
   let seg = -1, segU = 0;
   if (KF) { const n = KF.keys.length - 1, x = Math.min(k, .9999) * n, i = Math.floor(x), u = x - i; pa = KF.keys[i]; pb = KF.keys[i + 1]; kk = u * u * (3 - 2 * u); seg = i; segU = kk; }
