@@ -1139,12 +1139,24 @@ $('finWrap').addEventListener('click', e => {
   const { pid, sname, items } = pendExtras; setProgExtras(pid, sname, [...progExtras(pid, sname), ...items]); pendExtras = null;
   $('xsave').innerHTML = `<b>${ICON.check} Guardado en el programa</b><span>La próxima vez que toque «${esc(sname)}» aparecerán al final.</span>`;
 });
+// Informe en PDF: primero se ve en pantalla (página a página) y desde ahí se comparte o se guarda
+let pdfCur = null;
+function buildPdf() {
+  const r = lastRec.rec, theme = store.get('pdfTheme', 'dark');
+  const blob = reportPDF(lastRec, { EX, kgf, mmss, e1rm, MNAME, metricCards, fmtM, theme });
+  pdfCur = { blob, name: `REPSCOPE ${r.d} ${r.name}.pdf`.replace(/[\\/:*?"<>|]/g, '-') };
+  $('pdfPages').innerHTML = blob.pages.map((cv, i) => `<img src="${cv.toDataURL('image/jpeg', .85)}" alt="Página ${i + 1} del informe">`).join('');
+  $('pdfPages').classList.toggle('lt', theme === 'light');
+  for (const bt of document.querySelectorAll('#pdfView [data-th]')) bt.setAttribute('aria-pressed', bt.dataset.th === theme);
+}
 $('finPdf').onclick = () => {
   if (!lastRec) return;
-  // PDF real generado en el móvil y compartido en el mismo toque (en iPhone, imprimir no funciona en la app instalada)
-  try { const r = lastRec.rec, blob = reportPDF(lastRec, { EX, kgf, mmss, e1rm, MNAME, metricCards, fmtM }); deliverPDF(blob, `REPSCOPE ${r.d} ${r.name}.pdf`.replace(/[\\/:*?"<>|]/g, '-'), toast); }
+  try { buildPdf(); $('pdfView').showModal(); $('pdfPages').scrollTop = 0; }
   catch (e) { console.error(e); printReport(lastRec); }
 };
+$('pdfShare').onclick = () => { if (pdfCur) deliverPDF(pdfCur.blob, pdfCur.name, toast); };
+$('pdfClose').onclick = () => $('pdfView').close();
+for (const bt of document.querySelectorAll('#pdfView [data-th]')) bt.onclick = () => { store.set('pdfTheme', bt.dataset.th); buildPdf(); };
 $('finShare').onclick = () => { if (lastRec) sharePlan(lastRec.rec); };
 $('finOk').onclick = () => { $('finish').close(); if (!lastRec?.past) go('home'); };
 // Informe de un entreno ya hecho (desde Inicio → Últimos entrenos o Progreso → Historial)

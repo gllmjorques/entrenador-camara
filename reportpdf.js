@@ -3,7 +3,14 @@
 // Todo es síncrono para poder llamar a navigator.share() dentro del mismo toque (Safari lo exige).
 
 const PW = 1240, PH = 1754, M = 84;            // A4 a 150 ppp, márgenes
-const INK = '#11151f', MUTE = '#5b6475', LINE = '#e3e7ee', LIME = '#c6ff3d', GREEN = '#1a9e55', AMB = '#c98a00', RED = '#d1344b', BLUE = '#0a7fa8';
+const LIME = '#c6ff3d';
+// dos estilos: oscuro (el de la app, por defecto) y claro (para imprimir)
+const THEMES = {
+  dark: { INK: '#eef2f7', MUTE: '#8b95a7', LINE: '#263042', GREEN: '#c6ff3d', AMB: '#ffb020', RED: '#ff3d7f', BLUE: '#22e3ff', BG: '#0a0d14', CARD: '#121822', CARD2: '#0e131c', KB: '#222b3a', RECB: '#2a2310', SUB: '#b8c0cc', GRAY: '#5d6778', BAND: 'rgba(198,255,61,.12)', LO: [24, 40, 12] },
+  light: { INK: '#11151f', MUTE: '#5b6475', LINE: '#e3e7ee', GREEN: '#1a9e55', AMB: '#c98a00', RED: '#d1344b', BLUE: '#0a7fa8', BG: '#ffffff', CARD: '#f7f9fb', CARD2: '#ffffff', KB: '#dde2ea', RECB: '#fff6dd', SUB: '#33394a', GRAY: '#9aa3b2', BAND: 'rgba(26,158,85,.12)', LO: [46, 125, 10] },
+};
+let INK, MUTE, LINE, GREEN, AMB, RED, BLUE, BG, CARD, CARD2, KB, RECB, SUB, GRAY, BAND, LO;
+const setTheme = t => ({ INK, MUTE, LINE, GREEN, AMB, RED, BLUE, BG, CARD, CARD2, KB, RECB, SUB, GRAY, BAND, LO } = THEMES[t] || THEMES.dark);
 const COND = '"Barlow Condensed", "Arial Narrow", sans-serif', SANS = 'Inter, system-ui, sans-serif';
 
 // ---------- PDF mínimo con páginas JPEG ----------
@@ -36,9 +43,10 @@ function wrap(x, text, maxW) {
 }
 
 export function reportPDF({ rec, prs, ml }, H) {
+  setTheme(H.theme || 'dark');
   const { EX, kgf, mmss, e1rm, MNAME } = H;
   const canvases = []; let x, y = 0;
-  const page = () => { const cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, PW, PH); x.textBaseline = 'alphabetic'; canvases.push(cv); y = M; };
+  const page = () => { const cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; x = cv.getContext('2d'); x.fillStyle = BG; x.fillRect(0, 0, PW, PH); x.textBaseline = 'alphabetic'; canvases.push(cv); y = M; };
   const need = h => { if (y + h > PH - M - 30) { page(); } };
   const font = (w, s, f = SANS) => { x.font = `${w} ${s}px ${f}`; };
   const text = (t, tx, ty, col = INK, align = 'left') => { x.fillStyle = col; x.textAlign = align; x.fillText(t, tx, ty); x.textAlign = 'left'; };
@@ -62,13 +70,13 @@ export function reportPDF({ rec, prs, ml }, H) {
   const K = [['Duración', mmss(rec.dur / 1000), 'min'], ['Entrenando', mmss((rec.activeMs ?? rec.dur) / 1000), 'min'], ['Series', rec.nSets ?? rec.sets.length, 'hechas'], ['Reps', reps, 'totales'], ['Volumen', kgf(rec.vol || 0), 'kg'], ['Técnica', rec.tech ?? '–', rec.tech != null ? 'media /100' : 'sin cámara']];
   if (rec.hr) K.push(['Pulso', rec.hr.avg, `máx ${rec.hr.max}`]);
   y += 18; const kw = (PW - 2 * M - (K.length - 1) * 12) / K.length;
-  K.forEach(([l, v, u], i) => { const kx = M + i * (kw + 12); rr(kx, y, kw, 118, 14, null, '#dde2ea'); font(600, 16); text(l.toUpperCase(), kx + 16, y + 30, MUTE); font(700, 44, COND); text(String(v), kx + 16, y + 78, l === 'Técnica' ? scCol(rec.tech) : INK); font(400, 16); text(u, kx + 16, y + 102, MUTE); });
+  K.forEach(([l, v, u], i) => { const kx = M + i * (kw + 12); rr(kx, y, kw, 118, 14, CARD, KB); font(600, 16); text(l.toUpperCase(), kx + 16, y + 30, MUTE); font(700, 44, COND); text(String(v), kx + 16, y + 78, l === 'Técnica' ? scCol(rec.tech) : INK); font(400, 16); text(u, kx + 16, y + 102, MUTE); });
   y += 140;
 
   // Récords
   if (prs?.length) {
     font(400, 20); const lines = prs.map(p => `${EX(p.ex).name}: ${kgf(p.kg)} kg × ${p.reps} (+${kgf(Math.round(p.d * 10) / 10)} kg de 1RM estimado)`);
-    const h = 50 + lines.length * 30; need(h); rr(M, y, PW - 2 * M, h, 12, '#fff6dd'); x.fillStyle = '#ffb020'; x.fillRect(M, y, 8, h);
+    const h = 50 + lines.length * 30; need(h); rr(M, y, PW - 2 * M, h, 12, RECB); x.fillStyle = '#ffb020'; x.fillRect(M, y, 8, h);
     font(700, 22); text(prs.length === 1 ? 'Nuevo récord' : `${prs.length} récords nuevos`, M + 26, y + 34); font(400, 20); lines.forEach((l, i) => text(l, M + 26, y + 66 + i * 30)); y += h + 10;
   }
 
@@ -81,14 +89,14 @@ export function reportPDF({ rec, prs, ml }, H) {
       const bio = [!cards.length && b.avg != null && ['Técnica', String(b.avg), scCol(b.avg)], b.valid != null && ['Válidas', `${b.valid}/${b.reps}`, INK], !cards.length && b.rom != null && ['Rango', b.rom + '%', INK], !cards.length && b.loss != null && ['Caída vel.', b.loss + '%', b.loss > 20 ? RED : b.loss > 10 ? AMB : INK], !cards.length && b.back != null && ['Espalda', kgf(b.back) + ' cm', b.back >= 6.5 ? RED : b.back >= 3 ? AMB : INK], b.hr && ['Pulso', `${b.hr.avg} lpm (máx ${b.hr.max})`, RED]].filter(Boolean);
       font(400, 19); const why = wrap(x, (P.why || '') + (P.cmp?.rm ? ` · 1RM ${P.cmp.rm > 0 ? '+' : ''}${kgf(P.cmp.rm)} kg` : ''), PW - 2 * M - 40);
       const CH = 150, h = 96 + (cards.length ? CH + 14 : 0) + (bio.length ? 44 : 0) + why.length * 27 + 16; need(h);
-      rr(M, y, PW - 2 * M, h, 14, '#f7f9fb'); x.fillStyle = col; x.fillRect(M, y, 8, h);
+      rr(M, y, PW - 2 * M, h, 14, CARD); x.fillStyle = col; x.fillRect(M, y, 8, h);
       font(700, 26); text(P.name, M + 26, y + 40);
       font(700, 34, COND); text(`${{ up: '▲', keep: '=', down: '▼' }[P.k] || ''} ${P.t}`, M + 26, y + 82, col);
       let yy = y + 96;
       if (cards.length) {
         const gw = 12, cw = (PW - 2 * M - 52 - gw * (cards.length - 1)) / cards.length;
         cards.forEach((c, i) => {
-          const cx = M + 26 + i * (cw + gw), col = pc(c.col); rr(cx, yy, cw, CH, 10, '#fff', LINE); x.fillStyle = col; x.fillRect(cx, yy + 8, 4, CH - 16);
+          const cx = M + 26 + i * (cw + gw), col = pc(c.col); rr(cx, yy, cw, CH, 10, CARD2, LINE); x.fillStyle = col; x.fillRect(cx, yy + 8, 4, CH - 16);
           font(600, 14); x.save(); x.letterSpacing = '1px'; text(c.lab.toUpperCase(), cx + 14, yy + 24, MUTE); x.restore();
           font(800, 44, COND); const vs = H.fmtM(c.v, c); text(vs, cx + 14, yy + 66, col); const vw = x.measureText(vs).width;
           font(700, 18, COND); text(c.u.trim(), cx + 18 + vw, yy + 66, MUTE);
@@ -96,15 +104,15 @@ export function reportPDF({ rec, prs, ml }, H) {
           // minigráfica: banda del objetivo y sesiones anteriores
           const sx = cx + 14, sw = cw - 28, sy = yy + 80, sh = 38, all = [...c.h, ...(c.tgt || [])], lo = Math.min(...all), hi = Math.max(...all), sp = hi - lo || 1;
           const X = k => c.h.length < 2 ? sx + sw - 4 : sx + 4 + k * (sw - 8) / (c.h.length - 1), Y = v => sy + sh - 4 - (v - lo) / sp * (sh - 8);
-          if (c.tgt) { const t1 = Y(Math.min(c.tgt[1], hi)), t0 = Y(Math.max(c.tgt[0], lo)); x.fillStyle = 'rgba(26,158,85,.12)'; x.fillRect(sx, t1, sw, Math.max(2, t0 - t1)); }
-          if (c.h.length > 1) { x.strokeStyle = '#9aa3b2'; x.lineWidth = 2.5; x.beginPath(); c.h.forEach((v, k) => k ? x.lineTo(X(k), Y(v)) : x.moveTo(X(k), Y(v))); x.stroke(); }
-          c.h.forEach((v, k) => { x.fillStyle = k === c.h.length - 1 ? col : '#9aa3b2'; x.beginPath(); x.arc(X(k), Y(v), k === c.h.length - 1 ? 6 : 3.5, 0, 7); x.fill(); });
+          if (c.tgt) { const t1 = Y(Math.min(c.tgt[1], hi)), t0 = Y(Math.max(c.tgt[0], lo)); x.fillStyle = BAND; x.fillRect(sx, t1, sw, Math.max(2, t0 - t1)); }
+          if (c.h.length > 1) { x.strokeStyle = GRAY; x.lineWidth = 2.5; x.beginPath(); c.h.forEach((v, k) => k ? x.lineTo(X(k), Y(v)) : x.moveTo(X(k), Y(v))); x.stroke(); }
+          c.h.forEach((v, k) => { x.fillStyle = k === c.h.length - 1 ? col : GRAY; x.beginPath(); x.arc(X(k), Y(v), k === c.h.length - 1 ? 6 : 3.5, 0, 7); x.fill(); });
           font(400, 14); text(c.tgt ? `Objetivo ${c.tgt[0]}–${c.tgt[1]}${c.u}` : 'Más alta = más explosivo', cx + 14, yy + CH - 12, MUTE);
         });
         yy += CH + 14;
       }
       if (bio.length) { let bx = M + 26; for (const [l, v, c] of bio) { font(400, 18); text(l + ':', bx, yy + 28, MUTE); bx += x.measureText(l + ': ').width; font(700, 20); text(v, bx, yy + 28, c); bx += x.measureText(v).width + 30; } yy += 44; }
-      font(400, 19); why.forEach((l, i) => text(l, M + 26, yy + 22 + i * 27, '#33394a'));
+      font(400, 19); why.forEach((l, i) => text(l, M + 26, yy + 22 + i * 27, SUB));
       y += h + 12;
     }
   }
@@ -134,7 +142,7 @@ export function reportPDF({ rec, prs, ml }, H) {
     if (mus.length > 9) { const rest = mus.slice(8).reduce((a, m) => a + m[1], 0); mus = [...mus.slice(0, 8), ['__otros', rest]]; }
     const rows = mus.length <= 3 ? [mus] : [mus.slice(0, 3), mus.slice(3)], sums = rows.map(r => r.reduce((a, m) => a + m[1], 0));
     const W = PW - 2 * M, Hh = rows.length > 1 ? 440 : 230, gap = 10;
-    h2('Músculos trabajados'); need(Hh + 50);
+    need(Hh + 140); h2('Músculos trabajados');
     let yy = y;
     rows.forEach((row, ri) => {
       const rh = rows.length > 1 ? (Hh - gap) * Math.max(.38, Math.min(.62, sums[ri] / tot)) : Hh;
@@ -142,12 +150,12 @@ export function reportPDF({ rec, prs, ml }, H) {
       let xx = M; const aw = W - gap * (row.length - 1);
       row.forEach(([m, v]) => {
         const w = aw * v / sums[ri], t = m === '__otros' ? 0.15 : v / mx;
-        rr(xx, yy, w, h, 14, `rgb(${[46 + (198 - 46) * t, 125 + (255 - 125) * t, 10 + (61 - 10) * t].map(Math.round).join(',')})`);
+        rr(xx, yy, w, h, 14, `rgb(${[LO[0] + (198 - LO[0]) * t, LO[1] + (255 - LO[1]) * t, LO[2] + (61 - LO[2]) * t].map(Math.round).join(',')})`); const dk = t > .45 || LO[0] > 40, tc = dk ? '#0b1a00' : '#eef7d8', tc2 = dk ? '#1f3a00' : '#b9d48a';
         x.save(); x.beginPath(); x.rect(xx, yy, w, h); x.clip();
         const name = m === '__otros' ? 'Otros' : (MNAME[m] || m);
-        font(700, w < 130 ? 18 : 22); text(name, xx + 14, yy + 34, '#0b1a00');
-        if (w >= 110) { font(400, 17); text(`${kgf(v)} series`, xx + 14, yy + 58, '#1f3a00'); }
-        const fs = Math.max(26, Math.min(64, w / 2.6, h / 2.6)); font(700, fs, COND); text(`${Math.round(v / tot * 100)}%`, xx + w - 14, yy + h - 16, '#0b1a00', 'right');
+        font(700, w < 130 ? 18 : 22); text(name, xx + 14, yy + 34, tc);
+        if (w >= 110) { font(400, 17); text(`${kgf(v)} series`, xx + 14, yy + 58, tc2); }
+        const fs = Math.max(26, Math.min(64, w / 2.6, h / 2.6)); font(700, fs, COND); text(`${Math.round(v / tot * 100)}%`, xx + w - 14, yy + h - 16, tc, 'right');
         x.restore(); xx += w + gap;
       });
       yy += h + gap;
@@ -163,8 +171,8 @@ export function reportPDF({ rec, prs, ml }, H) {
 
   // Pies de página
   const N = canvases.length, today = new Date().toLocaleDateString('es-ES');
-  canvases.forEach((cv, i) => { const c = cv.getContext('2d'); c.fillStyle = LINE; c.fillRect(M, PH - M + 4, PW - 2 * M, 2); c.font = `400 17px ${SANS}`; c.fillStyle = '#9aa3b2'; c.textAlign = 'left'; c.fillText(`Generado por REPSCOPE · ${today}`, M, PH - M + 36); c.textAlign = 'right'; c.fillText(`Página ${i + 1} de ${N}`, PW - M, PH - M + 36); });
-  return pdfFromJpegs(canvases.map(jpegOf));
+  canvases.forEach((cv, i) => { const c = cv.getContext('2d'); c.fillStyle = LINE; c.fillRect(M, PH - M + 4, PW - 2 * M, 2); c.font = `400 17px ${SANS}`; c.fillStyle = GRAY; c.textAlign = 'left'; c.fillText(`Generado por REPSCOPE · ${today}`, M, PH - M + 36); c.textAlign = 'right'; c.fillText(`Página ${i + 1} de ${N}`, PW - M, PH - M + 36); });
+  const blob = pdfFromJpegs(canvases.map(jpegOf)); blob.pages = canvases; return blob;
 }
 
 // Entrega: hoja de compartir en el móvil (Guardar en Archivos, WhatsApp…) o descarga normal.

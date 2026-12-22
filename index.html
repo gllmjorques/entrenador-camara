@@ -863,6 +863,14 @@ body.live.far.info .farbig,body.live.far.info .farmsg{display:none}
 .angstrip em{display:block;font:800 11px "Barlow Condensed",sans-serif;font-style:normal;color:var(--tc)}
 .angstrip.big b{font-size:30px}.angstrip.big small,.angstrip.big em{font-size:13px}
 body:not(.live) .angstrip{display:none}
+.pdfview{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:#05070b;color:#fff}
+.pdfview::backdrop{background:#000}
+.pvbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:rgba(5,7,11,.94);border-bottom:1px solid rgba(255,255,255,.08)}
+.pvbar #pdfShare{margin-left:auto}
+.pvth{display:flex;gap:4px}.pvth .chip[aria-pressed="true"]{background:var(--cy);color:#0b1200;border-color:var(--cy)}
+.pvpages{height:calc(100dvh - 70px - env(safe-area-inset-top));overflow:auto;padding:12px 10px calc(env(safe-area-inset-bottom) + 20px);display:flex;flex-direction:column;align-items:center;gap:12px}
+.pvpages img{width:100%;max-width:820px;height:auto;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.6)}
+.pvpages.lt img{border:1px solid #333}
 .mcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:8px 0}
 .mc{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-left:3px solid var(--mc);border-radius:12px;padding:8px 10px 7px}
 .mc small{display:block;color:var(--mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
@@ -1149,9 +1157,10 @@ body:not(.live) .angstrip{display:none}
   <div class="scsum" id="scSum"></div>
   <div class="ractions" style="padding:12px 0 0"><button class="btn pri big" id="scSave" type="button">Guardar</button><button class="btn ghost" id="scNone" type="button">Volver a serie normal</button></div>
 </dialog>
+<dialog id="pdfView" class="pdfview" aria-label="Informe en PDF"><div class="pvbar"><button class="btn" id="pdfClose" aria-label="Cerrar">✕</button><div class="pvth"><button class="chip" data-th="dark" aria-pressed="true">Oscuro</button><button class="chip" data-th="light" aria-pressed="false">Claro</button></div><button class="btn big" id="pdfShare">Compartir / Guardar</button></div><div class="pvpages" id="pdfPages"></div></dialog>
 <dialog id="finish" class="sm" aria-labelledby="finTitle">
   <div class="fin" id="finWrap"></div>
-  <div class="ractions" style="justify-content:center;flex-wrap:wrap"><button class="btn big" id="finShare">Compartir</button><button class="btn big" id="finPdf">Descargar PDF</button><button class="btn pri big" id="finOk">Hecho</button></div>
+  <div class="ractions" style="justify-content:center;flex-wrap:wrap"><button class="btn big" id="finShare">Compartir</button><button class="btn big" id="finPdf">Ver informe PDF</button><button class="btn pri big" id="finOk">Hecho</button></div>
 </dialog>
 <dialog id="kgRev" class="sm" aria-labelledby="kgRevT">
   <div class="fin"><span class="eyebrow">Antes de terminar</span><h1 id="kgRevT">Revisa los kilos</h1><div id="kgRevBody"></div></div>
