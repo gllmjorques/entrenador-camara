@@ -965,6 +965,7 @@ body:not(.live) .angstrip{display:none}
     <p class="note" id="prSub"></p>
     <div class="pkpis" id="prKpis"></div>
     <div class="card" id="prHist" style="padding:14px 4px 6px;margin-top:12px"></div>
+    <div class="card" id="prCam" style="padding:14px 4px 6px;margin-top:12px" hidden></div>
     <div class="panel cmp" id="cmpPanel"><div class="cmph"><h3>Comparativa <span id="cmpSub"></span></h3><div class="seg" id="cmpMode" role="group" aria-label="Periodo"><button type="button" data-cm="m" aria-pressed="true">Mes</button><button type="button" data-cm="y" aria-pressed="false">Año</button></div></div>
       <div class="cmpnav"><button type="button" class="hbtn sm" id="cmpPrev" aria-label="Periodo anterior">‹</button><b id="cmpTitle"></b><button type="button" class="hbtn sm" id="cmpNext" aria-label="Periodo siguiente">›</button></div>
       <div class="cmpbody"><div id="cmpRadar"></div><div id="cmpStats"></div></div><div id="cmpBars"></div><button type="button" class="btn pri wrapbtn" id="wrapBtn">▶ Ver mi resumen para compartir</button></div>
@@ -1161,7 +1162,7 @@ body:not(.live) .angstrip{display:none}
 <dialog id="finish" class="sm" aria-labelledby="finTitle">
   <label class="wodate">Fecha del entreno <input type="date" id="finDate"></label>
   <div class="fin" id="finWrap"></div>
-  <div class="ractions" style="justify-content:center;flex-wrap:wrap"><button class="btn big" id="finShare">Compartir</button><button class="btn big" id="finPdf">Ver informe PDF</button><button class="btn pri big" id="finOk">Hecho</button></div>
+  <div class="ractions" style="justify-content:center;flex-wrap:wrap"><button class="btn big" id="finShare">Compartir</button><button class="btn big" id="finPdf">Ver informe PDF</button><button class="btn pri big" id="finOk">Hecho</button><button class="btn ghost" id="finDel" type="button" hidden>Borrar entreno</button></div>
 </dialog>
 <dialog id="kgRev" class="sm" aria-labelledby="kgRevT">
   <div class="fin"><span class="eyebrow">Antes de terminar</span><h1 id="kgRevT">Revisa los kilos</h1><div id="kgRevBody"></div></div>
