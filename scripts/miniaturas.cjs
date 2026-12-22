@@ -28,7 +28,7 @@ const srv = http.createServer((q, s) => {
   for (const id of list) {
     const r = await p.evaluate(async id => {
       const { maniInner, EX_MUSCLES, EXERCISES } = window.__mini, V = window.__m.THREE.Vector3, Q = window.__m.THREE.Quaternion, i = window.__i;
-      const e0 = EXERCISES.find(e => e.id === id), side = ['deadlift', 'rdl', 'pull', 'row', 'swing'].includes(e0.fig) && !window.__mini.DEMO_OF[id], bent = !!e0.spine && (side || e0.fig === 'squat');
+      const e0 = EXERCISES.find(e => e.id === id), side = ['deadlift', 'rdl', 'pull', 'row', 'swing'].includes(e0.fig) && !window.__mini.DEMO_OF[id], bent = !!(e0.spine || e0.backNA) && (side || e0.fig === 'squat');
       const ex = side ? { ...e0, ang: 90 } : e0, res = {};
       // en los remos, a medio tirón: al final el codo lejano asoma por detrás de la espalda y parece un bulto
       const pose = ['snatch', 'clean', 'jerk', 'deadlift'].includes(ex.fig) ? 0 : ex.id.includes('remo') && ['row', 'cablerow'].includes(ex.fig) ? .35 : 1;
@@ -46,9 +46,16 @@ const srv = http.createServer((q, s) => {
         for (let y = 0; y < c.height; y++) for (let k = 0; k < c.width; k++) if (d[(y * c.width + k) * 4 + 3] > 8) { if (k < x0) x0 = k; if (k > x1) x1 = k; if (y < y0) y0 = y; if (y > y1) y1 = y; }
         const w = x1 - x0 + 1, h = y1 - y0 + 1, s = Math.min(1, 560 / Math.max(w, h)), W = Math.round(w * s), H = Math.round(h * s);
         let line = null;
-        if (side) { // borde de la espalda: primer punto opaco por arriba entre la cadera y el cuello
-          const px = n => (i.B[n].getWorldPosition(new V()).project(i.cam).x + 1) / 2 * c.width, a = px('Hips'), b = px('Neck');
-          if (Math.abs(b - a) > 90) { line = []; for (let k = 0; k < 9; k++) { const X = Math.round(a + (b - a) * (.12 + .84 * k / 8)); let y = 0; while (y < c.height && d[(y * c.width + X) * 4 + 3] < 128) y++; line.push([Math.round((X - x0) * s), Math.round((y - y0) * s)]); } }
+        if (side) { // borde de la espalda: el punto más alto del tronco (sin brazos ni discos, que lo tapan en los remos) entre la cadera y el cuello
+          const pj = v => { v.project(i.cam); return [(v.x + 1) / 2 * c.width, (1 - v.y) / 2 * c.height]; }, px = n => pj(i.B[n].getWorldPosition(new V()))[0], a = px('Hips'), b = px('Neck');
+          if (Math.abs(b - a) > 90) {
+            const sf = i.surf, ps = sf.geometry.attributes.position, top = new Float32Array(c.width).fill(1e9), v = new V();
+            sf.skeleton.update();
+            for (let k = 0; k < ps.count; k++) { if (!/^(Hips|Spine\d?|Neck)$/.test(i.vb[k].b)) continue; v.fromBufferAttribute(ps, k); sf.applyBoneTransform(k, v); const [X, Y] = pj(v.applyMatrix4(sf.matrixWorld)), r = Math.round(X); if (r >= 0 && r < c.width) top[r] = Math.min(top[r], Y); }
+            line = [];
+            for (let k = 0; k < 9; k++) { const X = Math.round(a + (b - a) * (.12 + .84 * k / 8)); let y = 1e9; for (let q = -7; q <= 7; q++) y = Math.min(y, top[X + q] ?? 1e9); if (y < 1e9) line.push([Math.round((X - x0) * s), Math.round((y - y0) * s)]); }
+            if (line.length < 7) line = null;
+          }
         }
         const o2 = document.createElement('canvas'); o2.width = W; o2.height = H; const y = o2.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, x0, y0, w, h, 0, 0, W, H);
         return { url: o2.toDataURL('image/webp', .8), m: line ? [W, H, line] : [W, H] };
