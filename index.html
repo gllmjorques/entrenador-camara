@@ -871,6 +871,8 @@ body:not(.live) .angstrip{display:none}
 .pvpages{height:calc(100dvh - 70px - env(safe-area-inset-top));overflow:auto;padding:12px 10px calc(env(safe-area-inset-bottom) + 20px);display:flex;flex-direction:column;align-items:center;gap:12px}
 .pvpages img{width:100%;max-width:820px;height:auto;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.6)}
 .pvpages.lt img{border:1px solid #333}
+.restbar .rclose{position:absolute;top:6px;right:48px;width:34px;height:34px;border:0;border-radius:17px;background:var(--s3);color:#fff;font-size:16px;display:block;z-index:2}
+.restbar.big .rclose{top:calc(14px + env(safe-area-inset-top));right:66px;width:44px;height:44px;border-radius:22px;font-size:18px}
 .mcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:8px 0}
 .mc{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-left:3px solid var(--mc);border-radius:12px;padding:8px 10px 7px}
 .mc small{display:block;color:var(--mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
@@ -1093,7 +1095,7 @@ body:not(.live) .angstrip{display:none}
   <div class="bs"><button class="btn" id="restMinus" aria-label="Quitar 15 segundos">−15</button><button class="btn" id="restPlus" aria-label="Añadir 15 segundos">+15</button><button class="btn pri" id="restSkip">Saltar</button></div>
   <div class="tr"><i id="restTr"></i></div>
   <div class="rsum" id="restSum"></div>
-  <button type="button" class="rsize" id="restSize" aria-label="Cambiar tamaño del descanso">⤢</button>
+  <button type="button" class="rclose" id="restClose" aria-label="Cerrar el descanso">✕</button><button type="button" class="rsize" id="restSize" aria-label="Cambiar tamaño del descanso">⤢</button>
 </div>
 
 <dialog id="report" aria-labelledby="repTitle">

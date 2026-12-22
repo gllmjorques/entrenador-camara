@@ -1026,7 +1026,8 @@ function startRest(wo, i, j, reps = null) {
   else { const n = nextPending(wo, i); ti = n; if (n >= 0) { woMutate(w => { w.cur = n; }); wo.cur = n; kind = 'ex'; total = store.get('restEx', 120); } next = n >= 0 ? EX(wo.items[n].ex).name : 'Terminar entreno'; }
   closeRest(); woMutate(w => { w.restFrom = Date.now(); });
   // manos libres: si la serie se hizo con cámara, al acabar el descanso se abre sola la cámara de la siguiente serie
-  const hfGo = S.hfAuto && ti >= 0 && !EX(wo.items[ti].ex).nocam ? () => { const w = store.get('wo', null), x = w?.items[ti]; if (!x) return; const j = x.sets.findIndex(q => !q.done); if (j < 0) return; openExercise(x.ex, { i: ti, j, kg: x.sets[j].kg, reps: x.reps }); startCamera(); } : null;
+  // solo si esta serie se acaba de grabar con la cámara (reps): marcar ✓ a mano nunca abre nada solo
+  const hfGo = reps && S.hfAuto && ti >= 0 && !EX(wo.items[ti].ex).nocam ? () => { const w = store.get('wo', null), x = w?.items[ti]; if (!x) return; const j = x.sets.findIndex(q => !q.done); if (j < 0) return; openExercise(x.ex, { i: ti, j, kg: x.sets[j].kg, reps: x.reps }); startCamera(); } : null;
   const goNext = ti >= 0 && !EX(wo.items[ti].ex).nocam ? () => { const w = store.get('wo', null), x = w?.items[ti]; if (!x) return; const j = x.sets.findIndex(q => !q.done); if (j < 0) return; openExercise(x.ex, { i: ti, j, kg: x.sets[j].kg, reps: x.reps }); startCamera(); } : null;
   runRest(total, next, kind, hfGo, reps, i); if (hfGo) rest.auto = true; rest.goNext = goNext;
 }
@@ -1060,6 +1061,7 @@ function tickRest() {
 function stopRest() { if (guide) { clearTimeout(guide.t); guide = null; $('restBar').classList.remove('guide'); } if (rest) clearTimeout(rest.t); rest = null; $('restBar').hidden = true; $('restBar').classList.remove('over'); closeRest(); }
 $('restSkip').onclick = () => { if (guide) return guideNext(); const go = rest?.onGo; stopRest(); go?.(); };
 const restSave = () => { if (!rest) return; const t = Math.max(15, Math.round(rest.total)); if (rest.kind === 'ex') store.set('restEx', t); else if (rest.kind === 'free') store.set('restFree', t); else if (rest.item != null && store.get('wo', null)) woMutate(w => { if (w.items[rest.item]) w.items[rest.item].rest = t; }); };
+$('restClose').onclick = () => stopRest();
 $('restSize').onclick = () => { const b = !$('restBar').classList.contains('big'); $('restBar').classList.toggle('big', b); store.set('restBig', b); };
 $('restPlus').onclick = () => { if (rest) { rest.end += 15000; rest.total += 15; restSave(); } };
 $('restMinus').onclick = () => { if (rest) { rest.end -= 15000; rest.total = Math.max(15, rest.total - 15); restSave(); } };
