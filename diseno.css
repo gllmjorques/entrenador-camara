@@ -222,3 +222,5 @@ h1,h2,.today-c h2,.pcard h3,.phero h1,.wohead h2,.fin h1,.chead h2,.demo .dh h3{
 /* Reloj de descanso pequeño: el texto deja sitio a los botones de cerrar y agrandar; sin menú abajo, se pega al borde */
 .restbar:not(.big)>div:nth-child(2){padding-right:80px}
 @media(max-width:760px){body.focus .restbar:not(.big){bottom:calc(12px + env(safe-area-inset-bottom))}}
+.nextup{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:20px}.nextup p{margin:0;color:var(--mute)}.nextup b{color:var(--ink);font-weight:600}.nextup .btn{flex:none}
+.wodate{font-size:16px!important}.wodate input{font:600 16px Barlow,sans-serif!important;min-height:46px;border-radius:12px!important;border-color:transparent!important;background:var(--s2)!important}
