@@ -626,7 +626,8 @@ for (const o of STRETCH) EXERCISES.push({ ...PL, ...o, disc: ['movilidad'], equi
 const FIG_FIX = { 'cruce-poleas-medio': 'fly', 'cruce-poleas-alto': 'flyhi', 'cruce-poleas-bajo': 'flylo', 'pec-deck': 'seatfly',
   'press-pecho-maquina': 'seatpress', 'press-inclinado-maquina': 'seatpress', 'press-pecho-polea': 'cablepress', 'press-inclinado-polea': 'cablepress',
   'face-pull': 'facepull', 'posterior-maquina': 'revfly', 'posterior-polea': 'revflystand', 'elevaciones-frontales-polea': 'frontraise', 'gemelos-sentado': 'seatcalf',
-  'curl-femoral-sentado': 'seatcurl', 'patada-gluteo-polea': 'kickback', 'kb-paseo-granjero': 'carry', 'kb-paseo-maleta': 'carry', encogimientos: 'shrug', hollow: 'hollow' };
+  'curl-femoral-sentado': 'seatcurl', 'patada-gluteo-polea': 'kickback', 'kb-paseo-granjero': 'carry', 'kb-paseo-maleta': 'carry', encogimientos: 'shrug', hollow: 'hollow',
+  'curl-femoral-pie': 'standcurl', 'curl-nordico': 'nordic', 'nordico-suelo': 'nordic', ghr: 'nordic' };
 for (const e of EXERCISES) if (FIG_FIX[e.id]) e.fig = FIG_FIX[e.id];
 
 export const FIGURES = {
@@ -660,6 +661,10 @@ export const FIGURES = {
   shrug: [S([50, 10], [50, 20], [50, 35], [50, 50], [50, 48], [50, 68], [50, 88]), S([50, 10], [50, 16], [50, 31], [50, 46], [50, 48], [50, 68], [50, 88])],
   // hollow: boca arriba, hombros y piernas despegados del suelo
   hollow: [S([16, 76], [24, 80], [14, 72], [6, 66], [50, 86], [70, 82], [90, 76]), S([16, 74], [24, 78], [14, 70], [6, 64], [50, 86], [70, 80], [90, 74])],
+  // curl femoral de pie: pierna de apoyo recta (k2/a2) y la de trabajo lleva el talón al glúteo
+  standcurl: [{ ...S([56, 12], [55, 22], [64, 30], [70, 34], [50, 50], [50, 70], [50, 90]), k2: [51, 70], a2: [52, 90] }, { ...S([56, 12], [55, 22], [64, 30], [70, 34], [50, 50], [48, 70], [30, 60]), k2: [51, 70], a2: [52, 90] }],
+  // nórdico / GHR: de rodillas con los tobillos sujetos, el cuerpo recto cae hacia delante desde la rodilla
+  nordic: [S([46, 14], [46, 24], [52, 34], [56, 26], [44, 52], [40, 86], [14, 90]), S([84, 54], [76, 58], [84, 66], [80, 54], [60, 70], [40, 86], [14, 90])],
   legext: [S([40, 20], [40, 30], [44, 44], [50, 52], [40, 56], [60, 56], [60, 80]), S([40, 20], [40, 30], [44, 44], [50, 52], [40, 56], [60, 56], [82, 54])],
   legcurl: [S([86, 60], [78, 62], [76, 72], [74, 80], [50, 64], [30, 66], [10, 66]), S([86, 60], [78, 62], [76, 72], [74, 80], [50, 64], [30, 66], [40, 46])],
   thrust: [S([12, 54], [22, 58], [32, 66], [42, 70], [44, 80], [64, 66], [70, 90]), S([12, 54], [22, 58], [32, 58], [42, 60], [44, 60], [64, 60], [70, 90])],

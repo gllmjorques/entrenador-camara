@@ -316,7 +316,7 @@ export class Demo3D {
       if (P['pb' + s]) { const f = fwd.clone().setY(0).normalize(); P['pb' + s].position.copy(h).add(new V3(0, -.03, 0)); yaw(P['pb' + s], f); floor(P['pb' + s], P['pb' + s].position.y); }
       const m = s === 'L' ? 'Right' : 'Left', db = P['db' + s], kb = P['kb' + s];
       if (db) { db.visible = !(close && s === 'R'); db.position.copy(close ? hm : h).add(palm(m).multiplyScalar(close ? .6 : 1)); if (close) orient(db, Y); else orient(db, wb(m + 'HandIndex1').sub(wb(m + 'HandPinky1'))); }
-      if (kb) { kb.visible = !(close && s === 'R'); const dir = (close ? hm.clone().sub(wb('LeftForeArm').add(wb('RightForeArm')).multiplyScalar(.5)) : h.clone().sub(wb(m + 'ForeArm'))).normalize(); kb.position.copy(close ? hm : h).add(dir.clone().multiplyScalar(.15)); const ky = dir.clone().negate(), kx = lat.clone().sub(ky.clone().multiplyScalar(lat.dot(ky))); if (kx.lengthSq() < 1e-4) kx.copy(fwd); kx.normalize(); kb.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(kx, ky, new V3().crossVectors(kx, ky))); }
+      if (kb) { kb.visible = !(close && s === 'R') && !(this.exId === 'kb-paseo-maleta' && s === 'L'); const dir = (close ? hm.clone().sub(wb('LeftForeArm').add(wb('RightForeArm')).multiplyScalar(.5)) : h.clone().sub(wb(m + 'ForeArm'))).normalize(); kb.position.copy(close ? hm : h).add(dir.clone().multiplyScalar(.15)); const ky = dir.clone().negate(), kx = lat.clone().sub(ky.clone().multiplyScalar(lat.dot(ky))); if (kx.lengthSq() < 1e-4) kx.copy(fwd); kx.normalize(); kb.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(kx, ky, new V3().crossVectors(kx, ky))); }
     }
     for (const [s, h] of [['L', hL], ['R', hR]]) {
       const m = s === 'L' ? 'Right' : 'Left', side = Math.sign(h.clone().sub(hips).dot(lat)) || (s === 'L' ? -1 : 1), L2 = lat.clone().multiplyScalar(side);
@@ -337,10 +337,14 @@ export class Demo3D {
     if (P.knee) { const kn = wb('LeftLeg').add(wb('RightLeg')).multiplyScalar(.5); P.knee.position.copy(kn).add(new V3(0, .08, 0)); yaw(P.knee, fwd.clone().setY(0)); }
     if (P.cable) {
       const f = fwd.clone().setY(0).normalize();
+      // patada de glúteo: el cable va del tobillo de la pierna de trabajo a la polea baja de delante
+      if (this.fig === 'kickback') { const ft = wb('RightFoot'), an = ft.clone().add(f.clone().multiplyScalar(.7)).setY(.12), d = an.clone().sub(ft); P.cable.position.copy(ft).add(d.clone().multiplyScalar(.5)); P.cable.scale.y = d.length(); orient(P.cable, d, Y); P.pulley.position.copy(an); yaw(P.pulley, lat); P.handle.position.copy(ft); P.handle.scale.y = .14; orient(P.handle, lat, Y); }
+      else {
       const an = this.fig === 'facepull' ? hips.clone().add(f.clone().multiplyScalar(1.3)).setY(neck.y + .12) : this.fig === 'frontraise' ? hips.clone().add(f.clone().multiplyScalar(-.25)).setY(.12) : this.fig === 'pulldown' ? hm.clone().setY(Math.max(hm.y + .4, 2.3)) : this.fig === 'pushdown' ? hm.clone().add(f.clone().multiplyScalar(.25)).setY(2.2) : this.fig === 'cablerow' ? hm.clone().add(f.clone().multiplyScalar(1.1)) : hm.clone().add(f.clone().multiplyScalar(.55)).setY(.12);
       const d = an.clone().sub(hm); P.cable.position.copy(hm).add(d.clone().multiplyScalar(.5)); P.cable.scale.y = d.length(); orient(P.cable, d, Y);
       P.pulley.position.copy(an); yaw(P.pulley, lat);
       const hd = hR.clone().sub(hL), ln = Math.max(.14, hd.length() + .08); P.handle.position.copy(hm); P.handle.scale.y = ln; orient(P.handle, hd.lengthSq() > 1e-4 ? hd : lat, Y);
+    }
     }
     const sh = wb('LeftArm').add(wb('RightArm')).multiplyScalar(.5);
     if (P.bench) { const top = Math.min(hips.y, sh.y) - .13, c = hips.clone().add(sh).multiplyScalar(.5), d = sh.clone().sub(hips).setY(0); P.bench.position.set(c.x, top, c.z); yaw(P.bench, d.lengthSq() > 1e-4 ? d : fwd); floor(P.bench, top); }
