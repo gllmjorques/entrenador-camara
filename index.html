@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#070a12">
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="modulepreload" href="app.js"><link rel="modulepreload" href="reportpdf.js"><link rel="modulepreload" href="exercises.js"><link rel="modulepreload" href="exercises-extra.js"><link rel="modulepreload" href="programs.js"><link rel="modulepreload" href="muscles.js"><link rel="modulepreload" href="visuals.js"><link rel="modulepreload" href="bodymap.js">
+<link rel="modulepreload" href="app.js"><link rel="modulepreload" href="reportpdf.js"><link rel="modulepreload" href="exercises.js"><link rel="modulepreload" href="exercises-extra.js"><link rel="modulepreload" href="programs.js"><link rel="modulepreload" href="muscles.js"><link rel="modulepreload" href="visuals.js"><link rel="modulepreload" href="ui.js"><link rel="modulepreload" href="thumbs.js"><link rel="modulepreload" href="bodymap.js">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Repscope">
@@ -893,14 +893,16 @@ body:not(.live) .angstrip{display:none}
 .resthr{display:block;color:#ff3d7f;font-size:.8em;margin-top:2px}
 .hwfin{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;background:var(--s1)}.hwfin.low{border-color:#ffb020}.hwfin b{color:#ff3d7f}.hwfin p{margin:6px 0 0}
 </style>
+<link rel="stylesheet" href="diseno.css">
 </head>
 <body>
 <div id="boot" aria-hidden="true"><div class="bootin"><svg viewBox="0 0 512 512"><path d="M196 400V236Q196 162 270 162H318" fill="none" stroke="#06080f" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/><circle cx="196" cy="236" r="30" fill="#c6ff3d" stroke="#06080f" stroke-width="18"/><circle cx="330" cy="162" r="32" fill="#06080f"/></svg><b>REPSCOPE</b></div></div>
 <div class="bar"><div class="in">
   <div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#c6ff3d"/><path d="M196 400V236Q196 162 270 162H318" fill="none" stroke="#06080f" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/><circle cx="196" cy="236" r="30" fill="#c6ff3d" stroke="#06080f" stroke-width="18"/><circle cx="330" cy="162" r="32" fill="#06080f"/></svg>REPSCOPE</div>
   <nav class="nav" id="nav" aria-label="Secciones">
-    <button data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-6 8 6v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"/></svg>Inicio</button>
-    <button data-go="programs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Programas</button>
+    <button data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-6 8 6v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"/></svg>Hoy</button>
+    <button data-go="programs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Plan</button>
+    <button id="navCam" class="navcam" aria-label="Analizar un ejercicio con la cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 012-2h3M16 3h3a2 2 0 012 2v3M21 16v3a2 2 0 01-2 2h-3M8 21H5a2 2 0 01-2-2v-3"/><circle cx="12" cy="7.5" r="1.6"/><path d="M12 10.5v4M12 14.5l-2.4 4M12 14.5l2.4 4M8.6 12h6.8"/></svg><span>Cámara</span></button>
     <button data-go="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10v4M21 10v4M6 7v10M18 7v10M6 12h12"/></svg>Ejercicios</button>
     <button data-go="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progreso</button>
   </nav>
@@ -910,14 +912,11 @@ body:not(.live) .angstrip{display:none}
 <main class="wrap">
   <!-- Inicio -->
   <section id="v-home" data-view>
-    <div class="hello"><div><span class="eyebrow" id="hDate"></span><h1 id="hTitle">Hola</h1><p id="hSub"></p></div></div>
-    <div class="homegrid">
-      <div id="todayBox"></div>
-      <div class="card weekc" id="weekBox"></div>
-    </div>
-    <div class="shead"><h2>Disciplinas</h2></div>
-    <div class="tiles" id="tiles"></div>
-    <div class="shead"><h2>Analiza tu técnica</h2><button data-go="library">Ver los 102</button></div>
+    <div id="todayBox"></div>
+    <section class="focus" id="focusBox"></section>
+    <div class="quickstart" id="quickBox"></div>
+    <div class="card weekc" id="weekBox"></div>
+    <div class="shead"><h2>Analiza tu técnica</h2><button data-go="library">Ver todos</button></div>
     <div class="hscroll" id="quick"></div>
     <div class="shead"><h2>Últimos entrenos</h2><button data-go="progress">Progreso</button></div>
     <div class="card"><ul class="recent" id="recent"></ul></div>
@@ -926,22 +925,23 @@ body:not(.live) .angstrip{display:none}
 
   <!-- Programas -->
   <section id="v-programs" data-view hidden>
-    <div class="hello"><div><span class="eyebrow">Programas</span><h1>Entrena con un plan</h1><p>Programas por fases con sesiones, series y descansos. La app te dice qué toca hoy y te sube el peso cuando lo has ganado.</p></div></div>
-    <div class="filtrow"><div class="seg" id="pFilters" role="group" aria-label="Filtrar por disciplina"></div></div>
+    <div id="pWeek"></div>
     <div id="pMine"></div>
+    <div class="shead"><h2>Cambiar de programa</h2></div>
+    <div class="filtrow"><div class="seg" id="pFilters" role="group" aria-label="Filtrar por disciplina"></div></div>
     <div id="pRec"></div>
     <div class="pgrid" id="pGrid"></div>
   </section>
 
   <!-- Detalle de programa -->
   <section id="v-program" data-view hidden>
-    <div class="crumb"><button class="btn ghost" data-go="programs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>Programas</button></div>
+    <div class="crumb"><button class="btn ghost" data-go="programs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>Plan</button></div>
     <div id="pDetail"></div>
   </section>
 
   <!-- Crear entreno -->
   <section id="v-builder" data-view hidden>
-    <div class="crumb"><button class="btn ghost" data-go="programs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>Programas</button></div>
+    <div class="crumb"><button class="btn ghost" data-go="programs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>Plan</button></div>
     <span class="eyebrow" id="bEyebrow">Crear entreno</span>
     <div class="btype"><div class="seg sm" id="bType" role="group" aria-label="Formato"></div><label id="bMinW" hidden>Duración <select id="bMin"></select></label></div>
     <input id="bName" class="bname" placeholder="Nombre del entreno" aria-label="Nombre del entreno" maxlength="40">
@@ -953,24 +953,27 @@ body:not(.live) .angstrip{display:none}
 
   <!-- Ejercicios -->
   <section id="v-library" data-view hidden>
-    <div class="hello"><div><span class="eyebrow">Ejercicios</span><h1>Biblioteca</h1><p>Cada ejercicio tiene su colocación de cámara y sus reglas de técnica. Elige uno para analizarlo en directo o desde un vídeo.</p></div></div>
-    <div class="filtrow">
-      <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Buscar ejercicio o músculo" aria-label="Buscar ejercicio o músculo"></label>
+    <h1 class="pgt">Ejercicios</h1>
+    <div class="libtop">
+      <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Buscar" aria-label="Buscar ejercicio o músculo"></label>
+      <button class="btn" id="libFilt" aria-expanded="false" aria-controls="libFilters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg><span id="libFiltL">Filtrar</span></button>
+    </div>
+    <div id="libFilters" hidden>
       <div class="seg" id="filters" role="group" aria-label="Filtrar por disciplina"></div>
+      <div class="hscroll" id="eqFilters" role="group" aria-label="Filtrar por material"></div>
+      <div class="musel" id="musFilters"></div>
     </div>
-    <div class="hscroll" id="eqFilters" role="group" aria-label="Filtrar por material"></div>
-    <div class="musel" id="musFilters"></div>
-    <div class="toolbar" style="margin-top:12px"><span class="note" id="count"></span></div>
-    <div class="list">
-      <div class="lhead"><span></span><span>Ejercicio</span><span>Material · nivel</span><span>Última serie</span><span style="text-align:right">Nota</span><span></span></div>
-      <div id="grid"></div>
-    </div>
+    <div class="libtabs" id="libTabs" role="group" aria-label="Qué ejercicios ver"></div>
+    <p class="note" id="count"></p>
+    <div id="grid" class="exgrid"></div>
   </section>
 
   <!-- Progreso -->
   <section id="v-progress" data-view hidden>
-    <div class="hello"><div><span class="eyebrow">Progreso</span><h1>Tu evolución</h1><p id="prSub"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="prCal">Calibrar cuerpo</button><button class="btn" id="prEdit">Editar perfil</button></div></div>
-    <div class="card hwcard" id="hwCard"></div>
+    <div id="prBack"></div>
+    <div id="prZones"></div>
+    <div id="prUp"></div>
+    <p class="note" id="prSub"></p>
     <div class="pkpis" id="prKpis"></div>
     <div class="card" id="prHist" style="padding:14px 4px 6px;margin-top:12px"></div>
     <div class="panel cmp" id="cmpPanel"><div class="cmph"><h3>Comparativa <span id="cmpSub"></span></h3><div class="seg" id="cmpMode" role="group" aria-label="Periodo"><button type="button" data-cm="m" aria-pressed="true">Mes</button><button type="button" data-cm="y" aria-pressed="false">Año</button></div></div>
@@ -993,6 +996,8 @@ body:not(.live) .angstrip{display:none}
         <p class="note">El rango sale de tu mejor serie con técnica de 60 o más: peso frente a tu peso corporal, reps en calistenia o segundos en posiciones. Novato, Bronce, Plata, Oro, Platino y Élite.</p></div>
     </div>
     <div class="panel" style="margin-top:12px"><h3>Logros <span id="achCount"></span></h3><div class="medals" id="medals"></div></div>
+      <div class="hwrow" style="margin:20px 0 12px"><button class="btn" id="prCal">Calibrar cuerpo</button><button class="btn" id="prEdit">Editar perfil</button></div>
+    <div class="card hwcard" id="hwCard"></div>
       <div class="card hwcard" id="privCard" style="margin-top:12px"><div class="hwh"><b>Privacidad y datos</b></div>
       <p class="note">Todo lo que guarda Repscope (perfil, entrenos, biometría y pulso) está solo en este móvil. Haz una copia de vez en cuando: si borras la app o los datos del navegador, se pierde.</p>
       <div class="hwrow" style="margin-top:10px"><button class="btn" id="pvExport" type="button">Exportar copia</button><label class="btn" id="pvImportL" tabindex="0">Importar copia<input type="file" id="pvImport" accept="application/json,.json" hidden></label><a class="btn ghost" href="privacidad.html">Política de privacidad</a></div>
@@ -1008,8 +1013,8 @@ body:not(.live) .angstrip{display:none}
       <span class="clock" id="woClock">0:00</span>
     </div>
     <div class="woprog"><i id="woBar" style="width:0"></i></div>
-    <div class="wostats" id="woStats" data-state="work" role="timer" aria-live="off"><span class="wst"><i></i><b id="wsState">Entrenando</b></span><div><small>Entrenando</small><span class="num" id="wsAct">0:00</span></div><div><small>Descanso</small><span class="num" id="wsRest">0:00</span></div></div>
     <div id="woList"></div>
+    <div class="wostats" id="woStats" data-state="work" role="timer" aria-live="off"><span class="wst"><i></i><b id="wsState">Entrenando</b></span><div><small>Entrenando</small><span class="num" id="wsAct">0:00</span></div><div><small>Descanso</small><span class="num" id="wsRest">0:00</span></div></div>
     <div class="wofoot"><button class="btn pri big" id="woFinish">Terminar entreno</button><button class="btn ghost" id="woDiscard">Descartar</button></div>
   </section>
 
@@ -1029,23 +1034,26 @@ body:not(.live) .angstrip{display:none}
           <div class="empty guide" id="emptyStage"><div id="camHint"></div></div>
           <div class="setupbox" id="setupBox" hidden aria-live="polite"></div>
           <div class="farring" id="farRing" aria-hidden="true"></div>
-          <div class="farbig" id="farBig" aria-hidden="true"><span class="num" id="farReps">0</span><div class="farcol"><b class="num" id="farScore"></b><div class="farv" id="farV"><span class="num" id="farVn"></span><small>m/s</small><em id="farVd"></em></div><div class="farv farhr" id="farHR" hidden><span class="num" id="farHRn"></span><small>lpm</small></div></div><small id="farPh"></small></div>
-          <div class="farrom" id="farRom" aria-hidden="true"><i class="tg"></i><i class="fl" id="farRomF"></i><i class="pkm" id="farRomP"></i><small>RANGO</small></div>
-          <div class="farrom farspd" id="farSpd" aria-hidden="true"><i class="fl" id="farSpdF"></i><i class="pkm" id="farSpdP"></i><small>VELOC.</small></div>
-          <div class="angstrip" id="angStrip" hidden aria-hidden="true"></div><div class="farmsg" id="farMsg" aria-live="polite"></div>
+          <div class="farbig" id="farBig" aria-hidden="true"><span class="num" id="farReps">0</span><div class="farcol"><b class="num" id="farScore"></b><span class="farlbl" id="farLbl"></span><div class="farv" id="farV"><span class="num" id="farVn"></span><small>m/s</small><em id="farVd"></em></div><div class="farv farhr" id="farHR" hidden><span class="num" id="farHRn"></span><small>lpm</small></div></div><small id="farPh"></small></div>
+          <div class="farrom" id="farRom" aria-hidden="true"><i class="tg"></i><i class="fl" id="farRomF"></i><i class="pkm" id="farRomP"></i><small>Rango</small></div>
+          <div class="farrom farspd" id="farSpd" aria-hidden="true"><i class="fl" id="farSpdF"></i><i class="pkm" id="farSpdP"></i><small>Velocidad</small></div>
+          
           <div class="hud" id="hud">
             <div class="hudtop">
-              <button class="hbtn" id="hudExit" aria-label="Salir">✕</button>
+              
               <div class="hn"><small id="hudPhase">Preparado</small><b id="hudName"></b></div>
               <div class="hk"><span class="num" id="hudReps">0</span><small id="hudRepsL">reps</small></div>
               <div class="hk"><span class="num" id="hudScore">–</span><small>nota</small></div>
             </div>
-            <div class="hudbot">
-              <button class="hbtn" id="hudFlip" aria-label="Cambiar cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9a8 8 0 0114-3l2 2M20 15a8 8 0 01-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg></button>
-              <button class="hbtn" id="hudVoice" aria-label="Voz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/></svg></button>
-              <button class="hbtn" id="hudHF" aria-label="Manos libres: empieza y termina la serie sola" aria-pressed="true"><b style="font-size:11px;line-height:1">MANOS<br>LIBRES</b></button><button class="hbtn" id="hudAng" aria-label="Ángulos en las articulaciones" aria-pressed="true"><b style="font-size:19px">°</b></button><button class="hbtn" id="hudFar" aria-label="Vista para ver de lejos" aria-pressed="true"><b style="font-size:17px">Aa</b></button>
-              <button class="hbtn" id="hudInfo" aria-label="Ver datos" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
-              <button class="btn pri" id="hudEnd">Terminar serie</button>
+            <div class="hudpanel" id="hudPanel">
+            <div class="angstrip" id="angStrip" hidden aria-hidden="true"></div><div class="farmsg" id="farMsg" aria-live="polite"></div>
+            <div class="hudmenu" id="hudMenu" hidden>
+              <button class="hbtn" id="hudFlip" aria-label="Cambiar cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9a8 8 0 0114-3l2 2M20 15a8 8 0 01-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg><span>Girar cámara</span></button>
+              <button class="hbtn" id="hudVoice" aria-label="Voz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/></svg><span>Voz</span></button>
+              <button class="hbtn" id="hudHF" aria-label="Manos libres: empieza y termina la serie sola" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>Manos libres</span></button><button class="hbtn" id="hudAng" aria-label="Ángulos en las articulaciones" aria-pressed="true"><b>90°</b><span>Ángulos</span></button><button class="hbtn" id="hudFar" aria-label="Vista para ver de lejos" aria-pressed="true"><b>Aa</b><span>Vista de lejos</span></button>
+              <button class="hbtn" id="hudInfo" aria-label="Ver datos" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Ver datos</span></button>
+              </div>
+            <div class="hudbot"><button class="hbtn" id="hudExit" aria-label="Salir sin guardar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="btn" id="hudEnd">Terminar serie</button><button class="hbtn" id="hudMore" aria-label="Ajustes de la cámara" aria-expanded="false" aria-controls="hudMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg></button></div>
             </div>
           </div>
         </div>
