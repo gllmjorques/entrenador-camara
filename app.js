@@ -622,18 +622,20 @@ document.addEventListener('click', e => {
   const tr = e.target.closest('#records tr[data-kgex]'); if (tr) openKgEx(tr.dataset.kgex);
 });
 
-// Comparativa del periodo con el anterior: radar de 6 ejes (cada eje escalado al mayor de los dos periodos) y cifras con su cambio
+// Comparativa del periodo con el anterior: radar de 6 ejes (cada eje escalado al mayor de los dos periodos, salvo la técnica) y cifras con su cambio
 let cmpMode = 'm', cmpOff = 0;
 function periodOf(mode, off) {
   const n = new Date();
   if (mode === 'm') { const a = new Date(n.getFullYear(), n.getMonth() - off, 1), b = new Date(a.getFullYear(), a.getMonth() + 1, 1), pa = new Date(a.getFullYear(), a.getMonth() - 1, 1); return { a, b, pa, pb: a, title: a.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }), prevName: pa.toLocaleDateString('es-ES', { month: 'long' }) }; }
   const y = n.getFullYear() - off; return { a: new Date(y, 0, 1), b: new Date(y + 1, 0, 1), pa: new Date(y - 1, 0, 1), pb: new Date(y, 0, 1), title: String(y), prevName: String(y - 1) };
 }
+// Notas de técnica: la de cada entreno y la de cada serie suelta grabada con la cámara fuera de un entreno
+const techNotes = (wos, hist) => [...wos.filter(w => w.tech != null).map(w => w.tech), ...hist.filter(h => !h.wo).map(h => h.avg)];
 function periodStats(wos, a, b) {
-  const ws = wos.filter(w => { const t = new Date(w.d + 'T12:00'); return t >= a && t < b; });
+  const inP = x => { const t = new Date(x.d + 'T12:00'); return t >= a && t < b; }, ws = wos.filter(inP);
   const sets = ws.flatMap(w => w.sets), best = {};
   sets.forEach(s => { if (s.kg && s.reps) best[s.ex] = Math.max(best[s.ex] || 0, e1rm(s.kg, s.reps)); });
-  const tech = ws.filter(w => w.tech != null).map(w => w.tech);
+  const tech = techNotes(ws, store.get('hist', []).filter(inP));
   return { n: ws.length, days: new Set(ws.map(w => w.d)).size, vol: ws.reduce((x, w) => x + (w.vol || 0), 0), sets: sets.length, min: Math.round(ws.reduce((x, w) => x + (w.dur || 0), 0) / 60000), tech: tech.length ? tech.reduce((x, y) => x + y, 0) / tech.length : null, best, ws };
 }
 function renderCompare(wos) {
@@ -645,7 +647,8 @@ function renderCompare(wos) {
     ['Constancia', C.days, Q.days, v => v + ' días', 'días entrenados'], ['Resistencia', C.min, Q.min, v => v + ' min', 'tiempo entrenando'], ['Series', C.sets, Q.sets, v => v + '', 'series hechas']];
   $('cmpTitle').textContent = P.title.replace(/^./, c => c.toUpperCase()); $('cmpSub').textContent = cmpMode === 'm' ? 'mes a mes' : 'año a año'; $('cmpNext').disabled = cmpOff === 0;
   const R = 100, cx = 150, cy = 130, pt = (i, f) => { const a = -Math.PI / 2 + i * Math.PI / 3; return [cx + Math.cos(a) * R * f, cy + Math.sin(a) * R * f]; };
-  const fr = AX.map(([, c, q]) => { const m = Math.max(c, q) * 1.12 || 1; return [Math.max(.04, c / m), Math.max(.04, q / m)]; });
+  // la técnica es una nota sobre 100: se dibuja en su escala, no comparada con el otro periodo
+  const fr = AX.map(([l, c, q]) => { const m = l === 'Técnica' ? 100 : Math.max(c, q) * 1.12 || 1; return [Math.max(.04, c / m), Math.max(.04, q / m)]; });
   const poly = j => fr.map((f, i) => pt(i, f[j]).map(v => v.toFixed(1)).join(',')).join(' ');
   $('cmpRadar').innerHTML = `<svg viewBox="-46 0 392 268" role="img" aria-label="Radar: ${esc(P.title)} frente a ${esc(P.prevName)}">
     ${[.25, .5, .75, 1].map(f => `<polygon points="${AX.map((_, i) => pt(i, f).join(',')).join(' ')}" fill="none" stroke="rgba(255,255,255,${f === 1 ? .22 : .08})"/>`).join('')}
@@ -934,7 +937,7 @@ function renderProgress() {
   const volBy = {}; wos.forEach(w => { const k = wkKey(w.d); volBy[k] = (volBy[k] || 0) + (w.vol || 0); });
   const weeks = Array.from({ length: 12 }, (_, i) => { const d = new Date(m0); d.setDate(d.getDate() - 7 * (11 - i)); return { k: isoDay(d), d }; });
   const vmax = Math.max(1, ...weeks.map(w => volBy[w.k] || 0));
-  const thisVol = volBy[isoDay(m0)] || 0, techs = [...wos.filter(w => w.tech != null).map(w => w.tech), ...hist.filter(h => !h.wo).map(h => h.avg)].slice(-20);
+  const thisVol = volBy[isoDay(m0)] || 0, techs = techNotes(wos, hist).slice(-20);
   const techAvg = techs.length ? Math.round(techs.reduce((a, b) => a + b, 0) / techs.length) : null;
   $('prSub').textContent = wos.length ? `${wos.length} entrenos y ${hist.length} series analizadas con la cámara en este dispositivo.` : 'Aquí verás tu volumen, tus récords y cómo mejora tu técnica.';
   $('prKpis').innerHTML = `<div><small>Entrenos</small><span class="num" style="color:var(--cy)">${wos.length}</span><span class="u">en total</span></div>
