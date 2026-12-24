@@ -100,11 +100,11 @@ function go(v, opt) {
   if (v !== 'session' && typeof stopMedia === 'function' && view === 'session') stopMedia();
   view = v;
   document.querySelectorAll('[data-view]').forEach(s => { s.hidden = s.id !== (v === 'session' ? 'session' : 'v-' + v); });
-  const tab = { program: 'programs', builder: 'programs' }[v] || v;
+  const tab = { program: 'programs', day: 'programs', builder: 'programs' }[v] || v;
   document.querySelectorAll('#nav [data-go]').forEach(b => b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   document.body.dataset.v = v;
   document.body.classList.toggle('focus', v === 'workout' || v === 'session' || v === 'builder');
-  ({ home: renderHome, programs: renderPrograms, program: () => renderProgram(opt), library: renderLibrary, progress: renderProgress, workout: renderWorkout, builder: renderBuilder })[v]?.();
+  ({ home: renderHome, programs: renderPrograms, program: () => renderProgram(opt), day: () => renderDay(opt), library: renderLibrary, progress: renderProgress, workout: renderWorkout, builder: renderBuilder })[v]?.();
   scrollTo(0, 0); startAnim();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
@@ -326,23 +326,62 @@ function progCard(p, tag) {
     <div class="pmeta"><div><span class="num">${p.days}</span><small>días/sem</small></div><div><span class="num">${progWeeks(p)}</span><small>semanas</small></div><div><span class="num">${sessionMinutes(p.phases[0].sessions[0])}</span><small>min/sesión</small></div><div><span class="num">${p.phases.length}</span><small>${p.phases.length === 1 ? 'fase' : 'fases'}</small></div></div>
     <div class="chips">${p.equip.map(e => `<span class="chip">${esc(e)}</span>`).join('')}</div></button>`;
 }
+// Entreno guardado del día n del programa. Si se borró alguno, el que cae ahí es de otra sesión: mejor ninguno que uno equivocado
+function dayWorkout(p, act, n) {
+  const w = n < act.done ? workouts().filter(x => x.prog === p.id).at(n - act.done) : null, name = progPosition(p, n).session.name;
+  return w && (w.name === name || !p.phases.some(f => f.sessions.some(s => s.name === w.name))) ? w : null;
+}
 function renderWeek() {
   const act = store.get('active', null), p = act && PROG(act.id), box = $('pWeek');
   if (!p) { box.innerHTML = '<h1 class="pgt">Plan</h1><p class="lead">Elige un programa y aquí verás qué toca cada día, con la nota de cada entreno.</p>'; return; }
   // si el de hoy ya está hecho, la semana se queda en él hasta que cambie el día
   const dt = homeAhead !== isoDay() && act.done > 0 ? doneToday(act) : null, nd = act.done - (dt ? 1 : 0), pos = progPosition(p, nd);
   if (pos.finished) { box.innerHTML = `<h1 class="pgt">Programa completado</h1><p class="lead">${esc(p.name)}. Elige el siguiente aquí abajo.</p>`; return; }
-  const wk = pos.week - 1, k = nd % p.days, before = p.phases.slice(0, pos.pi).reduce((a, f) => a + f.weeks, 0), S0 = pos.phase.sessions, done = workouts().filter(w => w.prog === p.id);
+  const wk = pos.week - 1, k = nd % p.days, before = p.phases.slice(0, pos.pi).reduce((a, f) => a + f.weeks, 0), S0 = pos.phase.sessions;
   const rows = Array.from({ length: p.days }, (_, i) => {
-    const s = S0[((wk - before) * p.days + i) % S0.length], dn = sDay(s.name), let1 = dn ? (dn === 'Miércoles' ? 'X' : dn[0]) : i + 1, w = i < k ? done.at(-(k - i) - (dt ? 1 : 0)) : null, info = `${s.items.length} ejercicios, ${sessionMinutes(s)} min`;
-    if (i === k) { const ids = s.items.map(x => x.ex), f = ids.find(hasLine) || ids.find(hasFig); return `<li class="now"><div><span class="dl num">${let1}</span><h2>${esc(sName(s.name))}</h2><p>${dt ? 'Hecho hoy' : info}</p><button class="btn pri" ${dt ? `data-rep="${dt.ts}">Ver informe` : `id="pwStart">${store.get('wo', null) ? 'Continuar' : 'Empezar'}`}</button></div>${f ? fig3(f, { eager: true }) : ''}</li>`; }
-    return `<li class="${i < k ? 'done' : ''}"${w ? ` data-rep="${w.ts}" role="button" tabindex="0" aria-label="Ver informe de ${esc(w.name)}"` : ''}><span class="dl num">${let1}</span><div><b>${esc(sName(s.name))}</b><span>${w ? `${s.items.length} ejercicios, ${Math.max(1, Math.round(w.dur / 60000))} min` : info}</span></div>${i < k ? `<span class="num sc" style="color:${w?.tech != null ? scoreCol(w.tech) : 'var(--lime)'}">${w?.tech ?? ICON.check}</span>` : ''}</li>`;
+    const s = S0[((wk - before) * p.days + i) % S0.length], dn = sDay(s.name), let1 = dn ? (dn === 'Miércoles' ? 'X' : dn[0]) : i + 1, w = i < k ? dayWorkout(p, act, nd - k + i) : null, info = `${s.items.length} ejercicios, ${sessionMinutes(s)} min`;
+    if (i === k) { const ids = s.items.map(x => x.ex), f = ids.find(hasLine) || ids.find(hasFig); return `<li class="now" data-pday="${nd}"><div><span class="dl num">${let1}</span><h2>${esc(sName(s.name))}</h2><p>${dt ? 'Hecho hoy' : info}</p><button class="btn pri" ${dt ? `data-rep="${dt.ts}">Ver informe` : `id="pwStart">${store.get('wo', null) ? 'Continuar' : 'Empezar'}`}</button><button class="btn sec" data-pday="${nd}">Ver ejercicios</button></div>${f ? fig3(f, { eager: true }) : ''}</li>`; }
+    return `<li class="${i < k ? 'done' : ''}" data-pday="${nd - k + i}" role="button" tabindex="0" aria-label="Ver los ejercicios de ${esc(s.name)}"><span class="dl num">${let1}</span><div><b>${esc(sName(s.name))}</b><span>${w ? `${s.items.length} ejercicios, ${Math.max(1, Math.round(w.dur / 60000))} min` : info}</span></div>${i < k ? `<span class="num sc" style="color:${w?.tech != null ? scoreCol(w.tech) : 'var(--lime)'}">${w?.tech ?? ICON.check}</span>` : ''}</li>`;
   }).join('');
   box.innerHTML = `<div class="pwh"><h1 class="pgt">Semana ${pos.week} de ${pos.total}</h1><button class="rbtn" id="pwMore" aria-label="Ver el programa completo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></div><p class="lead">${esc(p.name)}, fase de ${esc(pos.phase.name.toLowerCase())}</p>
     <div class="wkseg" aria-hidden="true">${Array.from({ length: pos.total }, (_, i) => `<i><b style="width:${i < wk ? 100 : i === wk ? k / p.days * 100 : 0}%"></b></i>`).join('')}</div><ul class="wkl">${rows}</ul>`;
   $('pwMore').onclick = () => go('program', p.id);
   if (!dt) $('pwStart').onclick = () => store.get('wo', null) ? go('workout') : startWorkout(p, pos);
 }
+// Un día del programa: n = número de entreno desde el principio. Los hechos enseñan lo que hiciste; los demás, lo que toca con el peso previsto
+let lastDay = 0;
+function renderDay(n = lastDay) {
+  const act = store.get('active', null), p = act && PROG(act.id); if (!p) return go('programs');
+  const max = progWeeks(p) * p.days - 1; n = lastDay = Math.max(0, Math.min(max, n));
+  const at = i => progPosition(p, i), pos = at(n), s = pos.session, dt = homeAhead !== isoDay() && act.done > 0 ? doneToday(act) : null, cur = act.done - (dt ? 1 : 0);
+  const done = n < act.done, w = dayWorkout(p, act, n), now = n === act.done && !dt, name = w?.name || s.name;
+  const nav = (i, dir) => { if (i < 0 || i > max) return '<span></span>'; const x = at(i).session.name, ar = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="${dir < 0 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`, t = `<span><small>${dir < 0 ? 'Anterior' : 'Siguiente'}</small><b>${esc(sDay(x) || sName(x))}</b></span>`; return `<button type="button" class="${dir < 0 ? 'prev' : 'next'}" data-pday="${i}" aria-label="${dir < 0 ? 'Día anterior' : 'Día siguiente'}: ${esc(x)}">${dir < 0 ? ar + t : t + ar}</button>`; };
+  const li = (id, txt, right = '') => { const e = EX(id); return `<li data-ex="${id}" role="button" tabindex="0" aria-label="Ver ${esc(e.name)}">${exFig(e, DISC(p.disc).color)}<div><b>${esc(e.name)}</b>${txt}</div>${right}</li>`; };
+  let status, rows;
+  if (w) {
+    const by = {}; w.sets.forEach(x => { if (EX(x.ex)) (by[x.ex] ??= []).push(x); });
+    status = `${longDay(w.d)}, ${Math.max(1, Math.round((w.dur || 0) / 60000))} min, ${w.nSets ?? w.sets.length} series`;
+    rows = Object.entries(by).map(([id, L]) => { const sc = L.filter(x => x.score != null), a = sc.length ? Math.round(sc.reduce((t, x) => t + x.score, 0) / sc.length) : null, hold = EX(id).mode === 'hold';
+      return li(id, `<span>${L.map(x => x.kg ? `${kgf(x.kg)} kg × ${x.reps}` : hold ? `${x.reps} s` : `${x.reps} reps`).join(', ')}</span>`, a != null ? `<span class="v" style="color:${scoreCol(a)}"><b class="num">${a}</b><small>nota</small></span>` : ''); }).join('');
+  } else {
+    const items = [...s.items, ...progExtras(p.id, s.name)].filter(it => EX(it.ex)), d = n - cur;
+    status = `${done ? 'Hecho' : now ? 'Es el que toca ahora' : d === 1 ? 'Es el siguiente entreno' : `Dentro de ${d} entrenos`}, ${items.length} ejercicios, ${sessionMinutes({ items })} min`;
+    rows = items.map(it => { const b = done ? null : buildItem(it), ks = b ? b.sets.map(x => x.kg).filter(Boolean) : [], lo = Math.min(...ks), hi = Math.max(...ks), r = String(it.reps);
+      return li(it.ex, `<span>${it.sets} × ${/s$/.test(r) ? esc(r.slice(0, -1)) + ' s' : esc(r) + ' reps'}, descanso ${mmss(it.rest)}</span>${it.note ? `<span>${esc(it.note)}</span>` : ''}`, ks.length ? `<span class="v"><b class="num">${lo === hi ? kgf(hi) : `${kgf(lo)}-${kgf(hi)}`}</b><small${b.up ? ' class="up"' : b.down ? ' class="down"' : ''}>${b.up ? 'kg, subes' : b.down ? 'kg, bajas' : 'kg'}</small></span>` : ''); }).join('');
+  }
+  $('dayBox').innerHTML = `<nav class="daynav" aria-label="Cambiar de día">${nav(n - 1, -1)}${nav(n + 1, 1)}</nav>
+    <p class="lead">Semana ${pos.week} de ${pos.total}${sDay(name) ? `, ${sDay(name).toLowerCase()}` : ''}</p><h1 class="pgt">${esc(sName(name))}</h1><p class="lead">${esc(status)}</p>
+    ${now ? `<button class="btn pri big" id="dayStart">${store.get('wo', null) ? 'Continuar entreno' : 'Empezar entreno'}</button>` : w ? `<button class="btn big" data-rep="${w.ts}">Ver informe</button>` : ''}
+    <ul class="dayl">${rows}</ul>${!done && rows.includes('class="v"') ? '<p class="note">El peso es el previsto según tu última sesión de cada ejercicio.</p>' : ''}`;
+  $('dayStart')?.addEventListener('click', () => store.get('wo', null) ? go('workout') : startWorkout(p, pos));
+}
+const dayTap = e => {
+  const t = e.target.closest?.('[data-pday], #dayBox [data-ex], button'); if (!t) return false;
+  if (t.dataset.pday != null) go('day', +t.dataset.pday); else if (t.matches('#dayBox [data-ex]')) openExercise(t.dataset.ex); else return false;
+  return true;
+};
+document.addEventListener('click', dayTap);
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('li[data-pday], #dayBox li') && dayTap(e)) e.preventDefault(); });
 function renderPrograms() {
   renderWeek();
   const opts = [['all', 'Todos'], ...DISCIPLINES.map(d => [d.id, d.name])];
@@ -1462,7 +1501,7 @@ document.addEventListener('click', e => {
 $('finDel').onclick = () => {
   const b = $('finDel'); if (!lastRec?.past) return;
   if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Pulsa otra vez para borrar'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Borrar entreno'; }, 3000); return; }
-  const undo = deleteWorkout(lastRec.rec.ts); $('finish').close(); if (!undo) return; const re = () => view === 'progress' ? renderProgress() : view === 'home' ? renderHome() : 0; re(); toastUndo('Entreno borrado.', () => { undo(); re(); });
+  const undo = deleteWorkout(lastRec.rec.ts); $('finish').close(); if (!undo) return; const re = () => view === 'progress' ? renderProgress() : view === 'home' ? renderHome() : view === 'day' ? renderDay() : 0; re(); toastUndo('Entreno borrado.', () => { undo(); re(); });
 };
 $('finish').addEventListener('close', () => { $('finOk').textContent = 'Hecho'; $('finDel').hidden = true; });
 document.addEventListener('click', e => { const li = e.target.closest('[data-rep]'); if (li) openPastReport(+li.dataset.rep); });
@@ -1810,7 +1849,7 @@ function trackQuality(q) {
 function openExercise(id, ctx = null) {
   const ex = EX(id); S.ex = ex; S.ctx = ctx; if (ctx) { if (rest) { clearTimeout(rest.t); rest = null; $('restBar').hidden = true; } closeRest(); } hideRepPause(); S.from = view === 'session' ? S.from : view;
   stopRest(); go('session');
-  $('backLbl').textContent = ctx ? 'Volver al entreno' : { home: 'Inicio', program: 'Programa', library: 'Ejercicios' }[S.from] || 'Atrás';
+  $('backLbl').textContent = ctx ? 'Volver al entreno' : { home: 'Inicio', program: 'Programa', day: 'Plan', library: 'Ejercicios' }[S.from] || 'Atrás';
   $('ctxNote').textContent = ctx ? `Serie ${ctx.j + 1} · objetivo ${ctx.reps}${/s$/.test(ctx.reps) ? '' : ' reps'}` : '';
   $('exName').textContent = ex.name;
   $('camHint').innerHTML = setupGuide(ex);
