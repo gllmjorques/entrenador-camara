@@ -6,6 +6,7 @@ import { BODY, BODY_META } from './bodymap.js';
 import * as HL from './health.js';
 import { reportPDF, deliverPDF } from './reportpdf.js';
 import { fig3, hasFig, hasLine, hasMal, repStrip, spineSVG, backCol, backBad } from './ui.js';
+import { wakeInit } from './wake.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -668,7 +669,7 @@ function renderCompare(wos) {
 $('cmpMode').addEventListener('click', e => { const b = e.target.closest('[data-cm]'); if (!b) return; cmpMode = b.dataset.cm; cmpOff = 0; $('cmpMode').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderCompare(workouts()); });
 $('cmpPrev').onclick = () => { cmpOff++; renderCompare(workouts()); };
 $('cmpNext').onclick = () => { cmpOff = Math.max(0, cmpOff - 1); renderCompare(workouts()); };
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, 3200); }
+function toast(msg, ms = 3200) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, ms); }
 function toastUndo(msg, undo) { const t = $('toast'); t.textContent = msg + ' '; const b = document.createElement('button'); b.type = 'button'; b.className = 'tundo'; b.textContent = 'Deshacer'; b.onclick = () => { t.hidden = true; undo(); }; t.append(b); t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, 6000); }
 // Quitar un ejercicio solo de la sesión de hoy (el programa no cambia). Si ya hay series hechas, se quitan solo las pendientes.
 function dropToday(i) {
@@ -1092,7 +1093,7 @@ function updateWoBar(wo) {
   const t = wo.items.reduce((a, it) => a + it.sets.length, 0), d = wo.items.reduce((a, it) => a + it.sets.filter(s => s.done).length, 0);
   $('woBar').style.width = (t ? d / t * 100 : 0) + '%';
 }
-function woMutate(fn) { const wo = store.get('wo', null); if (!wo) return; fn(wo); store.set('wo', wo); return wo; }
+function woMutate(fn) { const wo = store.get('wo', null); if (!wo) return; fn(wo); wo.t = Date.now(); store.set('wo', wo); return wo; }
 $('woList').addEventListener('change', e => {
   const sc = e.target.closest('[data-scheme]');
   if (sc) { const i = +sc.dataset.scheme; if (sc.value === 'custom') { openSchemeEditor(i); sc.value = store.get('wo').items[i].scheme?.type || 'normal'; return; } setScheme(i, sc.value === 'normal' ? null : { type: sc.value, blocks: SCHEMES[sc.value].make() }); return; }
@@ -2631,7 +2632,15 @@ function endHold(ex, reps, date) {
 out.style.display = 'none';
 checkAchievements();
 // Se pinta al terminar de cargar el módulo: el inicio puede dibujar figuras que usan MANI_3D, que se declara más abajo
-queueMicrotask(() => go('home'));
+// Con un entreno a medias y reciente se vuelve directo a él (el iPhone puede recargar la app al desbloquear)
+queueMicrotask(() => { const w = store.get('wo', null); go(w && Date.now() - (w.t || w.start) < 3 * 36e5 ? 'workout' : 'home'); });
+// La pantalla no se apaga entrenando: series a mano, descansos, ficha del ejercicio y cámara
+wakeInit(() => {
+  if (S.running) return 'always';
+  const w = view === 'workout' ? store.get('wo', null) : null;
+  if (w?.type === 'amrap' && w.amrapStart && amLeft(w) > 0) return 'always';
+  return !!rest || view === 'workout' || view === 'session';
+}, () => toast('Este móvil no deja que la app mantenga la pantalla encendida. Actualiza iOS a la última versión o pon Ajustes → Pantalla y brillo → Bloqueo automático → Nunca mientras entrenas.', 12000));
 if (!store.get('obSeen', false) && !store.get('profile', null)) setTimeout(openOnboarding, 400);
 else if (store.get('profile', null) && !store.get('profile', null).h && !store.get('askBody', false)) setTimeout(() => { const p = store.get('profile', null), f = $('baForm'); f.bw.value = p.bw || ''; f.age.value = p.age || ''; $('bodyAsk').showModal(); }, 700);
 $('bodyAsk').addEventListener('close', () => {
