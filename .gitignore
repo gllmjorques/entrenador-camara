@@ -1,3 +1,4 @@
 node_modules
 www
 .wrangler
+web/assets/atleta_glb.js
