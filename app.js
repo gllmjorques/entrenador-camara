@@ -327,10 +327,16 @@ function progCard(p, tag) {
     <div class="pmeta"><div><span class="num">${p.days}</span><small>días/sem</small></div><div><span class="num">${progWeeks(p)}</span><small>semanas</small></div><div><span class="num">${sessionMinutes(p.phases[0].sessions[0])}</span><small>min/sesión</small></div><div><span class="num">${p.phases.length}</span><small>${p.phases.length === 1 ? 'fase' : 'fases'}</small></div></div>
     <div class="chips">${p.equip.map(e => `<span class="chip">${esc(e)}</span>`).join('')}</div></button>`;
 }
-// Entreno guardado del día n del programa. Si se borró alguno, el que cae ahí es de otra sesión: mejor ninguno que uno equivocado
+// Entreno guardado del día n del programa. Se empareja hacia atrás por el nombre de la sesión, así un día saltado o borrado queda vacío y no descoloca a los demás
 function dayWorkout(p, act, n) {
-  const w = n < act.done ? workouts().filter(x => x.prog === p.id).at(n - act.done) : null, name = progPosition(p, n).session.name;
-  return w && (w.name === name || !p.phases.some(f => f.sessions.some(s => s.name === w.name))) ? w : null;
+  if (n >= act.done) return null;
+  const W = workouts().filter(x => x.prog === p.id), known = new Set(p.phases.flatMap(f => f.sessions.map(x => x.name)));
+  for (let m = act.done - 1, i = W.length - 1; m >= n && i >= 0; m--) {
+    const ok = W[i].name === progPosition(p, m).session.name || !known.has(W[i].name);
+    if (m === n) return ok ? W[i] : null;
+    if (ok) i--;
+  }
+  return null;
 }
 function renderWeek() {
   const act = store.get('active', null), p = act && PROG(act.id), box = $('pWeek');
@@ -342,7 +348,7 @@ function renderWeek() {
   const rows = Array.from({ length: p.days }, (_, i) => {
     const s = S0[((wk - before) * p.days + i) % S0.length], dn = sDay(s.name), let1 = dn ? (dn === 'Miércoles' ? 'X' : dn[0]) : i + 1, w = i < k ? dayWorkout(p, act, nd - k + i) : null, info = `${s.items.length} ejercicios, ${sessionMinutes(s)} min`;
     if (i === k) { const ids = s.items.map(x => x.ex), f = ids.find(hasLine) || ids.find(hasFig); return `<li class="now" data-pday="${nd}"><div><span class="dl num">${let1}</span><h2>${esc(sName(s.name))}</h2><p>${dt ? 'Hecho hoy' : info}</p><button class="btn pri" ${dt ? `data-rep="${dt.ts}">Ver informe` : `id="pwStart">${store.get('wo', null) ? 'Continuar' : 'Empezar'}`}</button><button class="btn sec" data-pday="${nd}">Ver ejercicios</button></div>${f ? fig3(f, { line: true, eager: true }) : ''}</li>`; }
-    return `<li class="${i < k ? 'done' : ''}" data-pday="${nd - k + i}" role="button" tabindex="0" aria-label="Ver los ejercicios de ${esc(s.name)}"><span class="dl num">${let1}</span><div><b>${esc(sName(s.name))}</b><span>${w ? `${s.items.length} ejercicios, ${Math.max(1, Math.round(w.dur / 60000))} min` : info}</span></div>${i < k ? `<span class="num sc" style="color:${w?.tech != null ? scoreCol(w.tech) : 'var(--lime)'}">${w?.tech ?? ICON.check}</span>` : ''}</li>`;
+    return `<li class="${i < k ? 'done' : ''}" data-pday="${nd - k + i}" role="button" tabindex="0" aria-label="Ver los ejercicios de ${esc(s.name)}"><span class="dl num">${let1}</span><div><b>${esc(sName(s.name))}</b><span>${w ? `${s.items.length} ejercicios, ${Math.max(1, Math.round(w.dur / 60000))} min` : info}</span></div>${i < k ? `<span class="num sc" style="color:${!w ? 'var(--dim)' : w.tech != null ? scoreCol(w.tech) : 'var(--lime)'}">${w ? w.tech ?? ICON.check : '–'}</span>` : ''}</li>`;
   }).join('');
   box.innerHTML = `<div class="pwh"><h1 class="pgt">Semana ${pos.week} de ${pos.total}</h1><button class="rbtn" id="pwMore" aria-label="Ver el programa completo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></div><p class="lead">${esc(p.name)}, fase de ${esc(pos.phase.name.toLowerCase())}</p>
     <div class="wkseg" aria-hidden="true">${Array.from({ length: pos.total }, (_, i) => `<i><b style="width:${i < wk ? 100 : i === wk ? k / p.days * 100 : 0}%"></b></i>`).join('')}</div><ul class="wkl">${rows}</ul>`;
@@ -355,7 +361,7 @@ function renderDay(n = lastDay) {
   const act = store.get('active', null), p = act && PROG(act.id); if (!p) return go('programs');
   const max = progWeeks(p) * p.days - 1; n = lastDay = Math.max(0, Math.min(max, n));
   const at = i => progPosition(p, i), pos = at(n), s = pos.session, dt = homeAhead !== isoDay() && act.done > 0 ? doneToday(act) : null, cur = act.done - (dt ? 1 : 0);
-  const done = n < act.done, w = dayWorkout(p, act, n), now = n === act.done && !dt, name = w?.name || s.name;
+  const done = n < act.done, w = dayWorkout(p, act, n), now = n === act.done && !dt, name = w?.name || s.name, wo = store.get('wo', null);
   const nav = (i, dir) => { if (i < 0 || i > max) return '<span></span>'; const x = at(i).session.name, ar = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="${dir < 0 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`, t = `<span><small>${dir < 0 ? 'Anterior' : 'Siguiente'}</small><b>${esc(sDay(x) || sName(x))}</b></span>`; return `<button type="button" class="${dir < 0 ? 'prev' : 'next'}" data-pday="${i}" aria-label="${dir < 0 ? 'Día anterior' : 'Día siguiente'}: ${esc(x)}">${dir < 0 ? ar + t : t + ar}</button>`; };
   const li = (id, txt, right = '') => { const e = EX(id); return `<li data-ex="${id}" role="button" tabindex="0" aria-label="Ver ${esc(e.name)}">${exFig(e, DISC(p.disc).color)}<div><b>${esc(e.name)}</b>${txt}</div>${right}</li>`; };
   let status, rows;
@@ -366,15 +372,15 @@ function renderDay(n = lastDay) {
       return li(id, `<span>${L.map(x => x.kg ? `${kgf(x.kg)} kg × ${x.reps}` : hold ? `${x.reps} s` : `${x.reps} reps`).join(', ')}</span>`, a != null ? `<span class="v" style="color:${scoreCol(a)}"><b class="num">${a}</b><small>nota</small></span>` : ''); }).join('');
   } else {
     const items = [...s.items, ...progExtras(p.id, s.name)].filter(it => EX(it.ex)), d = n - cur;
-    status = `${done ? 'Hecho' : now ? 'Es el que toca ahora' : d === 1 ? 'Es el siguiente entreno' : `Dentro de ${d} entrenos`}, ${items.length} ejercicios, ${sessionMinutes({ items })} min`;
+    status = `${done ? 'Sin entreno guardado' : now ? 'Es el que toca ahora' : d === 1 ? 'Es el siguiente entreno' : `Dentro de ${d} entrenos`}, ${items.length} ejercicios, ${sessionMinutes({ items })} min`;
     rows = items.map(it => { const b = done ? null : buildItem(it), ks = b ? b.sets.map(x => x.kg).filter(Boolean) : [], lo = Math.min(...ks), hi = Math.max(...ks), r = String(it.reps);
       return li(it.ex, `<span>${it.sets} × ${/s$/.test(r) ? esc(r.slice(0, -1)) + ' s' : esc(r) + ' reps'}, descanso ${mmss(it.rest)}</span>${it.note ? `<span>${esc(it.note)}</span>` : ''}`, ks.length ? `<span class="v"><b class="num">${lo === hi ? kgf(hi) : `${kgf(lo)}-${kgf(hi)}`}</b><small${b.up ? ' class="up"' : b.down ? ' class="down"' : ''}>${b.up ? 'kg, subes' : b.down ? 'kg, bajas' : 'kg'}</small></span>` : ''); }).join('');
   }
   $('dayBox').innerHTML = `<nav class="daynav" aria-label="Cambiar de día">${nav(n - 1, -1)}${nav(n + 1, 1)}</nav>
     <p class="lead">Semana ${pos.week} de ${pos.total}${sDay(name) ? `, ${sDay(name).toLowerCase()}` : ''}</p><h1 class="pgt">${esc(sName(name))}</h1><p class="lead">${esc(status)}</p>
-    ${now ? `<button class="btn pri big" id="dayStart">${store.get('wo', null) ? 'Continuar entreno' : 'Empezar entreno'}</button>` : w ? `<button class="btn big" data-rep="${w.ts}">Ver informe</button>` : ''}
+    ${!done ? (wo ? `<p class="note">Tienes abierto «${esc(sName(wo.name))}». Termínalo o descártalo para empezar otro.</p><button class="btn pri big" id="dayStart">Ir al entreno abierto</button>` : `<button class="btn pri big" id="dayStart">${now ? 'Empezar entreno' : 'Entrenar este día'}</button>${n > act.done ? '<p class="note">El plan seguirá desde este día. Los que te saltas quedan sin entreno.</p>' : ''}`) : w ? `<button class="btn big" data-rep="${w.ts}">Ver informe</button>` : ''}
     <ul class="dayl">${rows}</ul>${!done && rows.includes('class="v"') ? '<p class="note">El peso es el previsto según tu última sesión de cada ejercicio.</p>' : ''}`;
-  $('dayStart')?.addEventListener('click', () => store.get('wo', null) ? go('workout') : startWorkout(p, pos));
+  $('dayStart')?.addEventListener('click', () => store.get('wo', null) ? go('workout') : startWorkout(p, pos, n));
 }
 const dayTap = e => {
   const t = e.target.closest?.('[data-pday], #dayBox [data-ex], button'); if (!t) return false;
@@ -1061,8 +1067,8 @@ function startSession(meta, items) {
 const progExtras = (pid, sname) => (store.get('progExtras', {})[pid] || {})[sname] || [];
 function setProgExtras(pid, sname, list) { const all = store.get('progExtras', {}); all[pid] = { ...(all[pid] || {}), [sname]: list }; if (!list.length) delete all[pid][sname]; store.set('progExtras', all); }
 const extraDef = it => ({ ex: it.ex, sets: it.sets.length, reps: it.reps, rest: it.rest, repRest: it.repRest || 0, note: it.note || '' });
-function startWorkout(prog, pos) {
-  startSession({ prog: prog.id, progName: prog.name, disc: prog.disc, name: pos.session.name, phase: pos.phase.name, week: pos.week }, [...pos.session.items, ...progExtras(prog.id, pos.session.name).map(x => ({ ...x, extra: 'saved' }))]);
+function startWorkout(prog, pos, n = null) { // n: día elegido a mano en el plan
+  startSession({ prog: prog.id, progName: prog.name, disc: prog.disc, name: pos.session.name, phase: pos.phase.name, week: pos.week, ...(n != null ? { n } : {}) }, [...pos.session.items, ...progExtras(prog.id, pos.session.name).map(x => ({ ...x, extra: 'saved' }))]);
 }
 function startCustom(tpl) {
   if (tpl.type === 'amrap') return startAmrap(tpl);
@@ -1364,7 +1370,7 @@ function finishWorkout() {
   if (prs.length) rec.prs = prs;
   const prevW = workouts(); rec.plan = wo.items.filter(it => it.sets.some(s => s.done)).map(it => exPlan(it.ex, rec.sets.filter(s => s.ex === it.ex), it.reps, prevW));
   const all = workouts(); all.push(rec); store.set('workouts', all.slice(-300));
-  const act = store.get('active', null); if (act && act.id === wo.prog) { act.done++; store.set('active', act); }
+  const act = store.get('active', null); if (act && act.id === wo.prog) { act.done = Math.max(act.done, wo.n ?? 0) + 1; store.set('active', act); }
   pendExtras = wo.prog ? { pid: wo.prog, sname: wo.name, items: wo.items.filter(x => x.extra === true).map(extraDef) } : null;
   if (pendExtras && !pendExtras.items.length) pendExtras = null;
   store.del('wo'); if (prs.length) store.set('prCount', store.get('prCount', 0) + prs.length);
