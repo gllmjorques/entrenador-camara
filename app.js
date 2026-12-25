@@ -235,7 +235,12 @@ function recommendPrograms(prof) {
 /* ---------- Inicio ---------- */
 // Entreno del programa activo hecho hoy (por su fecha d, así que si se mueve a otro día deja de contar), o null
 let homeAhead = null; // «Adelantar el siguiente»: solo para hoy
-function doneToday(act) { if (!act) return null; const t = isoDay(); return workouts().filter(w => w.prog === act.id && w.d === t).at(-1) || null; }
+// Tiene que ser la última sesión hecha del plan: uno anterior al que se le puso la fecha de hoy no tapa el que toca
+function doneToday(act) {
+  const p = act && PROG(act.id); if (!p || !act.done) return null;
+  const t = isoDay(), last = progPosition(p, act.done - 1).session.name, known = new Set(p.phases.flatMap(f => f.sessions.map(x => x.name)));
+  return workouts().filter(w => w.prog === act.id && w.d === t && (w.name === last || !known.has(w.name))).at(-1) || null;
+}
 const longDay = d => { const t = new Date(d + 'T12:00'), n = Math.round((new Date(isoDay() + 'T12:00') - t) / 864e5), w = t.toLocaleDateString('es-ES', { weekday: 'long' }); return n === 0 ? 'Hoy' : n === 1 ? 'Ayer' : n < 7 ? `El ${w}` : n < 14 ? `El ${w} de la semana pasada` : `El ${t.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`; };
 // Qué vigilar hoy: de los ejercicios que tocan, la serie grabada más reciente de cada uno; manda la que peor salió
 function postureFocus(ids, today) {
@@ -1139,7 +1144,7 @@ function updateWoBar(wo) {
   const t = wo.items.reduce((a, it) => a + it.sets.length, 0), d = wo.items.reduce((a, it) => a + it.sets.filter(s => s.done).length, 0);
   $('woBar').style.width = (t ? d / t * 100 : 0) + '%';
 }
-function woMutate(fn) { const wo = store.get('wo', null); if (!wo) return; fn(wo); wo.t = Date.now(); store.set('wo', wo); return wo; }
+function woMutate(fn) { const wo = store.get('wo', null); if (!wo) return; const n = w => w.items.reduce((a, it) => a + it.sets.filter(s => s.done).length, 0), n0 = n(wo); fn(wo); wo.t = Date.now(); if (n(wo) !== n0) wo.tSet = wo.t; store.set('wo', wo); return wo; } // tSet: última serie marcada
 $('woList').addEventListener('change', e => {
   const sc = e.target.closest('[data-scheme]');
   if (sc) { const i = +sc.dataset.scheme; if (sc.value === 'custom') { openSchemeEditor(i); sc.value = store.get('wo').items[i].scheme?.type || 'normal'; return; } setScheme(i, sc.value === 'normal' ? null : { type: sc.value, blocks: SCHEMES[sc.value].make() }); return; }
@@ -1218,7 +1223,7 @@ function runRest(total, next, kind, onGo = null, reps = null, item = null) {
   tickRest();
 }
 // Suma al descanso acumulado el tramo abierto (desde que acabó la última serie)
-function closeRest() { const w = store.get('wo', null); if (!w?.restFrom) return; woMutate(x => { x.restMs = (x.restMs || 0) + (Date.now() - x.restFrom); x.restFrom = null; }); }
+function closeRest() { const w = store.get('wo', null); if (!w?.restFrom) return; woMutate(x => { x.restMs = (x.restMs || 0) + Math.min(Date.now() - x.restFrom, 36e5); x.restFrom = null; }); }
 function woTimes(w, now = Date.now()) { const total = now - w.start, rst = (w.restMs || 0) + (w.restFrom ? now - w.restFrom : 0); return { total, rest: Math.min(total, rst), active: Math.max(0, total - rst) }; }
 function tickRest() {
   if (!rest) return;
@@ -1357,15 +1362,17 @@ function finishWorkout() {
   const wo = store.get('wo', null); if (!wo) return;
   const sets = wo.items.flatMap(it => it.sets.filter(s => s.done).map(s => ({ ex: it.ex, kg: s.kg || 0, reps: s.reps || 0, score: s.score, ...(s.fix ? { fix: s.fix } : {}), ...(s.bio ? { bio: s.bio } : {}) })));
   if (!sets.length) { $('woFinish').textContent = 'Marca al menos una serie'; setTimeout(() => $('woFinish').textContent = 'Terminar entreno', 2500); return; }
+  // un entreno que se quedó abierto (3 h sin marcar series) se guarda con el día y la hora en que se hizo, no con los de ahora
+  const now = Date.now(), last = wo.tSet || wo.t, end = last && now - last > 3 * 36e5 ? last : now;
   stopRest(); clearInterval(clockT);
-  const dur = Date.now() - wo.start, vol = sets.reduce((a, s) => a + (EX(s.ex).mode === 'hold' ? 0 : s.kg * s.reps), 0);
+  const dur = end - wo.start, vol = sets.reduce((a, s) => a + (EX(s.ex).mode === 'hold' ? 0 : s.kg * s.reps), 0);
   const scored = sets.filter(s => s.score != null), tech = scored.length ? Math.round(scored.reduce((a, s) => a + s.score, 0) / scored.length) : null;
   // récords: mejor 1RM estimado frente a todo lo anterior
   const prevBest = {}; workouts().forEach(w => w.sets.forEach(s => { if (s.kg && s.reps) prevBest[s.ex] = Math.max(prevBest[s.ex] || 0, e1rm(s.kg, s.reps)); }));
   const prs = []; const seen = new Set();
   sets.filter(s => s.kg && s.reps).sort((a, b) => e1rm(b.kg, b.reps) - e1rm(a.kg, a.reps)).forEach(s => { if (seen.has(s.ex)) return; seen.add(s.ex); const v = e1rm(s.kg, s.reps); if (prevBest[s.ex] != null && v > prevBest[s.ex] + 0.01) prs.push({ ex: s.ex, kg: s.kg, reps: s.reps, v, d: v - prevBest[s.ex] }); });
-  closeRest(); const tm = woTimes(store.get('wo', wo));
-  const rec = { ts: Date.now(), start: wo.start, d: isoDay(), prog: wo.prog, progName: wo.progName, disc: wo.disc, name: wo.name, dur, restMs: tm.rest, activeMs: tm.active, sets, nSets: sets.length, vol: Math.round(vol), tech, ...(wo.type === 'amrap' ? { amrap: amrapScore(wo) } : {}) };
+  closeRest(); const tm = woTimes(end < now ? { ...wo, restFrom: null } : store.get('wo', wo), end);
+  const rec = { ts: end, start: wo.start, d: isoDay(new Date(end)), prog: wo.prog, progName: wo.progName, disc: wo.disc, name: wo.name, dur, restMs: tm.rest, activeMs: tm.active, sets, nSets: sets.length, vol: Math.round(vol), tech, ...(wo.type === 'amrap' ? { amrap: amrapScore(wo) } : {}) };
   rec.hr = HL.hrStats(wo.start);
   if (prs.length) rec.prs = prs;
   const prevW = workouts(); rec.plan = wo.items.filter(it => it.sets.some(s => s.done)).map(it => exPlan(it.ex, rec.sets.filter(s => s.ex === it.ex), it.reps, prevW));
@@ -1435,7 +1442,7 @@ function openPastReport(ts) {
   lastRec = { rec, prs, ml, past: true }; showFinDate(rec); $('finish').showModal(); $('finish').scrollTop = 0;
 }
 // Fecha del entreno: se puede cambiar (p. ej. apuntar hoy el entreno de ayer). Mueve también las series con cámara de ese entreno
-function showFinDate(rec) { const i = $('finDate'); i.value = rec.d || isoDay(new Date(rec.ts)); i.max = isoDay(); }
+function showFinDate(rec) { const i = $('finDate'); i.value = rec.d || isoDay(new Date(rec.ts)); i.max = isoDay(); $('finDateMsg').hidden = true; }
 function setWoDate(ts, d) {
   const all = workouts(), w = all.find(x => x.ts === ts); if (!w || !/^\d{4}-\d{2}-\d{2}$/.test(d) || d === w.d) return null;
   const old = new Date(w.ts), nw = new Date(d + 'T12:00'); nw.setHours(old.getHours(), old.getMinutes(), old.getSeconds(), old.getMilliseconds());
@@ -1449,7 +1456,10 @@ function setWoDate(ts, d) {
   return w;
 }
 $('finDate').addEventListener('change', () => {
-  if (!lastRec?.rec) return; const w = setWoDate(lastRec.rec.ts, $('finDate').value); if (!w) return;
+  if (!lastRec?.rec) return; const from = lastRec.rec.d, w = setWoDate(lastRec.rec.ts, $('finDate').value); if (!w) return;
+  const nice = d => new Date(d0(d)).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }), m = $('finDateMsg');
+  m.innerHTML = `Cambiada del ${nice(from)} al ${nice(w.d)}. <button type="button" class="tundo">Deshacer</button>`; m.hidden = false;
+  m.querySelector('button').onclick = () => { $('finDate').value = from; $('finDate').dispatchEvent(new Event('change')); m.hidden = true; };
   lastRec.rec = w; const eb = $('finWrap').querySelector('.eyebrow');
   if (eb && lastRec.past) eb.textContent = 'Informe · ' + new Date(w.ts).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
   toast('Entreno guardado el ' + new Date(d0(w.d)).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }));

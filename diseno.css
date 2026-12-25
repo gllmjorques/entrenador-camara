@@ -276,3 +276,4 @@ h1,h2,.today-c h2,.pcard h3,.phero h1,.wohead h2,.fin h1,.chead h2,.demo .dh h3{
 
 /* Botón de volver: pegado al borde superior, sin hueco vacío encima */
 @media(max-width:760px){.crumb{margin:-14px 0 6px -12px}}
+#finDateMsg{margin:0 20px 10px;text-align:center;color:var(--ink)}#finDateMsg .tundo{display:block;margin:8px auto 0;min-height:44px;padding:0 18px;border:0;border-radius:12px;background:var(--cy);color:var(--k);font:600 16px Barlow,sans-serif;cursor:pointer}#finWrap:focus{outline:none}
