@@ -1,4 +1,5 @@
 import { EXERCISES, FIGURES, DISCIPLINES, lin, setBodyScale, backCurve, backVsNeutral, NEUTRAL } from './exercises.js';
+import { RIGS, DEMO_OF, DEMO_FIG } from './demos.js';
 import { PROGRAMS, progPosition, progWeeks, sessionMinutes } from './programs.js';
 import { MUSCLES, EX_MUSCLES, STANDARDS, RANKS, RANK_COL, rankScore, ACHIEVEMENTS, ACH2 } from './muscles.js';
 import { bodySVG, medalSVG, medalBackSVG, heat } from './visuals.js';
@@ -340,7 +341,7 @@ function renderWeek() {
   const wk = pos.week - 1, k = nd % p.days, before = p.phases.slice(0, pos.pi).reduce((a, f) => a + f.weeks, 0), S0 = pos.phase.sessions;
   const rows = Array.from({ length: p.days }, (_, i) => {
     const s = S0[((wk - before) * p.days + i) % S0.length], dn = sDay(s.name), let1 = dn ? (dn === 'Miércoles' ? 'X' : dn[0]) : i + 1, w = i < k ? dayWorkout(p, act, nd - k + i) : null, info = `${s.items.length} ejercicios, ${sessionMinutes(s)} min`;
-    if (i === k) { const ids = s.items.map(x => x.ex), f = ids.find(hasLine) || ids.find(hasFig); return `<li class="now" data-pday="${nd}"><div><span class="dl num">${let1}</span><h2>${esc(sName(s.name))}</h2><p>${dt ? 'Hecho hoy' : info}</p><button class="btn pri" ${dt ? `data-rep="${dt.ts}">Ver informe` : `id="pwStart">${store.get('wo', null) ? 'Continuar' : 'Empezar'}`}</button><button class="btn sec" data-pday="${nd}">Ver ejercicios</button></div>${f ? fig3(f, { eager: true }) : ''}</li>`; }
+    if (i === k) { const ids = s.items.map(x => x.ex), f = ids.find(hasLine) || ids.find(hasFig); return `<li class="now" data-pday="${nd}"><div><span class="dl num">${let1}</span><h2>${esc(sName(s.name))}</h2><p>${dt ? 'Hecho hoy' : info}</p><button class="btn pri" ${dt ? `data-rep="${dt.ts}">Ver informe` : `id="pwStart">${store.get('wo', null) ? 'Continuar' : 'Empezar'}`}</button><button class="btn sec" data-pday="${nd}">Ver ejercicios</button></div>${f ? fig3(f, { line: true, eager: true }) : ''}</li>`; }
     return `<li class="${i < k ? 'done' : ''}" data-pday="${nd - k + i}" role="button" tabindex="0" aria-label="Ver los ejercicios de ${esc(s.name)}"><span class="dl num">${let1}</span><div><b>${esc(sName(s.name))}</b><span>${w ? `${s.items.length} ejercicios, ${Math.max(1, Math.round(w.dur / 60000))} min` : info}</span></div>${i < k ? `<span class="num sc" style="color:${w?.tech != null ? scoreCol(w.tech) : 'var(--lime)'}">${w?.tech ?? ICON.check}</span>` : ''}</li>`;
   }).join('');
   box.innerHTML = `<div class="pwh"><h1 class="pgt">Semana ${pos.week} de ${pos.total}</h1><button class="rbtn" id="pwMore" aria-label="Ver el programa completo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></div><p class="lead">${esc(p.name)}, fase de ${esc(pos.phase.name.toLowerCase())}</p>
@@ -2188,7 +2189,7 @@ function drawMarkers(m, mirror, t = 0) {
   });
 }
 /* ---------- Ángulos etiquetados en directo: cajita junto a cada articulación con su valor y su estado ---------- */
-const TAG_SQUAT = new Set(['squat', 'ohs', 'lunge', 'pistol', 'clean', 'snatch', 'jerk', 'legpress']);
+const TAG_SQUAT = new Set(['squat', 'ohs', 'lunge', 'pistol', 'clean', 'snatch', 'jerk', 'legpress', 'hack']);
 const TAG_HINGE = new Set(['deadlift', 'rdl', 'pull', 'swing']);
 const TAG_STAND = new Set(['curl', 'pushdown', 'facepull', 'revflystand', 'press']);
 const TAG_LINE = new Set(['pushup', 'plank', 'handstand', 'frontlever', 'planche']);
@@ -2958,7 +2959,7 @@ function renderDemo(ex) {
 /* ---------- Maniquí 3D de la demo ---------- */
 // Ángulo de cámara por figura: 0 = de frente, 90 = de perfil. ex.ang lo sobreescribe.
 const MANI_ANG = { squat: 35, ohs: 30, swing: 115, rdl: 50, deadlift: 125, pull: 70, press: 25, raise: 20, pullup: 20, pulldown: 25, bench: 55, curl: 30, pushdown: 35, frenchpress: 60,
-  row: 55, cablerow: 60, invrow: 60, pushup: 55, dip: 40, pike: 60, lunge: 40, pistol: 45, legpress: 65, legext: 65, legcurl: 65, thrust: 60, bridge: 60, plank: 55, lsit: 55,
+  row: 55, cablerow: 60, invrow: 60, pushup: 55, dip: 40, pike: 60, lunge: 40, pistol: 45, legpress: 65, hack: 55, legext: 65, legcurl: 65, thrust: 60, bridge: 60, plank: 55, lsit: 55,
   handstand: 45, frontlever: 60, planche: 55, muscleup: 55, snatch: 75, clean: 75, calf: 40, legraise: 55, jerk: 70, adduct: 25, abduct: 25,
   fly: 18, flyhi: 18, flylo: 18, cablepress: 50, seatpress: 55, seatfly: 40, revfly: 150, revflystand: 150, facepull: 60, frontraise: 55, seatcalf: 70, seatcurl: 65, kickback: 55, carry: 20, shrug: 15, hollow: 60, standcurl: 70, nordic: 75 };
 const SEAT3 = (kx, ax) => { const j = { h: [0, 22, -4] }; for (const [s, g] of [['L', -1], ['R', 1]]) Object.assign(j, { ['s' + s]: [7.2 * g, 32, -5], ['e' + s]: [10 * g, 46, -3], ['w' + s]: [11 * g, 58, 1], ['h' + s]: [4.6 * g, 60, 0], ['k' + s]: [kx * g, 61, 18], ['a' + s]: [ax * g, 78, 21] }); return { j3: j }; };
@@ -2972,7 +2973,12 @@ const STAND0 = (lean = 2) => { const j = { h: [0, 12, lean + 1] }; for (const [s
 const SEAT0 = (lean = -5) => { const j = SEAT3(6, 6).j3; j.h = [0, 22, lean + 1]; for (const s of ['L', 'R']) j['s' + s][2] = lean; return j; };
 const STANDA = (du, df, lean) => ARM3(STAND0(lean), du, df), SEATA = (du, df, lean) => ARM3(SEAT0(lean), du, df);
 const SEATCALF = up => { const j = SEAT3(6, 6).j3; for (const s of ['L', 'R']) { j['k' + s][1] -= up; j['a' + s][1] -= up; j['w' + s] = [j['k' + s][0], j['k' + s][1] - 2, j['k' + s][2] - 2]; j['e' + s] = [j['s' + s][0] * 1.4, 46, 4]; } return { j3: j }; };
+// sentadilla hack: espalda en el respaldo inclinado 30°, que se desliza por los raíles; pies fijos en la plataforma y manos en las asas de los hombros
+const HACK = (hip, kn) => { const [y, z] = hip, u = [-.866, -.5], at = (d, f = 0) => [y + u[0] * d - f * .5, z + u[1] * d + f * .866], j = { h: [0, ...at(38, 1)] };
+  for (const [s, g] of [['L', -1], ['R', 1]]) Object.assign(j, { ['s' + s]: [7.2 * g, ...at(28)], ['e' + s]: [12 * g, ...at(16, 5)], ['w' + s]: [9.5 * g, ...at(26, 12)], ['h' + s]: [4.6 * g, y, z], ['k' + s]: [6 * g, ...kn], ['a' + s]: [5.6 * g, 86, 19] });
+  return { j3: j }; };
 const MANI_3D = {
+  hack: [HACK([57.3, -6.5], [67.9, 10.4]), HACK([72, 2], [66, 21])],
   adduct: [SEAT3(17, 18), SEAT3(5.5, 5.5)], abduct: [SEAT3(5.5, 5.5), SEAT3(17, 18)],
   // cruce de poleas a media altura, desde arriba y desde abajo: brazos casi rectos, se juntan delante
   fly: [STANDA([.25, .3, 1], [-.8, .05, 1], 3), STANDA([1, .25, -.1], [1, .05, .25], 3)],
@@ -3010,8 +3016,20 @@ function draw3D(box, ex, k, ph, err) {
   const sv = box.querySelector('.d3cue'), w = d3.inst.w, h = d3.inst.h; if (!w || !h) return; sv.setAttribute('viewBox', `0 0 ${w} ${h}`);
   const c = out.cue, p = c && d3.inst.screen(c.j);
   if (!p) { sv.innerHTML = ''; return; }
-  const fs = 13, tw = c.t.length * fs * .55 + 16, th = fs + 12, rt = p[0] >= w / 2, bx = rt ? Math.min(w - tw - 6, p[0] + 30) : Math.max(6, p[0] - 30 - tw), by = Math.max(34, Math.min(h - th - 30, p[1] - 44)), ex_ = rt ? bx : bx + tw;
-  sv.innerHTML = `<circle cx="${p[0]}" cy="${p[1]}" r="9" fill="none" stroke="${c.col}" stroke-width="2"/><circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${c.col}"/><path d="M${p[0]} ${p[1]}L${ex_} ${by + th / 2}" stroke="${c.col}" stroke-width="1.5"/><rect x="${bx}" y="${by}" width="${tw}" height="${th}" rx="7" fill="#07101f" fill-opacity=".9" stroke="${c.col}" stroke-width="1.5"/><text x="${bx + 8}" y="${by + th - 8}" font-size="${fs}" font-weight="600" font-family="Inter,system-ui,sans-serif" fill="${c.col}">${esc(c.t)}</text>`;
+  // el rótulo se parte en líneas cortas y va en el hueco que menos tape del cuerpo y de las manos; solo se recoloca al cambiar de aviso
+  const fs = 13, lh = 16, lines = c.t.split(' ').reduce((a, x) => { const l = a.at(-1); if (l && (l + ' ' + x).length <= 15) a[a.length - 1] = l + ' ' + x; else a.push(x); return a; }, []);
+  const tw = Math.max(...lines.map(l => l.length)) * fs * .56 + 16, th = lines.length * lh + 10, key = ex.id + c.t + w;
+  if (d3.key !== key) {
+    d3.key = key; const S = n => d3.inst.screen(n), pts = [];
+    for (const [a, b, r] of [['h', 'h', 20], ['sL', 'sR', 14], ['hL', 'hR', 16], ...['L', 'R'].flatMap(s => [['s' + s, 'h' + s, 14], ['s' + s, 'e' + s, 12], ['e' + s, 'w' + s, 12], ['w' + s, 'w' + s, 20], ['h' + s, 'k' + s, 13], ['k' + s, 'a' + s, 11], ['a' + s, 'a' + s, 16]])]) { const p0 = S(a), p1 = S(b); if (p0 && p1) for (let i = 0; i <= 6; i++) pts.push([p0[0] + (p1[0] - p0[0]) * i / 6, p0[1] + (p1[1] - p0[1]) * i / 6, r]); }
+    let best = 1e9;
+    for (let y = 38; y <= h - th - 30; y += 8) for (const x of [8, 20, w - tw - 20, w - tw - 8]) {
+      const over = pts.reduce((n, [a, b, r]) => n + (a > x - r && a < x + tw + r && b > y - r && b < y + th + r), 0), sc = over * 60 + Math.hypot(x + tw / 2 - p[0], y + th / 2 - p[1]);
+      if (sc < best) { best = sc; d3.lab = [x, y]; }
+    }
+  }
+  const [bx, by] = d3.lab, ex_ = Math.max(bx, Math.min(bx + tw, p[0])), ey_ = Math.max(by, Math.min(by + th, p[1]));
+  sv.innerHTML = `<path d="M${p[0]} ${p[1]}L${ex_} ${ey_}" stroke="${c.col}" stroke-width="1.5"/><circle cx="${p[0]}" cy="${p[1]}" r="9" fill="none" stroke="${c.col}" stroke-width="2"/><circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${c.col}"/><rect x="${bx}" y="${by}" width="${tw}" height="${th}" rx="7" fill="#07101f" fill-opacity=".9" stroke="${c.col}" stroke-width="1.5"/><text font-size="${fs}" font-weight="600" font-family="Inter,system-ui,sans-serif" fill="${c.col}">${lines.map((l, i) => `<tspan x="${bx + 8}" y="${by + 17 + i * lh}">${esc(l)}</tspan>`).join('')}</text>`;
 }
 const MANI_PITCH = { adduct: .55, abduct: .55 };
 const KB2 = ['swing', 'squat', 'rdl', 'deadlift', 'legraise'];
@@ -3033,6 +3051,9 @@ const MANI_KEYS = {
   muscleup: { ph: [0, 1, 2, 3], keys: [KS([53, 22], [50, 28], [50, 17], [50, 6], [48, 55], [50, 71], [50, 86]), KS([42, 5], [44, 12], [40, 17], [50, 6], [46, 40], [52, 55], [52, 70]),
     KS([56, -3], [52, 3], [42, 0], [50, 6], [46, 30], [50, 46], [48, 60]), KS([53, -25], [51, -17], [51, -5], [50, 6], [48, 13], [50, 29], [50, 44])] },
 };
+// la demo puede llevar una variante propia (máquina, polea, banco…) distinta de la figura que usa la cámara
+const rigOf = ex => RIGS[DEMO_OF[ex.id]];
+const demoErr = ex => { const r = rigOf(ex); return r ? (r.bad === 0 || (r.q && r.like === 'curl') ? null : MANI_ERR[r.like || r.fig]) : MANI_ERR[DEMO_FIG[ex.id] || ex.fig]; };
 const maniCache = {};
 // Esqueleto 3D [lateral, vertical, adelante] a partir de la pose 2D (perfil o frente)
 function mani3D(p, front, fig, eq, grip) {
@@ -3058,6 +3079,7 @@ function mani3D(p, front, fig, eq, grip) {
 }
 // Avisos de técnica por fase [articulación, texto] y error típico (pose modificada, en rojo)
 const MANI_CUES = {
+  hack: { 1: ['k', 'Rodillas en línea con los pies'], 2: ['hip', 'Espalda y cadera pegadas al respaldo'], 3: ['a', 'Empuja con todo el pie'] },
   squat: { 1: ['k', 'Rodillas hacia fuera'], 2: ['hip', 'Cadera a la altura de la rodilla'], 3: ['s', 'Pecho arriba, empuja el suelo'] },
   bench: { 1: ['w', 'Baja controlado al pecho'], 2: ['e', 'Codos a unos 45°'], 3: ['w', 'Empuja en línea recta'] },
   deadlift: { 0: ['s', 'Espalda neutra, barra pegada'], 1: ['hip', 'Empuja el suelo con las piernas'], 2: ['hip', 'Bloquea la cadera arriba'], 3: ['w', 'Barra pegada a las piernas'] },
@@ -3114,6 +3136,7 @@ const outJ = (j, d, useB = true) => (n, q, b) => n === j + 'L' ? [q[0] - d * (us
 const allJ = (...fs) => (n, q, b) => fs.reduce((r, f) => f(n, r, b), q);
 const UPPER = /^[sew][LR]$|^h$/;
 const MANI_ERR = {
+  hack: { t: 'Rodillas hacia dentro', j: ['kL', 'kR'], at: 'k', c: 1, mod: outJ('k', -3, false) },
   squat: { t: 'Rodillas hacia dentro', j: ['kL', 'kR'], at: 'k', mod: outJ('k', -3.6) },
   bench: { t: 'Codos demasiado abiertos', j: ['eL', 'eR'], at: 'e', mod: allJ(outJ('e', 4.5), mvJ(/^e[LR]$/, 0, -1.5, 2)) },
   deadlift: { t: 'Espalda redondeada', j: ['torso'], at: 's', curve: b => -2.8 * b, mod: (n, q, b) => UPPER.test(n) ? [q[0], q[1] + 2.6 * b, q[2] + (n === 'h' ? 2.4 : 1.2) * b] : q },
@@ -3154,14 +3177,15 @@ function polePlan(fig, seg, u) {
   return a.map((v, i) => v + (b[i] - v) * u);
 }
 function maniInner(ex, k, opt = {}) {
-  const fig = ex.fig, eq = ex.equip, KF = MANI_KEYS[fig];
+  const rig = rigOf(ex), kit = rig?.kit, fig = rig ? rig.fig || 'rig' : DEMO_FIG[ex.id] || ex.fig, eq = kit?.smith ? 'barra' : kit?.tbar ? 'máquina' : kit?.cab && ex.equip === 'barra' ? 'polea' : ex.equip, KF = MANI_KEYS[fig];
   let pa, pb, kk = k;
   let seg = -1, segU = 0;
   if (KF) { const n = KF.keys.length - 1, x = Math.min(k, .9999) * n, i = Math.floor(x), u = x - i; pa = KF.keys[i]; pb = KF.keys[i + 1]; kk = u * u * (3 - 2 * u); seg = i; segU = kk; }
-  else [pa, pb] = MANI_3D[fig] || figPoses(fig).poses;
-  const front = !pa.s, grip = fig === 'squat' ? (eq === 'barra' ? (/frontal|zercher/.test(ex.id) ? 'rack' : 'back') : (eq === 'kettlebell' || /goblet|plie|copa/.test(ex.id) ? 'goblet' : null)) : null;
-  const th = (ex.ang ?? MANI_ANG[fig] ?? 40) * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), f1 = v => Math.round(v * 10) / 10;
+  else [pa, pb] = rig?.p || MANI_3D[fig] || figPoses(fig).poses;
+  const front = !pa.s, grip = kit?.grip ? kit.grip : fig === 'squat' ? (eq === 'barra' ? (/frontal|zercher/.test(ex.id) ? 'rack' : 'back') : (eq === 'kettlebell' || /goblet|plie|copa/.test(ex.id) ? 'goblet' : null)) : null;
+  const ang = rig?.ang ?? ex.ang ?? MANI_ANG[fig] ?? 40, th = ang * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), f1 = v => Math.round(v * 10) / 10;
   const A = mani3D(pa, front, fig, eq, grip), B = mani3D(pb, front, fig, eq, grip);
+  if (rig?.arms) for (const j of [A, B]) ARM3(j, ...rig.arms);
   const pitch = MANI_PITCH[fig] ?? .18, prj = q => { const d = q[2] * cs - q[0] * sn; return [50 + q[0] * cs + q[2] * sn, q[1] + d * pitch, d]; };
   let fit = maniCache[ex.id];
   if (!fit) {
@@ -3172,7 +3196,7 @@ function maniInner(ex, k, opt = {}) {
   }
   const P3b = n => A[n].map((v, i) => v + (B[n][i] - v) * kk);
   const hyN = (P3b('hL')[1] + P3b('hR')[1]) / 2, bf = fit.hyR > 1 ? Math.min(1, Math.max(0, (hyN - fit.hy0) / fit.hyR)) : kk;
-  const ER = opt.err ? MANI_ERR[fig] : null, P3 = ER ? n => ER.mod(n, P3b(n), bf) : P3b, curve = ER?.curve ? ER.curve(bf) : 0;
+  const ER = opt.err ? demoErr(ex) : null, P3 = ER ? n => ER.mod(n, P3b(n), bf) : P3b, curve = ER?.curve ? ER.curve(bf) : 0;
   const V3 = [-sn * .9, -.42, cs * .9], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], nrm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
   const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], ad3 = (a, b, m = 1) => a.map((v, i) => v + b[i] * m);
   const MU = EX_MUSCLES[ex.id] || { p: [], s: [] }, mlev = id => MU.p.includes(id) ? 2 : MU.s.includes(id) ? 1 : 0;
@@ -3274,7 +3298,7 @@ function maniInner(ex, k, opt = {}) {
   if (fig === 'bench' || fig === 'frenchpress') { const yT = pa.hp[1] + 3; box(-42, 16, 6, yT, yT + 4); seg3([0, yT + 4, -34], [0, feetY + 3, -34], 2.2, '#2f4470', -61); seg3([0, yT + 4, 8], [0, feetY + 3, 8], 2.2, '#2f4470', -61); }
   if (fig === 'thrust') box(-48, -22, 7, pa.s[1] + 4, feetY + 3);
   const X0 = q => q[0] - 50;
-  if (MANI_3D[fig]) {
+  if (MANI_3D[fig] || kit?.seat) {
     box(-6, 10, 8, 62.5, feetY + 3); box(-10, -6.5, 7.5, 28, 62.5, -59);
     for (const s of ['L', 'R']) { const kq = P3('k' + s), g = s === 'L' ? -1 : 1, side = fig === 'abduct' ? 1 : -1, c = pr([kq[0] + g * side * 3.4, kq[1] - .5, kq[2] - 2]); add(c[2], `<rect x="${f1(c[0] - 2.2 * z)}" y="${f1(c[1] - 3.2 * z)}" width="${f1(4.4 * z)}" height="${f1(6.4 * z)}" rx="${f1(1.6 * z)}" fill="#c6ff3d" fill-opacity=".55" stroke="#c6ff3d" stroke-width=".7"/>`); }
   }
@@ -3294,7 +3318,7 @@ function maniInner(ex, k, opt = {}) {
   items.sort((x, y) => x[0] - y[0]);
   const dots = ['e', 'w', 'k', 'a'].map(j => J[j + nearS]).map(p => `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r=".8" fill="#e8fdff"/>`).join('');
   let cue = '';
-  const CU = MANI_CUES[fig];
+  const CU = rig?.q || MANI_CUES[rig?.like || fig];
   if (CU) {
     const call = (jn, text, col) => {
       const p = jn === 'hip' ? (() => { const a = J['h' + nearS]; return a; })() : jn === 'h' ? J.h : J[jn + nearS];
@@ -3309,7 +3333,7 @@ function maniInner(ex, k, opt = {}) {
   if (opt.out) {
     const c = ER ? [ER.at, '✕ ' + ER.t, '#ff2d55', ER.c || bf > .25] : CU?.[opt.ph] ? [CU[opt.ph][0], CU[opt.ph][1], '#c6ff3d', true] : null;
     const jn = c && (c[0] === 'hip' ? 'h' + nearS : c[0] === 'h' ? 'h' : c[0] + nearS);
-    Object.assign(opt.out, { id: ex.id, fig, eq, grip, pole: polePlan(fig, seg, segU), rackW: fig === 'clean' ? (seg >= 5 ? 1 : seg === 4 ? segU : 0) : 0, low: fit.low, ang: ex.ang ?? MANI_ANG[fig] ?? 40, J: Object.fromEntries(Object.keys(A).map(n => [n, P3(n)])), bad: ER ? ER.j : [], cue: c && c[3] ? { j: jn, t: c[1], col: c[2] } : null });
+    Object.assign(opt.out, { id: ex.id, fig, eq, grip, pole: polePlan(fig, seg, segU), rackW: fig === 'clean' ? (seg >= 5 ? 1 : seg === 4 ? segU : 0) : 0, low: fit.low, ang, kit, rig: DEMO_OF[ex.id], up0: rig?.p ? ['h', 's'].map(n => ['L', 'R'].reduce((a, s) => a.map((v, i) => v + A[n + s][i] / 2), [0, 0, 0])) : null, J: Object.fromEntries(Object.keys(A).map(n => [n, P3(n)])), bad: ER ? ER.j : [], cue: c && c[3] ? { j: jn, t: c[1], col: c[2] } : null });
   }
   return (fig === 'muscleup' ? '' : floor) + `<g fill="none" stroke="${ER ? '#ff6d85' : '#7fe8ff'}" stroke-width="1.8" stroke-opacity=".75" stroke-linejoin="round" filter="url(#mgG)">${sil.map(d => `<path d="${d.replace('|', ' ')}"/>`).join('')}</g>`
     + items.map(x => x[1]).join('') + dots + arrow + cue;
@@ -3328,7 +3352,7 @@ function maniSVG(ex) {
 }
 function animateManis(t) {
   for (const svg of document.querySelectorAll('[data-view]:not([hidden]) svg[data-mani]')) {
-    const ex = EX(svg.dataset.mani), KF = MANI_KEYS[ex.fig], ph = ex.phases, g = svg.querySelector('.mg'), lb = svg.parentNode.querySelector('.dph');
+    const ex = EX(svg.dataset.mani), KF = MANI_KEYS[ex.fig], ER = demoErr(ex), ph = ex.phases, g = svg.querySelector('.mg'), lb = svg.parentNode.querySelector('.dph');
     let k = window.__maniK, op = 1, label, pi, cyc;
     if (KF) {
       const n = KF.keys.length - 1, hold = KF.loop ? 0 : 1800, P = (KF.loop ? 850 : 1150) * n + hold, x = (t % P) / P, tk = (P - hold) / P;
@@ -3341,8 +3365,8 @@ function animateManis(t) {
       pi = ex.mode === 'hold' ? 2 : k < 0.1 ? 0 : k > 0.9 ? 2 : Math.sin(t / 1700) > 0 ? 1 : 3;
     }
     if (window.__maniPh != null) pi = window.__maniPh;
-    const err = !!MANI_ERR[ex.fig] && (window.__maniErr ?? cyc % 2 === 1);
-    label = err ? 'Error típico: ' + MANI_ERR[ex.fig].t : ph[pi] ?? ph.at(-1);
+    const err = !!ER && (window.__maniErr ?? cyc % 2 === 1);
+    label = err ? 'Error típico: ' + ER.t : ph[pi] ?? ph.at(-1);
     const box = svg.parentNode;
     if (box.classList.contains('m3d')) { if (!S.running) draw3D(box, ex, k, pi, err); g.style.opacity = op; } // con la cámara en marcha, la demo 3D se pausa
     else { g.innerHTML = maniInner(ex, k, { ph: pi, err }); g.style.opacity = op; }

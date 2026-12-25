@@ -1,13 +1,13 @@
 // Genera thumbs/*.webp (figura 3D de cada ejercicio, fondo transparente) y thumbs.js (medidas y línea de la espalda).
 // Volver a lanzarlo al añadir ejercicios o cambiar sus poses. Necesita Playwright con Chromium.
-// Uso: node scripts/miniaturas.cjs
+// Uso: node scripts/miniaturas.cjs [id…]  (con ids, solo regenera esos)
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
-const root = path.join(__dirname, '..'), T = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.css': 'text/css' };
+const only = process.argv.slice(2), root = path.join(__dirname, '..'), T = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.css': 'text/css' };
 const srv = http.createServer((q, s) => {
   const u = q.url.split('?')[0], f = path.join(root, u === '/' ? 'index.html' : u);
   fs.readFile(f, (e, b) => {
     if (e) { s.writeHead(404); return s.end(); }
-    if (u === '/app.js') b = b + '\n;window.__mini={maniInner,EX_MUSCLES,EXERCISES};';
+    if (u === '/app.js') b = b + '\n;window.__mini={maniInner,EX_MUSCLES,EXERCISES,DEMO_OF};';
     if (u === '/mani3d.js') b = String(b).replace('const grid = ', 'const grid = this.grid = ').replace('const disc = ', 'const disc = this.disc = ') + '\nexport { THREE };';
     s.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); s.end(b);
   });
@@ -20,17 +20,21 @@ const srv = http.createServer((q, s) => {
     document.body.innerHTML = '<canvas id="c" style="position:fixed;left:0;top:0;width:1000px;height:1000px"></canvas>';
     const i = window.__i = new m.Demo3D(document.getElementById('c')); await i.ready; i.grid.visible = i.disc.visible = false;
     return window.__mini.EXERCISES.filter(e => !e.nodemo).map(e => e.id);
-  });
-  const out = path.join(root, 'thumbs'); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out);
-  const meta = {}; let bytes = 0;
+  }).then(l => only.length ? l.filter(id => only.includes(id)) : l);
+  const out = path.join(root, 'thumbs'); if (!only.length) fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
+  const meta = only.length ? (await import(path.join(root, 'thumbs.js'))).THUMBS : {};
+  for (const id of only) { delete meta[id + '-mal']; fs.rmSync(path.join(out, id + '-mal.webp'), { force: true }); }
+   let bytes = 0;
   for (const id of list) {
     const r = await p.evaluate(async id => {
       const { maniInner, EX_MUSCLES, EXERCISES } = window.__mini, V = window.__m.THREE.Vector3, Q = window.__m.THREE.Quaternion, i = window.__i;
-      const e0 = EXERCISES.find(e => e.id === id), side = ['deadlift', 'rdl', 'pull', 'row', 'swing'].includes(e0.fig), bent = !!(e0.spine || e0.backNA) && (side || e0.fig === 'squat');
+      const e0 = EXERCISES.find(e => e.id === id), side = ['deadlift', 'rdl', 'pull', 'row', 'swing'].includes(e0.fig) && !window.__mini.DEMO_OF[id], bent = !!(e0.spine || e0.backNA) && (side || e0.fig === 'squat');
       const ex = side ? { ...e0, ang: 90 } : e0, res = {};
+      // en los remos, a medio tirón: al final el codo lejano asoma por detrás de la espalda y parece un bulto
+      const pose = ['snatch', 'clean', 'jerk', 'deadlift'].includes(ex.fig) ? 0 : ex.id.includes('remo') && ['row', 'cablerow'].includes(ex.fig) ? .35 : 1;
       const shot = async bad => {
         i.exId = null; i.camFit = null; i.painted = null; const o = {};
-        maniInner(ex, ['snatch', 'clean', 'jerk', 'deadlift'].includes(ex.fig) ? 0 : 1, { ph: 0, out: o }); o.bad = bad ? ['Spine', 'Spine1', 'Spine2'] : [];
+        maniInner(ex, pose, { ph: 0, out: o }); o.bad = bad ? ['Spine', 'Spine1', 'Spine2'] : [];
         i.frame(o, EX_MUSCLES[id] || { p: [], s: [] });
         if (bad) {
           const w = n => i.B[n].getWorldPosition(new V()), lat = w('LeftUpLeg').sub(w('RightUpLeg')).normalize();

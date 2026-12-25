@@ -62,13 +62,13 @@ h1,h2,.today-c h2,.pcard h3,.phero h1,.wohead h2,.fin h1,.chead h2,.demo .dh h3{
 .hoy h1.long{font-size:46px;line-height:.92;max-width:7em}
 .hoy p{margin:12px 0 0;font-size:17px;font-weight:600;line-height:1.35}
 .hcta{margin-top:auto;padding-top:24px}.hcta .btn{width:100%}
-.hoy .hfig{position:absolute;right:-22px;bottom:92px;width:236px;height:246px;display:flex;align-items:flex-end;justify-content:center}
-.hoy .hfig.wide{width:290px;height:200px}
+.hoy .hfig{position:absolute;right:14px;bottom:92px;width:236px;height:246px;display:flex;align-items:flex-end;justify-content:center}
+.hoy .hfig.wide{right:6px;width:276px;height:200px}
 .hoy .hfig .fig3{height:100%;max-width:none}.hoy .hfig .fig3 img{height:100%;width:auto}
 .hoy .hfig.wide .fig3{height:auto;width:100%}.hoy .hfig.wide .fig3 img{width:100%;height:auto}
 @media(max-width:760px){body[data-v=home] .wrap{padding-top:0}.hoy{margin-top:0;padding-top:calc(16px + env(safe-area-inset-top));min-height:calc(462px + env(safe-area-inset-top))}}
 @media(min-width:761px){.hoy{margin:0;border-radius:24px;padding:28px}.hoy .htop{display:none}.hoy h1{margin-top:0}.hoy .hfig{right:5%;bottom:20px;height:380px;width:360px}.hoy .hfig.wide{width:440px;height:300px}.hcta .btn{width:260px}}
-.focus{margin-top:26px}.focus h2,.shead h2,.weekc h2{font-size:28px}
+.focus:not(body){margin-top:26px}.focus h2,.shead h2,.weekc h2{font-size:28px}
 .focus p{margin:8px 0 0;color:var(--mute)}
 .rsx{display:flex;justify-content:space-between;margin-top:8px;font-size:14px;color:var(--mute)}
 .quickstart{margin:24px 0}
@@ -88,12 +88,12 @@ h1,h2,.today-c h2,.pcard h3,.phero h1,.wohead h2,.fin h1,.chead h2,.demo .dh h3{
 .wkl li>div{flex:1;min-width:0}.wkl li b{display:block;font-weight:600;font-size:18px;line-height:1.25}.wkl li div span:not(.dl){color:var(--mute);font-size:15px}
 .wkl .dl{font-size:30px;width:26px;color:var(--mute)}.wkl .done .dl{color:var(--cy)}
 .wkl .sc{font-size:34px}.wkl .sc svg{width:26px;height:26px}
-.wkl .now{position:relative;overflow:hidden;background:var(--cy);color:var(--k);margin:0 calc(var(--px)*-1);padding:18px var(--px);min-height:224px;border:0;align-items:flex-start}
-.wkl .now .dl{color:inherit;display:block}.wkl .now h2{font-size:38px;margin:4px 0 6px;max-width:5.6em}.wkl .now p{margin:0 0 18px;font-weight:600}.wkl .now>div{position:relative;z-index:1}
-.wkl .now .btn{background:var(--k);color:var(--cy);min-width:150px;justify-content:center}
-.wkl .now .fig3{position:absolute;right:12px;bottom:10px;height:188px;max-width:56%}.wkl .now .fig3 img{height:100%;width:100%;object-fit:contain;object-position:right bottom;filter:brightness(.32) saturate(.6)}
+.wkl .now{position:relative;overflow:hidden;background:linear-gradient(#10204a,#0b1226);box-shadow:inset 4px 0 var(--cy);color:var(--ink);margin:0 calc(var(--px)*-1);padding:18px var(--px);min-height:224px;border:0;align-items:flex-start}
+.wkl .now .dl{color:var(--cy);display:block}.wkl .now h2{font-size:38px;margin:4px 0 6px;max-width:5.6em}.wkl .now p{margin:0 0 18px;font-weight:600}.wkl .now>div{position:relative;z-index:1}
+.wkl .now .btn{background:var(--cy);color:var(--k);min-width:150px;justify-content:center}
+.wkl .now .fig3{position:absolute;right:12px;bottom:10px;height:188px;max-width:50%}.wkl .now .fig3 img{height:100%;width:100%;object-fit:contain;object-position:right bottom}
 @media(min-width:761px){.wkl .now{margin:0;border-radius:20px;padding:22px}}
-.wkl .now .btn{display:flex}.wkl .now .btn.sec{margin-top:8px;background:none;border:2px solid var(--k);color:var(--k)}
+.wkl .now .btn{display:flex}.wkl .now .btn.sec{margin-top:8px;background:none;border:2px solid rgba(255,255,255,.45);color:var(--ink)}
 /* Un día del plan */
 .daynav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 22px}
 .daynav button{display:flex;align-items:center;gap:8px;min-width:0;min-height:60px;padding:8px 12px;border:0;border-radius:var(--r);background:var(--s1);color:var(--ink);text-align:left;cursor:pointer}
@@ -273,3 +273,6 @@ h1,h2,.today-c h2,.pcard h3,.phero h1,.wohead h2,.fin h1,.chead h2,.demo .dh h3{
 
 /* Progreso: la misma separación entre todas las tarjetas */
 #cmpPanel{margin-top:12px}#v-progress .pkpis{gap:12px}#v-progress .hwcard{margin-bottom:12px}
+
+/* Botón de volver: pegado al borde superior, sin hueco vacío encima */
+@media(max-width:760px){.crumb{margin:-14px 0 6px -12px}}
