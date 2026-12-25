@@ -1167,8 +1167,8 @@ body:not(.live) .angstrip{display:none}
 </dialog>
 <dialog id="pdfView" class="pdfview" aria-label="Informe en PDF"><div class="pvbar"><button class="btn" id="pdfClose" aria-label="Cerrar">✕</button><div class="pvth"><button class="chip" data-th="dark" aria-pressed="true">Oscuro</button><button class="chip" data-th="light" aria-pressed="false">Claro</button></div><button class="btn big" id="pdfShare">Compartir / Guardar</button></div><div class="pvpages" id="pdfPages"></div></dialog>
 <dialog id="finish" class="sm" aria-labelledby="finTitle">
-  <label class="wodate">Fecha del entreno <input type="date" id="finDate"></label>
-  <div class="fin" id="finWrap"></div>
+  <label class="wodate">Fecha del entreno <input type="date" id="finDate"></label><p class="note" id="finDateMsg" role="status" hidden></p>
+  <div class="fin" id="finWrap" tabindex="-1" autofocus></div>
   <div class="ractions" style="justify-content:center;flex-wrap:wrap"><button class="btn big" id="finShare">Compartir</button><button class="btn big" id="finPdf">Ver informe PDF</button><button class="btn pri big" id="finOk">Hecho</button><button class="btn ghost" id="finDel" type="button" hidden>Borrar entreno</button></div>
 </dialog>
 <dialog id="kgRev" class="sm" aria-labelledby="kgRevT">

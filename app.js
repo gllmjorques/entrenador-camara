@@ -235,7 +235,12 @@ function recommendPrograms(prof) {
 /* ---------- Inicio ---------- */
 // Entreno del programa activo hecho hoy (por su fecha d, así que si se mueve a otro día deja de contar), o null
 let homeAhead = null; // «Adelantar el siguiente»: solo para hoy
-function doneToday(act) { if (!act) return null; const t = isoDay(); return workouts().filter(w => w.prog === act.id && w.d === t).at(-1) || null; }
+// Tiene que ser la última sesión hecha del plan: uno anterior al que se le puso la fecha de hoy no tapa el que toca
+function doneToday(act) {
+  const p = act && PROG(act.id); if (!p || !act.done) return null;
+  const t = isoDay(), last = progPosition(p, act.done - 1).session.name, known = new Set(p.phases.flatMap(f => f.sessions.map(x => x.name)));
+  return workouts().filter(w => w.prog === act.id && w.d === t && (w.name === last || !known.has(w.name))).at(-1) || null;
+}
 const longDay = d => { const t = new Date(d + 'T12:00'), n = Math.round((new Date(isoDay() + 'T12:00') - t) / 864e5), w = t.toLocaleDateString('es-ES', { weekday: 'long' }); return n === 0 ? 'Hoy' : n === 1 ? 'Ayer' : n < 7 ? `El ${w}` : n < 14 ? `El ${w} de la semana pasada` : `El ${t.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`; };
 // Qué vigilar hoy: de los ejercicios que tocan, la serie grabada más reciente de cada uno; manda la que peor salió
 function postureFocus(ids, today) {
@@ -327,10 +332,16 @@ function progCard(p, tag) {
     <div class="pmeta"><div><span class="num">${p.days}</span><small>días/sem</small></div><div><span class="num">${progWeeks(p)}</span><small>semanas</small></div><div><span class="num">${sessionMinutes(p.phases[0].sessions[0])}</span><small>min/sesión</small></div><div><span class="num">${p.phases.length}</span><small>${p.phases.length === 1 ? 'fase' : 'fases'}</small></div></div>
     <div class="chips">${p.equip.map(e => `<span class="chip">${esc(e)}</span>`).join('')}</div></button>`;
 }
-// Entreno guardado del día n del programa. Si se borró alguno, el que cae ahí es de otra sesión: mejor ninguno que uno equivocado
+// Entreno guardado del día n del programa. Se empareja hacia atrás por el nombre de la sesión, así un día saltado o borrado queda vacío y no descoloca a los demás
 function dayWorkout(p, act, n) {
-  const w = n < act.done ? workouts().filter(x => x.prog === p.id).at(n - act.done) : null, name = progPosition(p, n).session.name;
-  return w && (w.name === name || !p.phases.some(f => f.sessions.some(s => s.name === w.name))) ? w : null;
+  if (n >= act.done) return null;
+  const W = workouts().filter(x => x.prog === p.id), known = new Set(p.phases.flatMap(f => f.sessions.map(x => x.name)));
+  for (let m = act.done - 1, i = W.length - 1; m >= n && i >= 0; m--) {
+    const ok = W[i].name === progPosition(p, m).session.name || !known.has(W[i].name);
+    if (m === n) return ok ? W[i] : null;
+    if (ok) i--;
+  }
+  return null;
 }
 function renderWeek() {
   const act = store.get('active', null), p = act && PROG(act.id), box = $('pWeek');
@@ -342,7 +353,7 @@ function renderWeek() {
   const rows = Array.from({ length: p.days }, (_, i) => {
     const s = S0[((wk - before) * p.days + i) % S0.length], dn = sDay(s.name), let1 = dn ? (dn === 'Miércoles' ? 'X' : dn[0]) : i + 1, w = i < k ? dayWorkout(p, act, nd - k + i) : null, info = `${s.items.length} ejercicios, ${sessionMinutes(s)} min`;
     if (i === k) { const ids = s.items.map(x => x.ex), f = ids.find(hasLine) || ids.find(hasFig); return `<li class="now" data-pday="${nd}"><div><span class="dl num">${let1}</span><h2>${esc(sName(s.name))}</h2><p>${dt ? 'Hecho hoy' : info}</p><button class="btn pri" ${dt ? `data-rep="${dt.ts}">Ver informe` : `id="pwStart">${store.get('wo', null) ? 'Continuar' : 'Empezar'}`}</button><button class="btn sec" data-pday="${nd}">Ver ejercicios</button></div>${f ? fig3(f, { line: true, eager: true }) : ''}</li>`; }
-    return `<li class="${i < k ? 'done' : ''}" data-pday="${nd - k + i}" role="button" tabindex="0" aria-label="Ver los ejercicios de ${esc(s.name)}"><span class="dl num">${let1}</span><div><b>${esc(sName(s.name))}</b><span>${w ? `${s.items.length} ejercicios, ${Math.max(1, Math.round(w.dur / 60000))} min` : info}</span></div>${i < k ? `<span class="num sc" style="color:${w?.tech != null ? scoreCol(w.tech) : 'var(--lime)'}">${w?.tech ?? ICON.check}</span>` : ''}</li>`;
+    return `<li class="${i < k ? 'done' : ''}" data-pday="${nd - k + i}" role="button" tabindex="0" aria-label="Ver los ejercicios de ${esc(s.name)}"><span class="dl num">${let1}</span><div><b>${esc(sName(s.name))}</b><span>${w ? `${s.items.length} ejercicios, ${Math.max(1, Math.round(w.dur / 60000))} min` : info}</span></div>${i < k ? `<span class="num sc" style="color:${!w ? 'var(--dim)' : w.tech != null ? scoreCol(w.tech) : 'var(--lime)'}">${w ? w.tech ?? ICON.check : '–'}</span>` : ''}</li>`;
   }).join('');
   box.innerHTML = `<div class="pwh"><h1 class="pgt">Semana ${pos.week} de ${pos.total}</h1><button class="rbtn" id="pwMore" aria-label="Ver el programa completo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></div><p class="lead">${esc(p.name)}, fase de ${esc(pos.phase.name.toLowerCase())}</p>
     <div class="wkseg" aria-hidden="true">${Array.from({ length: pos.total }, (_, i) => `<i><b style="width:${i < wk ? 100 : i === wk ? k / p.days * 100 : 0}%"></b></i>`).join('')}</div><ul class="wkl">${rows}</ul>`;
@@ -355,7 +366,7 @@ function renderDay(n = lastDay) {
   const act = store.get('active', null), p = act && PROG(act.id); if (!p) return go('programs');
   const max = progWeeks(p) * p.days - 1; n = lastDay = Math.max(0, Math.min(max, n));
   const at = i => progPosition(p, i), pos = at(n), s = pos.session, dt = homeAhead !== isoDay() && act.done > 0 ? doneToday(act) : null, cur = act.done - (dt ? 1 : 0);
-  const done = n < act.done, w = dayWorkout(p, act, n), now = n === act.done && !dt, name = w?.name || s.name;
+  const done = n < act.done, w = dayWorkout(p, act, n), now = n === act.done && !dt, name = w?.name || s.name, wo = store.get('wo', null);
   const nav = (i, dir) => { if (i < 0 || i > max) return '<span></span>'; const x = at(i).session.name, ar = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="${dir < 0 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`, t = `<span><small>${dir < 0 ? 'Anterior' : 'Siguiente'}</small><b>${esc(sDay(x) || sName(x))}</b></span>`; return `<button type="button" class="${dir < 0 ? 'prev' : 'next'}" data-pday="${i}" aria-label="${dir < 0 ? 'Día anterior' : 'Día siguiente'}: ${esc(x)}">${dir < 0 ? ar + t : t + ar}</button>`; };
   const li = (id, txt, right = '') => { const e = EX(id); return `<li data-ex="${id}" role="button" tabindex="0" aria-label="Ver ${esc(e.name)}">${exFig(e, DISC(p.disc).color)}<div><b>${esc(e.name)}</b>${txt}</div>${right}</li>`; };
   let status, rows;
@@ -366,15 +377,15 @@ function renderDay(n = lastDay) {
       return li(id, `<span>${L.map(x => x.kg ? `${kgf(x.kg)} kg × ${x.reps}` : hold ? `${x.reps} s` : `${x.reps} reps`).join(', ')}</span>`, a != null ? `<span class="v" style="color:${scoreCol(a)}"><b class="num">${a}</b><small>nota</small></span>` : ''); }).join('');
   } else {
     const items = [...s.items, ...progExtras(p.id, s.name)].filter(it => EX(it.ex)), d = n - cur;
-    status = `${done ? 'Hecho' : now ? 'Es el que toca ahora' : d === 1 ? 'Es el siguiente entreno' : `Dentro de ${d} entrenos`}, ${items.length} ejercicios, ${sessionMinutes({ items })} min`;
+    status = `${done ? 'Sin entreno guardado' : now ? 'Es el que toca ahora' : d === 1 ? 'Es el siguiente entreno' : `Dentro de ${d} entrenos`}, ${items.length} ejercicios, ${sessionMinutes({ items })} min`;
     rows = items.map(it => { const b = done ? null : buildItem(it), ks = b ? b.sets.map(x => x.kg).filter(Boolean) : [], lo = Math.min(...ks), hi = Math.max(...ks), r = String(it.reps);
       return li(it.ex, `<span>${it.sets} × ${/s$/.test(r) ? esc(r.slice(0, -1)) + ' s' : esc(r) + ' reps'}, descanso ${mmss(it.rest)}</span>${it.note ? `<span>${esc(it.note)}</span>` : ''}`, ks.length ? `<span class="v"><b class="num">${lo === hi ? kgf(hi) : `${kgf(lo)}-${kgf(hi)}`}</b><small${b.up ? ' class="up"' : b.down ? ' class="down"' : ''}>${b.up ? 'kg, subes' : b.down ? 'kg, bajas' : 'kg'}</small></span>` : ''); }).join('');
   }
   $('dayBox').innerHTML = `<nav class="daynav" aria-label="Cambiar de día">${nav(n - 1, -1)}${nav(n + 1, 1)}</nav>
     <p class="lead">Semana ${pos.week} de ${pos.total}${sDay(name) ? `, ${sDay(name).toLowerCase()}` : ''}</p><h1 class="pgt">${esc(sName(name))}</h1><p class="lead">${esc(status)}</p>
-    ${now ? `<button class="btn pri big" id="dayStart">${store.get('wo', null) ? 'Continuar entreno' : 'Empezar entreno'}</button>` : w ? `<button class="btn big" data-rep="${w.ts}">Ver informe</button>` : ''}
+    ${!done ? (wo ? `<p class="note">Tienes abierto «${esc(sName(wo.name))}». Termínalo o descártalo para empezar otro.</p><button class="btn pri big" id="dayStart">Ir al entreno abierto</button>` : `<button class="btn pri big" id="dayStart">${now ? 'Empezar entreno' : 'Entrenar este día'}</button>${n > act.done ? '<p class="note">El plan seguirá desde este día. Los que te saltas quedan sin entreno.</p>' : ''}`) : w ? `<button class="btn big" data-rep="${w.ts}">Ver informe</button>` : ''}
     <ul class="dayl">${rows}</ul>${!done && rows.includes('class="v"') ? '<p class="note">El peso es el previsto según tu última sesión de cada ejercicio.</p>' : ''}`;
-  $('dayStart')?.addEventListener('click', () => store.get('wo', null) ? go('workout') : startWorkout(p, pos));
+  $('dayStart')?.addEventListener('click', () => store.get('wo', null) ? go('workout') : startWorkout(p, pos, n));
 }
 const dayTap = e => {
   const t = e.target.closest?.('[data-pday], #dayBox [data-ex], button'); if (!t) return false;
@@ -1061,8 +1072,8 @@ function startSession(meta, items) {
 const progExtras = (pid, sname) => (store.get('progExtras', {})[pid] || {})[sname] || [];
 function setProgExtras(pid, sname, list) { const all = store.get('progExtras', {}); all[pid] = { ...(all[pid] || {}), [sname]: list }; if (!list.length) delete all[pid][sname]; store.set('progExtras', all); }
 const extraDef = it => ({ ex: it.ex, sets: it.sets.length, reps: it.reps, rest: it.rest, repRest: it.repRest || 0, note: it.note || '' });
-function startWorkout(prog, pos) {
-  startSession({ prog: prog.id, progName: prog.name, disc: prog.disc, name: pos.session.name, phase: pos.phase.name, week: pos.week }, [...pos.session.items, ...progExtras(prog.id, pos.session.name).map(x => ({ ...x, extra: 'saved' }))]);
+function startWorkout(prog, pos, n = null) { // n: día elegido a mano en el plan
+  startSession({ prog: prog.id, progName: prog.name, disc: prog.disc, name: pos.session.name, phase: pos.phase.name, week: pos.week, ...(n != null ? { n } : {}) }, [...pos.session.items, ...progExtras(prog.id, pos.session.name).map(x => ({ ...x, extra: 'saved' }))]);
 }
 function startCustom(tpl) {
   if (tpl.type === 'amrap') return startAmrap(tpl);
@@ -1133,7 +1144,7 @@ function updateWoBar(wo) {
   const t = wo.items.reduce((a, it) => a + it.sets.length, 0), d = wo.items.reduce((a, it) => a + it.sets.filter(s => s.done).length, 0);
   $('woBar').style.width = (t ? d / t * 100 : 0) + '%';
 }
-function woMutate(fn) { const wo = store.get('wo', null); if (!wo) return; fn(wo); wo.t = Date.now(); store.set('wo', wo); return wo; }
+function woMutate(fn) { const wo = store.get('wo', null); if (!wo) return; const n = w => w.items.reduce((a, it) => a + it.sets.filter(s => s.done).length, 0), n0 = n(wo); fn(wo); wo.t = Date.now(); if (n(wo) !== n0) wo.tSet = wo.t; store.set('wo', wo); return wo; } // tSet: última serie marcada
 $('woList').addEventListener('change', e => {
   const sc = e.target.closest('[data-scheme]');
   if (sc) { const i = +sc.dataset.scheme; if (sc.value === 'custom') { openSchemeEditor(i); sc.value = store.get('wo').items[i].scheme?.type || 'normal'; return; } setScheme(i, sc.value === 'normal' ? null : { type: sc.value, blocks: SCHEMES[sc.value].make() }); return; }
@@ -1212,7 +1223,7 @@ function runRest(total, next, kind, onGo = null, reps = null, item = null) {
   tickRest();
 }
 // Suma al descanso acumulado el tramo abierto (desde que acabó la última serie)
-function closeRest() { const w = store.get('wo', null); if (!w?.restFrom) return; woMutate(x => { x.restMs = (x.restMs || 0) + (Date.now() - x.restFrom); x.restFrom = null; }); }
+function closeRest() { const w = store.get('wo', null); if (!w?.restFrom) return; woMutate(x => { x.restMs = (x.restMs || 0) + Math.min(Date.now() - x.restFrom, 36e5); x.restFrom = null; }); }
 function woTimes(w, now = Date.now()) { const total = now - w.start, rst = (w.restMs || 0) + (w.restFrom ? now - w.restFrom : 0); return { total, rest: Math.min(total, rst), active: Math.max(0, total - rst) }; }
 function tickRest() {
   if (!rest) return;
@@ -1351,20 +1362,22 @@ function finishWorkout() {
   const wo = store.get('wo', null); if (!wo) return;
   const sets = wo.items.flatMap(it => it.sets.filter(s => s.done).map(s => ({ ex: it.ex, kg: s.kg || 0, reps: s.reps || 0, score: s.score, ...(s.fix ? { fix: s.fix } : {}), ...(s.bio ? { bio: s.bio } : {}) })));
   if (!sets.length) { $('woFinish').textContent = 'Marca al menos una serie'; setTimeout(() => $('woFinish').textContent = 'Terminar entreno', 2500); return; }
+  // un entreno que se quedó abierto (3 h sin marcar series) se guarda con el día y la hora en que se hizo, no con los de ahora
+  const now = Date.now(), last = wo.tSet || wo.t, end = last && now - last > 3 * 36e5 ? last : now;
   stopRest(); clearInterval(clockT);
-  const dur = Date.now() - wo.start, vol = sets.reduce((a, s) => a + (EX(s.ex).mode === 'hold' ? 0 : s.kg * s.reps), 0);
+  const dur = end - wo.start, vol = sets.reduce((a, s) => a + (EX(s.ex).mode === 'hold' ? 0 : s.kg * s.reps), 0);
   const scored = sets.filter(s => s.score != null), tech = scored.length ? Math.round(scored.reduce((a, s) => a + s.score, 0) / scored.length) : null;
   // récords: mejor 1RM estimado frente a todo lo anterior
   const prevBest = {}; workouts().forEach(w => w.sets.forEach(s => { if (s.kg && s.reps) prevBest[s.ex] = Math.max(prevBest[s.ex] || 0, e1rm(s.kg, s.reps)); }));
   const prs = []; const seen = new Set();
   sets.filter(s => s.kg && s.reps).sort((a, b) => e1rm(b.kg, b.reps) - e1rm(a.kg, a.reps)).forEach(s => { if (seen.has(s.ex)) return; seen.add(s.ex); const v = e1rm(s.kg, s.reps); if (prevBest[s.ex] != null && v > prevBest[s.ex] + 0.01) prs.push({ ex: s.ex, kg: s.kg, reps: s.reps, v, d: v - prevBest[s.ex] }); });
-  closeRest(); const tm = woTimes(store.get('wo', wo));
-  const rec = { ts: Date.now(), start: wo.start, d: isoDay(), prog: wo.prog, progName: wo.progName, disc: wo.disc, name: wo.name, dur, restMs: tm.rest, activeMs: tm.active, sets, nSets: sets.length, vol: Math.round(vol), tech, ...(wo.type === 'amrap' ? { amrap: amrapScore(wo) } : {}) };
+  closeRest(); const tm = woTimes(end < now ? { ...wo, restFrom: null } : store.get('wo', wo), end);
+  const rec = { ts: end, start: wo.start, d: isoDay(new Date(end)), prog: wo.prog, progName: wo.progName, disc: wo.disc, name: wo.name, dur, restMs: tm.rest, activeMs: tm.active, sets, nSets: sets.length, vol: Math.round(vol), tech, ...(wo.type === 'amrap' ? { amrap: amrapScore(wo) } : {}) };
   rec.hr = HL.hrStats(wo.start);
   if (prs.length) rec.prs = prs;
   const prevW = workouts(); rec.plan = wo.items.filter(it => it.sets.some(s => s.done)).map(it => exPlan(it.ex, rec.sets.filter(s => s.ex === it.ex), it.reps, prevW));
   const all = workouts(); all.push(rec); store.set('workouts', all.slice(-300));
-  const act = store.get('active', null); if (act && act.id === wo.prog) { act.done++; store.set('active', act); }
+  const act = store.get('active', null); if (act && act.id === wo.prog) { act.done = Math.max(act.done, wo.n ?? 0) + 1; store.set('active', act); }
   pendExtras = wo.prog ? { pid: wo.prog, sname: wo.name, items: wo.items.filter(x => x.extra === true).map(extraDef) } : null;
   if (pendExtras && !pendExtras.items.length) pendExtras = null;
   store.del('wo'); if (prs.length) store.set('prCount', store.get('prCount', 0) + prs.length);
@@ -1429,7 +1442,7 @@ function openPastReport(ts) {
   lastRec = { rec, prs, ml, past: true }; showFinDate(rec); $('finish').showModal(); $('finish').scrollTop = 0;
 }
 // Fecha del entreno: se puede cambiar (p. ej. apuntar hoy el entreno de ayer). Mueve también las series con cámara de ese entreno
-function showFinDate(rec) { const i = $('finDate'); i.value = rec.d || isoDay(new Date(rec.ts)); i.max = isoDay(); }
+function showFinDate(rec) { const i = $('finDate'); i.value = rec.d || isoDay(new Date(rec.ts)); i.max = isoDay(); $('finDateMsg').hidden = true; }
 function setWoDate(ts, d) {
   const all = workouts(), w = all.find(x => x.ts === ts); if (!w || !/^\d{4}-\d{2}-\d{2}$/.test(d) || d === w.d) return null;
   const old = new Date(w.ts), nw = new Date(d + 'T12:00'); nw.setHours(old.getHours(), old.getMinutes(), old.getSeconds(), old.getMilliseconds());
@@ -1443,7 +1456,10 @@ function setWoDate(ts, d) {
   return w;
 }
 $('finDate').addEventListener('change', () => {
-  if (!lastRec?.rec) return; const w = setWoDate(lastRec.rec.ts, $('finDate').value); if (!w) return;
+  if (!lastRec?.rec) return; const from = lastRec.rec.d, w = setWoDate(lastRec.rec.ts, $('finDate').value); if (!w) return;
+  const nice = d => new Date(d0(d)).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }), m = $('finDateMsg');
+  m.innerHTML = `Cambiada del ${nice(from)} al ${nice(w.d)}. <button type="button" class="tundo">Deshacer</button>`; m.hidden = false;
+  m.querySelector('button').onclick = () => { $('finDate').value = from; $('finDate').dispatchEvent(new Event('change')); m.hidden = true; };
   lastRec.rec = w; const eb = $('finWrap').querySelector('.eyebrow');
   if (eb && lastRec.past) eb.textContent = 'Informe · ' + new Date(w.ts).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
   toast('Entreno guardado el ' + new Date(d0(w.d)).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }));
